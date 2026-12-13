@@ -6,9 +6,15 @@ Submission commit `[40-character SHA of the final repository with artifacts]`
 
 ## Why reopen a file?
 
+Han et al. found that among PLE runs earning zero credit, 25.3% ended without a gradable deliverable and 70.4% delivered files that still earned zero. That distinction motivates two questions for FieldCheck. Did the recipient get the requested files? Can a reviewer reproduce the engineering decision from what was saved? [PLE paper, §5.3](https://arxiv.org/html/2610.30537v2#S5.SS3)
+
 An engineering agent can calculate the right quantity and still deliver a spreadsheet with the wrong unit or a formula pointing to the wrong cell. FieldCheck makes the saved deliverable available for another inspection before the task ends. The working agent records requirements and source locations, then uses the task's files and tools to create the requested outputs. When a task warrants another review, a fresh call to the same model compares the brief, saved-file observations and recorded evidence. An actionable finding returns to the working agent for repair within the shared call budget.
 
 ![FieldCheck architecture](figures/architecture.png)
+
+## What the first pilot caught
+
+One text-only GPT-6.1 Terra pilot on the public cooling-system cost study earned 0.000 in 206 seconds for an estimated US$0.28. The agent delivered an eight-file ZIP. Both evaluated sites failed workbook validation before numerical grading. The verifier did not identify the exact layout issue. We added per-sheet population checks and replayed them on the saved ZIP. Of its 18 sheets, nine had a single populated row and six triggered a possible header-only warning. A matched scored run is needed to measure the effect on credit. [Pilot measurements and conditions](cooling-pilot.md)
 
 ## What happened on a civil estimate
 
@@ -17,6 +23,8 @@ We selected the public `engineers-estimate-check` task before running the compar
 [Name the requested artifact and one material quantity. Follow it from the source page or cell, through the agent's observed operation, into the saved output. Give the baseline and verified outcomes, the grader's observation, and the point where the agent followed or departed from the professional workflow. Identify any remaining uncertainty.]
 
 ## What verification changed
+
+The official PLE leaderboard reports performance across 56 hidden tasks with three trials per model and harness. Our development experiment compares configurations on the same public tasks. A single cooling-system pilot can show which files were delivered, what credit they earned and how much inference was used. Estimating a verification effect requires the matched baseline. [PLE benchmark](https://ple-bench.com/) · [Official leaderboard](https://ple-bench.com/leaderboard)
 
 [State dataset revision, kit revision, judge model and the full cohort. For a local judge, describe its endpoint family and exact model identifier. Quote one evidenced loss and one intervention that failed or regressed. Report the paired score difference and improved/tied/regressed counts. The baseline ablates both automatic reopening and independent review, so the measured difference is attributable to the combined intervention.]
 

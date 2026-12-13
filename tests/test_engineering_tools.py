@@ -121,6 +121,43 @@ class EngineeringToolTests(unittest.TestCase):
             self.assertGreater(blue, max(red, green) + 200)
 
     @unittest.skipUnless(importlib.util.find_spec("openpyxl"), "requires openpyxl")
+    def test_preflight_locates_empty_and_possible_header_only_sheets_inside_delivery(self):
+        import openpyxl
+
+        path = self.outputs / "tables.xlsx"
+        book = openpyxl.Workbook()
+        book.active.title = "Overview"
+        book.active["A1"] = "Project quantities"
+        book.create_sheet("Materials").append(["Material", "Weight"])
+        book.create_sheet("Blank")["B3"] = " "
+        readings = book.create_sheet("Readings")
+        readings.append(["Line", "Reading"])
+        readings.append([1, 0])
+        readings.append([2, "=B2+1"])
+        book.create_sheet("Outside sample")["A125"] = 17
+        book.save(path)
+        package = self.outputs / "delivery.zip"
+        with zipfile.ZipFile(package, "w") as archive:
+            archive.write(path, "calculations/tables.xlsx")
+
+        results = self.tools.run("verify", {"required": [path.name, package.name]})
+        self.assertTrue(results["ok"], results)
+        single, packed = results["files"]
+        samples = single["worksheet_samples"]
+        self.assertEqual(packed["workbook_samples"]["calculations/tables.xlsx"], samples)
+        self.assertEqual((samples["Readings"]["populated_rows"], samples["Readings"]["populated_cells"]), (3, 6))
+        self.assertEqual(samples["Materials"]["populated_rows"], 1)
+        self.assertTrue(samples["Materials"]["covers_reported_dimensions"])
+        self.assertEqual(samples["Blank"]["populated_rows"], 0)
+        self.assertEqual(samples["Outside sample"]["range"], "A1:A120")
+        self.assertFalse(samples["Outside sample"]["covers_reported_dimensions"])
+        warnings = "\n".join(packed["warnings"])
+        self.assertIn("calculations/tables.xlsx: 'Materials'!A1:B1 may contain only a header", warnings)
+        self.assertIn("'Blank'!A1:B3 contains no populated rows in the inspected range", warnings)
+        self.assertIn("'Outside sample'!A1:A120", warnings)
+        self.assertNotIn("Overview", warnings)
+
+    @unittest.skipUnless(importlib.util.find_spec("openpyxl"), "requires openpyxl")
     def test_workbook_preserves_formulas_and_warns_about_missing_caches(self):
         import openpyxl
 

@@ -335,6 +335,7 @@ def _workbook(path, args):
 
 def _verify_workbook(path):
     from openpyxl import load_workbook
+    from openpyxl.utils import get_column_letter
 
     with _package(path):
         pass
@@ -347,12 +348,20 @@ def _verify_workbook(path):
         counts = Counter()
         errors = []
         missing = []
+        warnings = []
+        worksheet_samples = {}
         for sheet in book.worksheets[:24]:
             bounds = {"max_row": min(sheet.max_row or 120, 120), "max_col": min(sheet.max_column or 40, 40)}
+            scanned = f"A1:{get_column_letter(bounds['max_col'])}{bounds['max_row']}"
+            populated_rows = 0
+            populated_cells = 0
+            header_candidate = None
             for row, cached in zip(sheet.iter_rows(**bounds), cache[sheet.title].iter_rows(**bounds)):
+                row_cells = []
                 for cell, evaluated in zip(row, cached):
-                    if cell.value is None:
+                    if cell.value is None or (isinstance(cell.value, str) and not cell.value.strip()):
                         continue
+                    row_cells.append(cell)
                     counts["populated_cells"] += 1
                     where = f"'{sheet.title}'!{cell.coordinate}"
                     if cell.data_type == "e" or evaluated.data_type == "e":
@@ -365,7 +374,21 @@ def _verify_workbook(path):
                             counts["uncached_formulas"] += 1
                             if len(missing) < 6:
                                 missing.append(where)
-        warnings = []
+                if row_cells:
+                    populated_rows += 1
+                    populated_cells += len(row_cells)
+                    if populated_rows == 1 and len(row_cells) >= 2 and all(c.data_type == "s" for c in row_cells):
+                        header_candidate = row_cells[0].row
+            worksheet_samples[sheet.title] = {
+                "range": scanned, "populated_rows": populated_rows, "populated_cells": populated_cells,
+                "covers_reported_dimensions": sheet.max_row == bounds["max_row"] and sheet.max_column == bounds["max_col"],
+            }
+            location = f"'{sheet.title}'!{scanned}"
+            if not populated_rows:
+                warnings.append(f"{location} contains no populated rows in the inspected range.")
+            elif populated_rows == 1 and header_candidate is not None:
+                warnings.append(f"{location} may contain only a header. Row {header_candidate} contains text labels "
+                                "and is the only populated row in the inspected range. Check the required data rows.")
         if errors:
             warnings.append(f"Excel error cells ({counts['errors']} sampled), including {', '.join(errors)}")
         if missing:
@@ -374,7 +397,7 @@ def _verify_workbook(path):
             warnings.append("No populated cells in the sampled ranges")
         return {"checks": ["nonempty", "Workbook opens and contains worksheets"],
                 "sheets": book.sheetnames, "sample_scope": "A1:AN120 of the first 24 worksheets",
-                "sample_counts": dict(counts), "warnings": warnings}
+                "worksheet_samples": worksheet_samples, "sample_counts": dict(counts), "warnings": warnings}
     finally:
         if cache is not None:
             cache.close()
@@ -473,6 +496,7 @@ def _verify_file(path):
             formats = {".pdf", ".xlsx", ".xlsm", ".docx", ".pptx", ".ifc", ".json"}
             candidates = [item for key, item in sorted(members.items()) if Path(key).suffix.lower() in formats]
             inspected = []
+            workbook_samples = {}
             for item in candidates[:10]:
                 if item.file_size > 128 * 1024**2:
                     warnings.append(f"{item.filename}: too large for nested format inspection")
@@ -484,10 +508,12 @@ def _verify_file(path):
                         raise ValueError(f"{item.filename}: {exc}") from exc
                 inspected.append(item.filename)
                 warnings.extend(f"{item.filename}: {w}" for w in detail["warnings"])
+                if "worksheet_samples" in detail:
+                    workbook_samples[item.filename] = detail["worksheet_samples"]
             if len(candidates) > 10:
                 warnings.append(f"Inspected 10 of {len(candidates)} recognized document members")
             return {"checks": checks, "warnings": warnings, "member_count": len(members),
-                    "inspected_members": inspected}
+                    "inspected_members": inspected, "workbook_samples": workbook_samples}
     else:
         warnings.append("Only file presence and size checked")
     return {"checks": checks, "warnings": warnings}

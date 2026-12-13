@@ -4,6 +4,8 @@ The study asks whether reopening a saved deliverable and reviewing its evidence 
 
 ## Run a calibration task
 
+For the mechanical pilot, Figure 1D of the PLE paper describes the engineering decision: the recommended cooling equipment must meet the load and hydraulic requirements for its life-cycle cost to be meaningful. After grading, check whether the issued package links the chosen equipment to those feasibility calculations and the 25-year comparison. Record a missing package, an unsupported engineering claim, and an evaluator startup fault separately. [PLE paper, Figure 1 and §5.3](https://arxiv.org/html/2610.30537v2#S1)
+
 Use a Linux or WSL checkout, Docker, uv, and Harbor 0.20.0 with websockets. Accept the gated dataset terms and keep the Hugging Face and model credentials in a local env file outside the entry. Use one explicit judge across model families. The evaluator's setup guide covers the proxy, credentials and resource requirements. [Official evaluator guide](https://github.com/google-research/ple/blob/main/eval/README.md)
 
 From the committed entry, run the following in Bash. Set `KIT`, `RUNS`, and `LOCAL_ENV` to the locations on your machine. The runner clones the **committed HEAD** into its own folder, sets the condition in that clone's manifest, and calls the official evaluator. Each experiment folder includes the exact kit revision, source revision, model, budget, task IDs, official results and exported artifacts.

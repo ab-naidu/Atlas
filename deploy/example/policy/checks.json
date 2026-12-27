@@ -1,0 +1,14 @@
+{
+  "tables": [{"path": "issued.csv", "columns": ["total_cm"], "min_data_rows": 1}],
+  "calculations": [
+    {
+      "formula": "length * count",
+      "inputs": {
+        "length": {"path": "survey.csv", "row": 1, "column": "length_m", "unit": "m"},
+        "count": {"path": "survey.csv", "row": 1, "column": "count", "unit": "dimensionless"}
+      },
+      "target": {"path": "issued.csv", "row": 1, "column": "total_cm", "unit": "cm"},
+      "rtol": 0.00001
+    }
+  ]
+}

@@ -5,7 +5,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from engineering_tools import EngineeringTools
+from engineering_tools import EngineeringTools, check_deliverables
 
 
 class EngineeringToolTests(unittest.TestCase):
@@ -41,6 +41,44 @@ class EngineeringToolTests(unittest.TestCase):
         individual = {r["path"]: r["ok"] for r in report["files"]}
         self.assertEqual(individual, {"valid.json": True, "bad.json": False, "empty.txt": False})
         self.assertTrue(self.tools.run("verify", {"required": ["valid.json"]})["ok"])
+
+    def test_dxf_counts_only_entities_and_detects_truncation(self):
+        path = self.outputs / "floor.dxf"
+        content = "0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nPipe\n0\nENDSEC\n"
+        path.write_text(content + "0\nEOF\n", encoding="ascii")
+        result = self.tools.run("dxf", {"source": "output", "path": path.name})
+        self.assertEqual(result["layers"], {"Pipe": 1})
+        self.assertEqual(result["types"], {"LINE": 1})
+        path.write_text(content, encoding="ascii")
+        self.assertFalse(self.tools.run("verify")["ok"])
+
+    def test_csv_explicit_data_count_excludes_first_populated_row(self):
+        path = self.outputs / "loads.csv"
+        contract = [{"path": path.name, "min_data_rows": 1}]
+        path.write_text("\npeak\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "found 0 complete"):
+            check_deliverables(path, contract)
+        path.write_text("peak\n0\n", encoding="utf-8")
+        self.assertTrue(check_deliverables(path, contract))
+
+    def test_required_table_rejects_error_cells_but_keeps_zero_and_title_sheet(self):
+        from openpyxl import Workbook
+
+        path = self.outputs / "loads.xlsx"
+        book = Workbook()
+        book.active.title = "Cover"
+        book.active.append(["Title"])
+        table = book.create_sheet("Results")
+        table.append(["Load"])
+        table.append(["#DIV/0!"])
+        contract = [{"path": path.name, "sheets": [{"name": "Cover"},
+                    {"name": "Results", "columns": ["Load"], "min_data_rows": 1}]}]
+        book.save(path)
+        with self.assertRaisesRegex(ValueError, "Results.*found 0 complete"):
+            check_deliverables(path, contract)
+        table["A2"] = 0
+        book.save(path)
+        self.assertTrue(check_deliverables(path, contract))
 
     def test_office_extracts_paragraphs_including_tables(self):
         doc = self.outputs / "memorandum.docx"
@@ -202,13 +240,20 @@ class EngineeringToolTests(unittest.TestCase):
         model.createIfcWall(GlobalId=guid, Name="West wall",
                             ObjectPlacement=model.createIfcLocalPlacement(None, position(12000., 0., 0.)),
                             Representation=product)
+        neighbour = ifcopenshell.guid.new()
+        model.createIfcWall(GlobalId=neighbour, Name="East wall",
+                            ObjectPlacement=model.createIfcLocalPlacement(None, position(14000., 0., 0.)),
+                            Representation=product)
         name = "wall.ifc"
         model.write(str(self.inputs / name))
         index = self.tools.run("ifc", {"path": name, "type": "IfcWall"})
         self.assertEqual(index["items"][0]["guid"], guid)
         self.assertEqual(index["length_to_m"], 0.001)
-        detail = self.tools.run("ifc", {"path": name, "guid": guid, "geometry": True})
+        detail = self.tools.run("ifc", {"path": name, "guid": guid, "geometry": True,
+                                        "against_guid": neighbour})
         self.assertTrue(detail["ok"], detail)
+        self.assertAlmostEqual(detail["screen"]["distance_lower_bound_m"], 1.0)
+        self.assertFalse(detail["screen"]["candidate_overlap_or_touch"])
         low, high = detail["world_aabb_m"]
         for actual, expected in zip(low + high, [11.5, -0.1, 0, 12.5, 0.1, 3.0]):
             self.assertAlmostEqual(actual, expected)

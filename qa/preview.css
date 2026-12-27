@@ -1,0 +1,27 @@
+* { box-sizing: border-box }
+body { margin: 0; color: #122f38; background: #e6efed; font: 1.08rem/1.68 system-ui, sans-serif }
+main { max-width: 58rem; margin: auto; background: #fff }
+article { padding: 1.5rem clamp(1rem, 5vw, 4rem) 4rem; overflow-wrap: anywhere }
+article > p:first-child { margin: 0; color: #35585f; font-size: .86rem }
+h1, h2 { line-height: 1.15; letter-spacing: -.025em; text-wrap: balance }
+h1 { font-size: clamp(1.9rem, 5vw, 2.85rem) }
+h2 { margin: 2.1em 0 .8em; font-size: 1.55rem; border-top: 2px solid #a9dcd0; padding-top: .75em }
+img { display: block; width: 100%; height: auto }
+a { color: #006455; text-underline-offset: .2em }
+a:focus-visible { outline: 3px solid #a35c0b; outline-offset: 2px }
+code { font: .92em monospace; background: #edf5f3; padding: .08em .2em }
+table { width: 100%; border-collapse: collapse; font-size: .92rem; line-height: 1.35; font-variant-numeric: tabular-nums }
+tr { background: #f1f7f5 }
+th, td { text-align: left; padding: .75rem .6rem; border-bottom: 1px solid #c8dcd7 }
+th { background: #122f38; color: white }
+.models td span { display: none }
+@media (max-width: 48rem) {
+  body { font-size: 1rem }
+  th, td { padding: .55rem .4rem }
+  .models, .models tbody, .models tr { display: block }
+  .models thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+  .models tr + tr { margin-top: 1rem }
+  .models td { display: grid; grid-template-columns: 45% 1fr; gap: .5rem; padding-inline: .7rem }
+  .models td:first-child { background: #122f38; color: white; font-weight: bold }
+  .models td span { display: block; font-weight: 600 }
+}

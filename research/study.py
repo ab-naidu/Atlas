@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import math
 from collections import Counter, defaultdict
 from pathlib import Path
 import random
+import re
+import shutil
 import shlex
 import statistics
 import subprocess
@@ -16,6 +19,16 @@ import sys
 from urllib.parse import urlsplit
 
 import yaml
+
+
+STUDY_PLAN = (
+    ("a-base32", "a", "baseline", 32),
+    ("a-verify32", "a", "verified", 32),
+    ("b-base32", "b", "baseline", 32),
+    ("b-verify32", "b", "verified", 32),
+    ("a-verify16", "a", "verified", 16),
+    ("a-verify64", "a", "verified", 64),
+)
 
 
 def git(cwd, *args):
@@ -33,6 +46,44 @@ def positive(value):
     return number
 
 
+def dev_set_digest(dev):
+    # The kit hashes parsed YAML. This differs from the downloaded HF revision.
+    canonical = json.dumps(dev, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def committed_harness_tree(entry):
+    """Match kit.artifacts.harness_tree using the prepared Git commit."""
+    listing = subprocess.check_output(["git", "ls-tree", "-rz", "HEAD"], cwd=entry)
+    files = {}
+    for item in listing.split(b"\0"):
+        if not item:
+            continue
+        head, path = item.split(b"\t", 1)
+        if (path == b".env" or re.match(rb"(dev[-_]?)?artifacts?(/|$)", path, re.I)
+                or re.match(rb"runs/[^/]+/artifacts(/|$)", path)):
+            continue
+        mode, _, oid = head.split()
+        files[path] = b" ".join((mode, oid, path)) + b"\n"
+    return hashlib.sha256(b"".join(files[p] for p in sorted(files))).hexdigest()
+
+
+def prepare_matrix(args):
+    """Prepare configured clones and print the evaluator commands without starting inference."""
+    if args.model_a == args.model_b:
+        raise ValueError("choose two distinct models for the study")
+    if args.out.exists():
+        raise ValueError("choose a new study directory")
+    models = {"a": args.model_a, "b": args.model_b}
+    for name, family, variant, cap in STUDY_PLAN:
+        launch(argparse.Namespace(
+            entry=args.entry, kit=args.kit, env_file=args.env_file, out=args.out / name,
+            model=models[family], model_base_url=None, variant=variant, cap=cap,
+            tasks=None, trials=1, attempts=1, prepare_only=True,
+        ))
+    return 0
+
+
 def launch(args):
     source, kit, folder = (p.resolve() for p in (args.entry, args.kit, args.out))
     if source == folder or source in folder.parents:
@@ -42,7 +93,7 @@ def launch(args):
     if not (kit / "eval/run.py").is_file():
         raise ValueError("the kit directory must contain eval/run.py")
     if args.cap > 256:
-        raise ValueError("FieldCheck supports a maximum of 256 model calls per task")
+        raise ValueError("Atlas Caliper supports a maximum of 256 model calls per task")
     if args.model_base_url:
         endpoint = urlsplit(args.model_base_url)
         if (endpoint.scheme not in {"http", "https"} or not endpoint.hostname
@@ -55,6 +106,8 @@ def launch(args):
         raise ValueError("task selection contains an unknown or duplicate ID")
     source_commit = git(source, "rev-parse", "HEAD")
     kit_commit = git(kit, "rev-parse", "HEAD")
+    if git(source, "status", "--porcelain", "--untracked-files=no"):
+        raise ValueError("commit tracked source changes before launching a study")
     if git(kit, "status", "--porcelain", "--untracked-files=no"):
         raise ValueError("the evaluator has tracked edits; use a clean kit revision")
     folder.mkdir(parents=True, exist_ok=False)
@@ -72,12 +125,14 @@ def launch(args):
     env.update(PLE_VARIANT=args.variant, PLE_MAX_CALLS=str(args.cap))
     manifest.write_text(yaml.safe_dump(spec, sort_keys=False), encoding="utf-8")
     git(entry, "add", "submission.yaml")
-    git(entry, "-c", "user.name=FieldCheck study", "-c", "user.email=study@localhost",
+    git(entry, "-c", "user.name=Atlas Caliper study", "-c", "user.email=study@localhost",
         "commit", "--quiet", "--allow-empty", "-m", "Configure study condition")
     meta = {
         "model": args.model, "variant": args.variant, "cap": args.cap,
+        "submission": spec["name"], "dev_set": dev_set_digest(dev), "tasks_repo": dev["tasks_repo"],
         "source_commit": source_commit, "kit_commit": kit_commit,
         "condition_commit": git(entry, "rev-parse", "HEAD"),
+        "harness_tree": committed_harness_tree(entry),
         "cohort": cohort, "selected": sorted(selected),
         "domains": {t["id"]: t.get("domain", "") for t in dev["tasks"]},
         "grading": {t["id"]: t.get("grading", "") for t in dev["tasks"]},
@@ -85,6 +140,8 @@ def launch(args):
     (folder / "study.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     command = ["uv", "run", "python", "eval/run.py", str(entry), "--no-export",
                "--trials", str(args.trials), "--out", str(folder / "run")]
+    if getattr(args, "attempts", None):
+        command.extend(["--attempts", str(args.attempts)])
     if args.env_file:
         command.extend(["--env-file", str(args.env_file.resolve())])
     if args.tasks:
@@ -93,23 +150,69 @@ def launch(args):
     return 0 if args.prepare_only else subprocess.run(command, cwd=kit).returncode
 
 
-def telemetry(run_dir, row):
+def validate_export(folder, meta, official):
+    """Bind the kit's normalized rewards and harness provenance to this condition."""
+    record = load(folder / "run/export.json")
+    harness = record["harness"]
+    if harness.get("dirty") is not False:
+        raise ValueError(f"{folder}: a clean harness at the time of the run is required")
+    for key in ("source_commit", "condition_commit", "kit_commit"):
+        if not re.fullmatch("[0-9a-f]{40}", meta.get(key, "")):
+            raise ValueError(f"{folder}: missing or invalid {key}")
+    if (harness.get("commit") != meta["condition_commit"]
+            or not re.fullmatch("[0-9a-f]{64}", meta.get("harness_tree") or "")
+            or harness.get("tree") != meta["harness_tree"]):
+        raise ValueError(f"{folder}: exported harness commit or tree does not match the prepared condition")
+    if (harness.get("model_api") != meta["model"] or harness.get("name") != meta["submission"]
+            or official.get("submission") != meta["submission"]):
+        raise ValueError(f"{folder}: exported model or submission differs from the prepared condition")
+    if (not re.fullmatch("[0-9a-f]{64}", meta.get("dev_set", ""))
+            or record.get("dev_set") != meta["dev_set"]
+            or official.get("tasks_repo") != meta["tasks_repo"]
+            or not re.fullmatch("[0-9a-f]{40}", official.get("tasks_revision") or "")):
+        raise ValueError(f"{folder}: invalid dataset provenance or dev set mismatch")
+    by_task = {item["task"]: item for item in record["rows"]}
+    if len(by_task) != len(record["rows"]) or set(by_task) != set(meta["selected"]):
+        raise ValueError(f"{folder}: export rows do not match the selected cohort")
+    for row in official["tasks"]:
+        saved = by_task[row["id"]]
+        # export.json calls the normalized score 'reward'. results.json also
+        # includes a separate raw reward, which may use a different scale.
+        if (saved.get("measured") is not True or saved.get("reward") != row["score"]
+                or saved.get("trial") != row["trial"] or saved.get("ended") != row["status"]):
+            raise ValueError(f"{folder}: export and result disagree for {row['id']}")
+
+
+def telemetry(run_dir, row, meta):
     trial = row.get("trial")
-    if not trial:
-        return {}
+    if not trial or Path(trial).is_absolute() or ".." in Path(trial).parts:
+        raise ValueError(f"{row['id']}: missing or invalid trial path")
     log = (run_dir / trial / "agent/serve.log").resolve()
     if run_dir.resolve() not in log.parents or not log.is_file():
-        return {}
-    metrics = {}
+        raise ValueError(f"{row['id']}: missing or unsafe trial log")
+    records = []
     with log.open(encoding="utf-8", errors="replace") as f:
         for line in f:
             if "PLE_METRICS " in line:
-                try:
-                    data = json.loads(line.split("PLE_METRICS ", 1)[1])
-                    if isinstance(data, dict):
-                        metrics = data
-                except ValueError:
-                    continue
+                records.append(json.loads(line.split("PLE_METRICS ", 1)[1]))
+    if len(records) != 1 or not isinstance(records[0], dict):
+        raise ValueError(f"{row['id']}: expected one PLE_METRICS record")
+    metrics = records[0]
+    if metrics.get("max_calls") != meta["cap"]:
+        raise ValueError(f"{row['id']}: runtime budget differs from configured cap")
+    if (metrics.get("model") != meta["model"].split("/", 1)[-1]
+            or metrics.get("variant") != meta["variant"]):
+        raise ValueError(f"{row['id']}: runtime model or variant differs from configuration")
+    for key in ("calls", "usage_calls", "prompt_tokens", "completion_tokens", "checks", "repairs"):
+        if type(metrics.get(key)) is not int or metrics[key] < 0:
+            raise ValueError(f"{row['id']}: invalid or missing counter {key}")
+    if not 0 <= metrics["usage_calls"] <= metrics["calls"] <= meta["cap"] or not metrics.get("stop_reason"):
+        raise ValueError(f"{row['id']}: inconsistent call counts or missing stop reason")
+    usage = row.get("tokens") or {}
+    for name, key in (("input", "prompt_tokens"), ("output", "completion_tokens")):
+        # The evaluator omits zero-valued usage fields.
+        if type(usage.get(name, 0)) is not int or usage.get(name, 0) != metrics[key]:
+            raise ValueError(f"{row['id']}: {name} token count differs between evaluator and harness")
     return metrics
 
 
@@ -118,34 +221,39 @@ def read_condition(folder, pilot):
     official = load(folder / "run/results.json")
     if meta["model"] != official["model"] or official.get("artifacts"):
         raise ValueError(f"{folder}: expected a live run of {meta['model']}")
-    if not official["complete"] or official.get("unmeasured"):
+    if official["complete"] is not True or official.get("unmeasured") != []:
         raise ValueError(f"{folder}: finish or regrade unmeasured tasks before comparing runs")
     expected = sorted(meta["selected"] if pilot else meta["cohort"])
     rows = official["tasks"]
-    if not rows or sorted(r["id"] for r in rows) != expected or len(expected) != len(set(expected)):
+    if (not rows or sorted(r["id"] for r in rows) != expected or len(expected) != len(set(expected))
+            or sorted(meta["selected"]) != expected or not set(expected).issubset(meta["cohort"])):
         raise ValueError(f"{folder}: results do not cover the complete requested cohort")
     if not official.get("tasks_revision") or not official.get("judge_model"):
         raise ValueError(f"{folder}: missing official dataset revision or judge model")
+    if len({r.get("trial") for r in rows}) != len(rows):
+        raise ValueError(f"{folder}: multiple tasks share a trial")
+    validate_export(folder, meta, official)
     tasks = {}
     for row in rows:
         score = row["score"]
-        if row["measured"] is not True or not math.isfinite(score) or not 0 <= score <= 1:
+        if (row["measured"] is not True or type(score) not in (int, float)
+                or not math.isfinite(score) or not 0 <= score <= 1):
             raise ValueError(f"{folder}: invalid or unmeasured score for {row['id']}")
-        metrics = telemetry(folder / "run", row)
-        if metrics.get("variant", meta["variant"]) != meta["variant"]:
-            raise ValueError(f"{folder}: runtime variant differs from configured variant")
-        usage = row.get("tokens") or {}
-        # The kit omits zero-valued token fields. A provider may omit usage
-        # for some model calls, which would make token costs look too low.
-        calls = metrics.get("calls")
-        full_usage = calls is not None and calls > 0 and calls == metrics.get("usage_calls")
-        total = usage.get("input", 0) + usage.get("output", 0) if usage and full_usage else None
+        seconds = row.get("seconds")
+        if seconds is not None and (type(seconds) not in (int, float) or not math.isfinite(seconds) or seconds < 0):
+            raise ValueError(f"{folder}: invalid runtime for {row['id']}")
+        metrics = telemetry(folder / "run", row, meta)
+        calls = metrics["calls"]
+        # Treat partial provider usage as unavailable for token comparisons.
+        full_usage = calls > 0 and calls == metrics["usage_calls"] and row.get("tokens")
+        total = metrics["prompt_tokens"] + metrics["completion_tokens"] if full_usage else None
         tasks[row["id"]] = {
             "domain": meta.get("domains", {}).get(row["id"], ""),
             "grading": meta.get("grading", {}).get(row["id"], ""),
-            "score": score, "seconds": row.get("seconds"), "tokens": total,
-            "calls": calls, "checks": metrics.get("checks"), "repairs": metrics.get("repairs"),
-            "stop": metrics.get("stop_reason", ""), "status": row["status"],
+            "score": score, "seconds": seconds, "tokens": total,
+            "calls": calls, "checks": metrics["checks"], "repairs": metrics["repairs"],
+            "stop": metrics["stop_reason"], "status": row["status"],
+            "trial": row.get("trial", ""), "graded_by": row.get("graded_by", ""),
         }
     return {
         **meta, "name": folder.name, "tasks": tasks,
@@ -165,6 +273,25 @@ def csv_write(path, rows, fields):
         writer.writerows(rows)
 
 
+def change(before, after):
+    """Within-task score change and paired bootstrap over the measured tasks."""
+    diffs = [after[t]["score"] - before[t]["score"] for t in sorted(before)]
+    rng = random.Random(1009)
+    samples = sorted(statistics.mean(rng.choices(diffs, k=len(diffs))) for _ in range(2000))
+    result = dict(tasks=len(diffs), mean_delta=statistics.mean(diffs),
+                  lo95=samples[49], hi95=samples[1949],
+                  improved=sum(d > 0 for d in diffs), tied=diffs.count(0),
+                  regressed=sum(d < 0 for d in diffs))
+    for metric in ("score", "seconds", "calls", "tokens"):
+        left = mean_metric(before.values(), metric)
+        right = mean_metric(after.values(), metric)
+        result[f"from_{metric}"] = left
+        result[f"to_{metric}"] = right
+        if metric != "score":
+            result[f"delta_{metric}"] = None if left is None or right is None else right - left
+    return result
+
+
 def paired(conditions):
     groups = defaultdict(dict)
     for c in conditions:
@@ -177,15 +304,25 @@ def paired(conditions):
         if set(group) != {"baseline", "verified"}:
             continue
         base, verified = group["baseline"]["tasks"], group["verified"]["tasks"]
-        diffs = [verified[t]["score"] - base[t]["score"] for t in sorted(base)]
-        # Fixed-seed paired bootstrap across tasks; does not measure judge/run variance.
-        rng = random.Random(1009)
-        samples = sorted(statistics.mean(rng.choices(diffs, k=len(diffs))) for _ in range(2000))
-        pairs.append(dict(model=model, cap=cap, tasks=len(diffs), mean_delta=statistics.mean(diffs),
-                          lo95=samples[49], hi95=samples[1949],
-                          improved=sum(d > 0 for d in diffs), tied=diffs.count(0),
-                          regressed=sum(d < 0 for d in diffs)))
+        pairs.append(dict(model=model, cap=cap, **change(base, verified)))
     return pairs
+
+
+def scaling(conditions, cost):
+    groups = defaultdict(list)
+    for c in conditions:
+        groups[c["model"], c["variant"]].append(c)
+    steps = []
+    for (model, variant), group in sorted(groups.items()):
+        group.sort(key=lambda c: c["cap"])
+        for low, high in zip(group, group[1:]):
+            stats = change(low["tasks"], high["tasks"])
+            # Only call a step flat if the whole interval stays within one score point.
+            flat = (len(group) >= 3 and stats["tasks"] == 29 and stats[f"delta_{cost}"] > 0
+                    and stats["lo95"] >= -0.01 and stats["hi95"] <= 0.01)
+            steps.append(dict(model=model, variant=variant, low_cap=low["cap"], high_cap=high["cap"],
+                              cost_axis=cost, plateau_supported=flat, **stats))
+    return steps
 
 
 def loss_labels(focus, annotation_path):
@@ -200,6 +337,9 @@ def loss_labels(focus, annotation_path):
                 cause = note["primary_cause"].strip()
                 if task not in tasks or task in seen:
                     raise ValueError(f"unknown or duplicate annotated task: {task}")
+                if note.get("condition", focus["name"]) != focus["name"] or (
+                        note.get("score") and float(note["score"]) != tasks[task]["score"]):
+                    raise ValueError(f"{task}: annotation belongs to a different condition or score")
                 seen.add(task)
                 if not cause:
                     continue
@@ -212,8 +352,11 @@ def loss_labels(focus, annotation_path):
 def analyze(args):
     conditions = [read_condition(path.resolve(), args.pilot) for path in args.conditions]
     first = conditions[0]
+    if not args.pilot and len(first["tasks"]) != 29:
+        raise ValueError("expected 29 dev tasks for a full report; use --pilot for a subset")
     for c in conditions:
-        if any(c[k] != first[k] for k in ("judge", "revision", "source_commit", "kit_commit")):
+        if any(c[k] != first[k] for k in ("judge", "tasks_repo", "dev_set", "revision",
+                                          "source_commit", "kit_commit", "submission")):
             raise ValueError("comparisons require the same judge, dataset, code and evaluator revisions")
         if c["tasks"].keys() != first["tasks"].keys():
             raise ValueError("comparisons require identical task IDs")
@@ -226,10 +369,13 @@ def analyze(args):
     labels = loss_labels(focus, args.annotations)
     comparisons = paired(conditions)
     rows, summary, breakdown = [], [], []
+    baselines = {(c["model"], c["cap"]): c["tasks"] for c in conditions if c["variant"] == "baseline"}
     for c in conditions:
         by_task = c["tasks"]
+        baseline = baselines.get((c["model"], c["cap"])) if c["variant"] == "verified" else None
         for task, row in sorted(by_task.items()):
-            rows.append(dict(condition=c["name"], task=task, **row))
+            delta = row["score"] - baseline[task]["score"] if baseline else None
+            rows.append(dict(condition=c["name"], task=task, delta_vs_baseline=delta, **row))
         for axis in ("domain", "grading"):
             groups = defaultdict(list)
             for row in by_task.values():
@@ -243,29 +389,38 @@ def analyze(args):
             "condition": c["name"], "model": c["model"], "variant": c["variant"], "cap": c["cap"],
             "n": len(by_task), "judge": c["judge"], "dataset_revision": c["revision"],
             "source_commit": c["source_commit"], "kit_commit": c["kit_commit"],
+            "condition_commit": c["condition_commit"], "harness_tree": c["harness_tree"], "dev_set": c["dev_set"],
             **{k: mean_metric(by_task.values(), k) for k in ("score", "seconds", "calls", "tokens")},
         })
     if any(r[args.cost] is None for r in summary):
         raise ValueError(f"incomplete {args.cost} evidence; select another measured cost axis")
+    steps = scaling(conditions, args.cost)
 
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
     args.out.mkdir(parents=True, exist_ok=True)
+    diagram = Path(__file__).resolve().parent / "figures" / "architecture.png"
+    if diagram.resolve() != (args.out / diagram.name).resolve():
+        shutil.copyfile(diagram, args.out / diagram.name)
     csv_write(args.out / "tasks.csv", rows, rows[0].keys())
     csv_write(args.out / "conditions.csv", summary, summary[0].keys())
     csv_write(args.out / "groups.csv", breakdown,
               ["condition", "grouping", "label", "n", "mean_score", "mean_seconds"])
-    csv_write(args.out / "paired.csv", comparisons,
-              ["model", "cap", "tasks", "mean_delta", "lo95", "hi95", "improved", "tied", "regressed"])
-    fields = ["task", "score", "primary_cause", "evidence"]
+    change_fields = ["tasks", "mean_delta", "lo95", "hi95", "improved", "tied", "regressed",
+                     "from_score", "to_score", "from_seconds", "to_seconds", "delta_seconds",
+                     "from_calls", "to_calls", "delta_calls", "from_tokens", "to_tokens", "delta_tokens"]
+    csv_write(args.out / "paired.csv", comparisons, ["model", "cap", *change_fields])
+    csv_write(args.out / "scaling.csv", steps,
+              ["model", "variant", "low_cap", "high_cap", "cost_axis", "plateau_supported", *change_fields])
+    fields = ["condition", "task", "score", "primary_cause", "evidence"]
     review_sheet = args.out / "failure-review.csv"
     if not review_sheet.exists():
-        csv_write(review_sheet, [dict(task=t, score=focus["tasks"][t]["score"],
+        csv_write(review_sheet, [dict(condition=focus["name"], task=t, score=focus["tasks"][t]["score"],
                                       primary_cause="", evidence="") for t in sorted(labels)], fields)
     cohort = f"{len(focus['tasks'])} " + ("pilot tasks" if args.pilot else "dev tasks")
-    fig, ax = plt.subplots(figsize=(9, 5))
+    fig, ax = plt.subplots(figsize=(10, 5.7))
     for (model, variant) in sorted({(r["model"], r["variant"]) for r in summary}):
         group = sorted((r for r in summary if r["model"] == model and r["variant"] == variant),
                        key=lambda r: r["cap"])
@@ -277,10 +432,20 @@ def analyze(args):
     cost_names = {"seconds": "Harness runtime (seconds)", "calls": "Model calls",
                   "tokens": "Input + output tokens"}
     ax.set(title=f"Score and compute over {cohort}", xlabel=f"{cost_names[args.cost]} per task",
-           ylabel="Mean normalized score", ylim=(-.04, 1.06))
+           ylabel="Mean normalized score")
+    ax.margins(x=.12, y=.24)
+    focus_steps = [step for step in steps
+                   if (step["model"], step["variant"]) == (focus["model"], focus["variant"])]
+    if focus_steps:
+        last = focus_steps[-1]
+        verdict = "Within ±0.01" if last["plateau_supported"] else "Plateau unresolved"
+        note = (f"{focus['model']} · {focus['variant']} · {last['low_cap']} → {last['high_cap']} calls"
+                f"    Δ score {last['mean_delta']:+.3f}    "
+                f"95% task interval [{last['lo95']:+.3f}, {last['hi95']:+.3f}]    {verdict}")
+        fig.text(.5, .025, note, ha="center", fontsize=9)
     ax.grid(axis="y", alpha=.22)
     ax.legend(fontsize=8)
-    fig.tight_layout()
+    fig.tight_layout(rect=(0, .065 if focus_steps else 0, 1, 1))
     fig.savefig(args.out / "score-vs-cost.png", dpi=180)
     plt.close(fig)
 
@@ -313,7 +478,15 @@ def main():
     run.add_argument("--env-file", type=Path)
     run.add_argument("--tasks", help="optional comma-separated pilot task IDs")
     run.add_argument("--trials", type=positive, default=1)
+    run.add_argument("--attempts", type=positive, help="maximum evaluator attempts per task")
     run.add_argument("--prepare-only", action="store_true")
+    matrix = commands.add_parser("matrix", help="prepare the six full conditions without running the evaluator")
+    matrix.add_argument("--entry", type=Path, required=True)
+    matrix.add_argument("--kit", type=Path, required=True)
+    matrix.add_argument("--out", type=Path, required=True)
+    matrix.add_argument("--model-a", default="google-cloud/gemini-4-neon")
+    matrix.add_argument("--model-b", default="google-cloud/gpt-oss-120b")
+    matrix.add_argument("--env-file", type=Path)
     report = commands.add_parser("report", help="make paired comparisons and figures from completed runs")
     report.add_argument("conditions", type=Path, nargs="+")
     report.add_argument("--focus", required=True, help="condition folder name for failure breakdown")
@@ -323,8 +496,10 @@ def main():
     report.add_argument("--pilot", action="store_true", help="allow identical subsets; label plots as pilot")
     args = parser.parse_args()
     try:
+        if args.command == "matrix":
+            return prepare_matrix(args)
         return launch(args) if args.command == "run" else analyze(args)
-    except (OSError, KeyError, ValueError, subprocess.CalledProcessError) as exc:
+    except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError, subprocess.CalledProcessError) as exc:
         parser.exit(1, f"study: {exc}\n")
 
 

@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import test from 'node:test'
+import { chromium, firefox, webkit } from 'playwright'
+import { buildPreview, output } from './preview.mjs'
+
+const { path, words } = buildPreview()
+const html = readFileSync(path, 'utf8')
+const viewports = {
+  phone: { width: 360, height: 800 },
+  desktop: { width: 1440, height: 960 },
+}
+
+async function checkLayout(page) {
+  const overflow = await page.evaluate(() => {
+    const width = document.documentElement.clientWidth
+    return [...document.querySelectorAll('html, body, article, table, td, img, h1, h2, p')]
+      .filter(el => {
+        const rect = el.getBoundingClientRect()
+        return rect.left < -1 || rect.right > width + 1 || el.scrollWidth > el.clientWidth + 1
+      }).map(el => el.tagName + ' ' + el.textContent.slice(0, 40))
+  })
+  assert.deepEqual(overflow, [], 'Content overflows the viewport or its container')
+  const figures = page.getByRole('img')
+  assert.equal(await figures.count(), 2)
+  for (const [index, label] of [/Atlas Caliper/, /workflow/i].entries()) {
+    const image = figures.nth(index)
+    assert.match(await image.getAttribute('alt'), label)
+    assert.ok(await image.isVisible())
+    assert.ok(await image.evaluate(el => el.complete && el.naturalWidth > 0 && el.naturalHeight > 0))
+  }
+}
+
+async function checkEvidence(page, t) {
+  const article = page.getByRole('article')
+  assert.match(await article.getByRole('heading', { level: 1 }).innerText(), /^Atlas Caliper/)
+  const text = await article.innerText()
+  t.diagnostic(`${words} words including Markdown syntax`)
+  assert.ok(words < 2000, 'Writeup must remain below 2,000 words')
+  assert.match(text, /^Development SHA · [a-f0-9]{40} ·/)
+  assert.match(text, /scored 0\.000 out of 1\.000/)
+  assert.match(text, /186,431 input tokens and 10,122 output tokens/)
+  assert.match(text, /zero judge calls/)
+  const rows = await article.locator('table.models tbody tr').evaluateAll(rows =>
+    rows.map(row => [...row.cells].map(cell => {
+      const copy = cell.cloneNode(true)
+      copy.querySelector('span').remove()
+      return copy.textContent.trim()
+    })))
+  assert.deepEqual(rows, [
+    ['GPT-6.1 Terra', 'Earlier pilot', '1', '12', '0.000', (186431 + 10122).toLocaleString('en-US')],
+    ['Gemini 4 Neon', 'Planned baseline and verified', '0', '32', 'Pending', 'Pending'],
+    ['GPT-OSS 120B', 'Planned baseline and verified', '0', '32', 'Pending', 'Pending'],
+  ], 'Review pilot evidence before changing any measured or planned row')
+}
+
+async function checkLinks(page) {
+  const repo = 'https://github.com/ab-naidu/Atlas'
+  const links = await page.getByRole('link').evaluateAll(anchors =>
+    anchors.map(a => [a.innerText.trim(), a.getAttribute('href')]))
+  for (const [label, href] of links) {
+    assert.ok(label, 'Each source needs a readable label')
+    assert.match(href, /^https:\/\/[^\s]+$/, `Unresolved link for ${label}`)
+    assert.ok(new URL(href).hostname)
+  }
+  const targets = new Set(links.map(([, href]) => href))
+  for (const path of ['', '/blob/main/research/cooling-pilot.md', '/blob/main/research/README.md',
+    '/blob/main/tests/test_harness.py']) {
+    assert.ok(targets.has(repo + path), `Missing repository reference ${path}`)
+  }
+  for (const host of ['arxiv.org', 'handbook.ashrae.org', 'nvlpubs.nist.gov']) {
+    assert.ok(links.some(([, href]) => new URL(href).hostname === host), `Missing source ${host}`)
+  }
+}
+
+for (const engine of [chromium, firefox, webkit]) {
+  test(engine.name(), async t => {
+    const browser = await engine.launch({ headless: true })
+    t.after(() => browser.close())
+    t.diagnostic(browser.version())
+    for (const [size, viewport] of Object.entries(viewports)) {
+      await t.test(size, async t => {
+        const page = await browser.newPage({ viewport, offline: true, javaScriptEnabled: false })
+        t.after(() => page.close())
+        const requests = []
+        page.on('request', request => {
+          if (/^https?:/.test(request.url())) requests.push(request.url())
+        })
+        // Keep the network disabled, including in WebKit where offline mode blocks file: URLs.
+        await page.setContent(html)
+        await page.screenshot({ path: join(output, `${engine.name()}-${size}.png`), fullPage: true })
+        assert.deepEqual(requests, [], 'Preview must load without contacting any service')
+        await checkLayout(page)
+        await checkEvidence(page, t)
+        await checkLinks(page)
+      })
+    }
+  })
+}

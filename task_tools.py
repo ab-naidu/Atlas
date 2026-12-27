@@ -10,7 +10,7 @@ import shlex
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 
-from engineering_tools import EngineeringTools
+from engineering_tools import EngineeringTools, check_deliverables, validate_deliverable
 from reconciliation import reconcile
 from taskbridge import MCPClient, TaskError
 
@@ -67,6 +67,17 @@ class TaskTools:
         self.clients = {}
         self.schemas = {}
         self.checks = {}
+        self.manifest = {}
+
+    def set_manifest(self, deliverables):
+        if not isinstance(deliverables, list) or len(deliverables) > 48:
+            raise ValueError("Use at most 48 deliverable contracts")
+        grouped = {}
+        for spec in deliverables:
+            validate_deliverable(spec)
+            grouped.setdefault(spec["path"], []).append(spec)
+        self.manifest = grouped
+        return list(grouped)
 
     async def copy_file(self, remote, directory):
         """Mirror a file only for this operation. Use task-side parts for large drawings."""
@@ -91,7 +102,7 @@ class TaskTools:
         size = int(size_result["output"].strip())
         if size > 64_000_000:
             raise LargeProjectFile("Over 64 MB. Inspect a page, range, or subset inside the task container.")
-        part = "/tmp/fieldcheck-" + secrets.token_hex(12)
+        part = "/tmp/atlas-caliper-" + secrets.token_hex(12)
         try:
             with local.open("wb") as output:
                 for offset in range(0, size, 4_000_000):
@@ -126,6 +137,8 @@ class TaskTools:
             try:
                 local = await self.copy_file(remote, temp)
             except LargeProjectFile:
+                if any(len(spec) > 1 for spec in self.manifest.get(remote, [])):
+                    return {"path": remote, "ok": False, "error": "Over 64 MB. Declared schema cannot be verified."}
                 command = "python3 -c " + shlex.quote(LARGE_FILE_CHECK) + " " + shlex.quote(remote)
                 result = await self.session.exec(command)
                 if result.get("exit_code") == 127:
@@ -138,6 +151,12 @@ class TaskTools:
             result = await asyncio.to_thread(tools.run, "verify", {"required": [local.name]})
             record = result["files"][0]
             record["path"] = remote
+            if record["ok"] and remote in self.manifest:
+                try:
+                    confirmed = await asyncio.to_thread(check_deliverables, local, self.manifest[remote])
+                    record["checks"].extend(confirmed)
+                except Exception as exc:
+                    record.update(ok=False, error=clipped(str(exc), 650))
             # Give the reviewer a sample of what was actually saved.
             ext = local.suffix
             operation = {".pdf": "pdf_text", ".xlsx": "workbook", ".ifc": "ifc"}.get(ext)
@@ -166,19 +185,23 @@ class TaskTools:
                              if item.get("name") == server), None)
             if not endpoint:
                 raise ValueError("Select one of the task's listed MCP servers.")
-            client = MCPClient(self.session, endpoint, client="fieldcheck")
+            client = MCPClient(self.session, endpoint, client="atlas-caliper")
             await client.initialize()
             found = await client.list_tools()
             self.schemas[server] = {item["name"]: item for item in found}
             self.clients[server] = client
         return self.schemas[server]
 
-    async def run(self, action):
+    async def run(self, action, *, reviewing=False):
         tool = action["tool"]
+        if reviewing and tool not in {"inspect", "reconcile", "app_read"}:
+            raise ValueError("Review only allows inspect, reconcile or app_read.")
         if tool == "inspect":
             return await self.inspect(action)
         if tool == "reconcile":
             check_id = str(action["id"])[:100]
+            if reviewing and check_id in self.checks and self.checks[check_id] != action:
+                raise ValueError("Existing check ID. Use a new ID for a different review calculation.")
             if check_id not in self.checks and len(self.checks) >= 12:
                 raise ValueError("Keep the 12 highest-impact reconciliation checks.")
             self.checks[check_id] = action

@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import test from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { chromium, firefox, webkit } from 'playwright'
+
+const root = fileURLToPath(new URL('../', import.meta.url))
+const venv = join(root, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
+const python = process.env.ATLAS_PYTHON || (existsSync(venv) ? venv : 'python')
+const output = join(root, 'local-runs', 'customer-qa')
+mkdirSync(output, { recursive: true })
+const folder = mkdtempSync(join(output, 'run-'))
+const sample = join(folder, 'sample')
+
+function run(args, code) {
+  const result = spawnSync(python, ['-m', 'deploy', ...args], {
+    cwd: root, encoding: 'utf8', timeout: 30000, env: { ...process.env, ATLAS_ADVISOR_ENABLED: '0' }
+  })
+  if (result.error) throw result.error
+  assert.equal(result.status, code, result.stderr)
+}
+
+run(['init', sample], 0)
+run(['init', sample], 2)
+const cases = [
+  ['checked', '1000', 0, 'Checks complete', 'pass'],
+  ['hold', '10', 1, 'Review on hold', 'mismatch'],
+  ['missing', '', 1, 'Review on hold', 'could not be verified']
+]
+for (const [name, value, code] of cases) {
+  writeFileSync(join(sample, 'project', 'issued.csv'), 'total_cm\n' + value + '\n')
+  const dest = join(folder, name)
+  const args = ['review', '--project', join(sample, 'project'), '--plan', join(sample, 'policy', 'checks.json'), '--out', dest]
+  run(args, code)
+  run(args, 2)
+  const result = JSON.parse(readFileSync(join(dest, 'report.json')))
+  assert.equal(result.status, code === 0 ? 'checked' : 'hold')
+  assert.equal(result.human_review_required, true)
+  assert.equal(result.advisor, 'off')
+}
+
+for (const engine of [chromium, firefox, webkit]) {
+  test('Customer onboarding · ' + engine.name(), async t => {
+    const browser = await engine.launch()
+    t.after(() => browser.close())
+    for (const width of [360, 1440]) {
+      await t.test(width + 'px', async t => {
+        const page = await browser.newPage({ viewport: { width, height: 900 }, offline: true })
+        t.after(() => page.close())
+        const requests = []
+        page.on('request', r => requests.push(r.url()))
+        for (const [name, , , title, verdict] of cases) {
+          const path = join(folder, name)
+          await page.setContent(readFileSync(join(path, 'report.html'), 'utf8'))
+          assert.equal(await page.locator('h1').innerText(), title)
+          assert.match(await page.locator('article').innerText(), new RegExp(verdict))
+          assert.ok(await page.getByText('Human review required').isVisible())
+          assert.equal(await page.locator('script, form, iframe, a, button').count(), 0)
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+          if (name === 'hold') {
+            assert.deepEqual(await page.locator('dd').allInnerTexts(), ['1,000', '10', 'centimeter', '-990', '0.01'])
+          }
+          await page.screenshot({ path: join(path, engine.name() + '-' + width + '.png'), fullPage: true })
+        }
+        assert.deepEqual(requests, [])
+      })
+    }
+  })
+}

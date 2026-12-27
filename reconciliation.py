@@ -11,7 +11,7 @@ from functools import lru_cache
 
 from openpyxl import load_workbook
 from pint import UnitRegistry
-from engineering_tools import open_project_file
+from engineering_tools import _package, open_project_file
 
 
 @lru_cache(maxsize=1)
@@ -19,12 +19,37 @@ def units():
     return UnitRegistry()
 
 
+def _excel_value(path, ref):
+    """Cross-check simple same-sheet arithmetic against the saved Excel cache."""
+    with _package(path):
+        pass
+    with closing(load_workbook(path, read_only=True, data_only=True, keep_links=False)) as book:
+        sheet = book[ref["sheet"]]
+        value = sheet[ref["cell"]].value
+        with closing(load_workbook(path, read_only=True, keep_links=False)) as raw:
+            source = raw[ref["sheet"]][ref["cell"]]
+            if source.data_type != "f":
+                return value
+            expression = source.value[1:].replace("$", "").upper()
+            # Leave functions, ranges and formulas with Excel-specific syntax to a spreadsheet engine.
+            remainder = re.sub(r"\b[A-Z]{1,3}[1-9][0-9]*\b", "1", expression)
+            if len(expression) <= 350 and re.fullmatch(r"[0-9.()+*/ -]+", remainder) and "**" not in expression:
+                names = set(re.findall(r"[A-Z]{1,3}[1-9][0-9]*", expression))
+                if len(names) <= 12:
+                    inputs = {name: sheet[name].value for name in names}
+                    if all(type(v) in (int, float) for v in inputs.values()):
+                        calculated = formula(expression, inputs)
+                        if value is None or not math.isclose(float(value), calculated, rel_tol=1e-9, abs_tol=1e-10):
+                            raise ValueError(f"Missing or stale cached value at {ref['cell']}. "
+                                             f"Arithmetic gives {calculated}. Recalculate the saved workbook.")
+    return value
+
+
 def read_number(ref, files):
     with open_project_file(files[ref["path"]], ref.get("member")) as path:
         suffix = path.suffix.lower()
         if suffix in {".xlsx", ".xlsm"}:
-            with closing(load_workbook(path, read_only=True, data_only=True)) as book:
-                return book[ref["sheet"]][ref["cell"]].value
+            return _excel_value(path, ref)
         if suffix == ".csv":
             row_number = int(ref["row"])
             if row_number < 1:

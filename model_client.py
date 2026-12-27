@@ -4,7 +4,7 @@ import asyncio
 import json
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import httpx
 
@@ -38,6 +38,10 @@ class Metrics:
     repairs: int = 0
     elapsed_s: float = 0
     stop_reason: str = "error"
+    max_calls: int = 0
+    token_budget: int = 0
+    role_calls: dict[str, int] = field(default_factory=dict)
+    reserve_checks: int = 0
 
 
 class Model:
@@ -49,6 +53,15 @@ class Model:
         self.base_url = (os.getenv("MODEL_BASE_URL") or os.environ["OPENAI_BASE_URL"]).rstrip("/")
         self.key = os.getenv("MODEL_API_KEY") or os.getenv("OPENAI_API_KEY", "")
         self.vision = True
+        self.role = "intake"
+        self.reserved_calls = 0
+        metrics.max_calls = max_calls
+        metrics.token_budget = int(os.getenv("PLE_TOKEN_BUDGET", "1500000"))
+        claude = "claude" in metrics.model.lower()
+        self.output_limit = int(os.getenv("PLE_MAX_OUTPUT_TOKENS", "32000" if claude else "8192"))
+        if metrics.token_budget < 1 or self.output_limit < 1:
+            raise ValueError("Token limits must be positive.")
+        self.limit_field = "max_tokens" if claude else "max_completion_tokens"
 
     def remaining(self):
         left = self.session.time_left()
@@ -57,7 +70,13 @@ class Model:
     async def ask(self, messages):
         for attempt in range(4):
             remaining = self.remaining()
-            if self.metrics.calls >= self.max_calls or remaining <= 0:
+            if self.metrics.calls + self.reserved_calls >= self.max_calls or remaining <= 0:
+                raise BudgetReached
+            # Usage arrives after dispatch. This threshold limits further calls,
+            # including retries, but cannot pre-price an unseen input or image.
+            tokens_left = self.metrics.token_budget - self.metrics.prompt_tokens - self.metrics.completion_tokens
+            if tokens_left <= 0:
+                self.metrics.stop_reason = "token_budget"
                 raise BudgetReached
             outgoing = list(messages)
             if not self.vision:
@@ -70,7 +89,10 @@ class Model:
                             {"type": "text", "text": content, "cache_control": {"type": "ephemeral"}}
                         ]}
             self.metrics.calls += 1
-            request = {"model": self.metrics.model, "messages": outgoing}
+            counts = self.metrics.role_calls
+            counts[self.role] = counts.get(self.role, 0) + 1
+            request = {"model": self.metrics.model, "messages": outgoing,
+                       self.limit_field: min(self.output_limit, tokens_left)}
             try:
                 response = await asyncio.wait_for(self.client.post(
                     self.base_url + "/chat/completions", json=request,
@@ -97,6 +119,11 @@ class Model:
                         if isinstance(content, str) and content.strip():
                             return content
                     raise IncompleteReply("The reply was incomplete. Split the next action into smaller steps.")
+                if (response.status_code == 400 and self.limit_field == "max_completion_tokens"
+                        and self.limit_field in response.text
+                        and re.search(r"unsupported|not supported|unrecognized|unknown parameter", response.text, re.I)):
+                    self.limit_field = "max_tokens"
+                    continue
                 if response.status_code == 400 and self.vision and any(
                         isinstance(m["content"], list) and any(
                             p.get("type") == "image_url" for p in m["content"]) for m in outgoing):

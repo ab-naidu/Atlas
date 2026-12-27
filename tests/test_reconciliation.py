@@ -53,6 +53,40 @@ class ReconciliationTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(temp.cleanup)
         self.folder = Path(temp.name)
 
+    async def test_required_workbook_rows_inside_zip_are_rechecked_after_repair(self):
+        path = self.folder / "issue.zip"
+        tools = TaskTools(SavedProject({"issue.zip": path}))
+        contract = {"path": "issue.zip", "member": "Costs.xlsx",
+                    "sheets": [{"name": "Capital", "columns": ["Item", "USD"], "min_data_rows": 1}]}
+        self.assertEqual(tools.set_manifest([contract]), ["issue.zip"])
+        with self.assertRaises(ValueError):
+            tools.set_manifest([{"path": "other.zip", "member": "../bad.xlsx"}])
+        for member, row, expected in [("Wrong.xlsx", [], False), ("Costs.xlsx", [], False),
+                                      ("Costs.xlsx", ["Pump", None], False), ("Costs.xlsx", ["Pump", 0], True)]:
+            book = Workbook()
+            book.active.title = "Capital"
+            book.active.append(["Item", "USD"])
+            book.active.append(row)
+            payload = io.BytesIO()
+            book.save(payload)
+            book.close()
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr(member, payload.getvalue())
+            report = await tools.reopen("issue.zip")
+            self.assertEqual(report["ok"], expected, report)
+
+    def test_independent_cell_arithmetic_preserves_missing_cache_warning(self):
+        path = self.folder / "invoice.xlsx"
+        book = Workbook()
+        book.active.append([12, 3, "=$A$1*B1"])
+        book.save(path)
+        book.close()
+        spec = {"target": {"path": "bill", "sheet": "Sheet", "cell": "C1", "unit": "m"},
+                "inputs": {"length": {"source": "survey", "value": 36, "unit": "m"}}, "formula": "length"}
+        result = reconcile(spec, {"bill": path})
+        self.assertEqual(result["status"], "inconclusive")
+        self.assertIn("Arithmetic gives 36", result["reason"])
+
     async def test_reconcile_reopens_the_saved_zip_and_reads_each_selected_member(self):
         remote = "/project/issued.zip"
         path = self.folder / "issued.zip"

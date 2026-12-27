@@ -1,6 +1,6 @@
-# FieldCheck experiments
+# Atlas Caliper experiments
 
-The study asks whether reopening a saved deliverable and reviewing its evidence recovers more credit than spending the same call allowance on drafting. `baseline` and `verified` use the same base model and task tools. The verified condition adds the completion checks and conditional review. This comparison measures their combined effect.
+The study asks whether reopening a saved deliverable and reviewing its evidence recovers more credit than spending the same call allowance on drafting. `baseline` and `verified` share the model, intake, specialist prompts and task tools. The verified condition reserves calls for checks, review and repairs. A paired score change measures this bundle. Attributing the change to any one component requires a separate ablation.
 
 ## Run a calibration task
 
@@ -8,58 +8,77 @@ For the mechanical pilot, Figure 1D of the PLE paper describes the engineering d
 
 Use a Linux or WSL checkout, Docker, uv, and Harbor 0.20.0 with websockets. Accept the gated dataset terms and keep the Hugging Face and model credentials in a local env file outside the entry. Use one explicit judge across model families. The evaluator's setup guide covers the proxy, credentials and resource requirements. [Official evaluator guide](https://github.com/google-research/ple/blob/main/eval/README.md)
 
-From the committed entry, run the following in Bash. Set `KIT`, `RUNS`, and `LOCAL_ENV` to the locations on your machine. The runner clones the **committed HEAD** into its own folder, sets the condition in that clone's manifest, and calls the official evaluator. Each experiment folder includes the exact kit revision, source revision, model, budget, task IDs, official results and exported artifacts.
+Run the following in Bash from the committed entry. Set `KIT`, `RUNS`, and `LOCAL_ENV` for the machine. The runner clones the **committed HEAD** into a new folder, sets the condition in that clone's manifest and records source and evaluator revisions in `study.json`. This example prepares the cooling task for a new trial. The historical [cooling result](cooling-pilot.md) used a separate OpenAI configuration and spending guard.
 
 ```bash
 KIT="$HOME/ple"
-RUNS="$HOME/fieldcheck-runs"
-LOCAL_ENV="$HOME/fieldcheck.env"
+RUNS="$HOME/atlas-runs"
+LOCAL_ENV="$HOME/atlas.env"
 MODEL_A=google-cloud/gemini-4-neon
 MODEL_B=google-cloud/gpt-oss-120b
 
 uv run --with pyyaml python research/study.py run \
   --entry . --kit "$KIT" --env-file "$LOCAL_ENV" --out "$RUNS/pilot" \
   --model "$MODEL_A" --variant verified --cap 12 \
-  --tasks engineers-estimate-check
+  --tasks heat-rejection-life-cycle-cost --attempts 1 --prepare-only
 ```
 
-Add `--prepare-only` to create the configured clone and print the evaluator command without starting a run. For a self-hosted model, pass its supported `openai-compatible/<id>` and `--model-base-url` as documented by the kit. The call cap includes review calls. Inspect actual usage and runtime after the pilot, then set the study size to fit the available compute. A cap on calls alone cannot establish a dollar ceiling.
+Preparation prints a command to run from the kit directory. Running that command initiates inference and can incur model charges. The call cap includes review and retries. A call cap alone cannot enforce a dollar ceiling. For a self-hosted model, pass its supported `openai-compatible/<id>` and `--model-base-url` as documented by the kit.
 
 ## Compare models and budgets
 
-The primary comparison uses a 32-call cap and two model families with one fixed judge. On the candidate target, the 16- and 64-call conditions measure the effect of changing budget. This design runs six full conditions (174 task runs before evaluator retries). The subcommand runs one condition at a time, so an experiment can be scheduled individually. The suggested models and budgets are initial choices.
+The matrix command prepares six isolated checkouts and prints six commands. Preparation requires a clean tracked source revision and runs locally without invoking the evaluator. Use a fresh output directory. The default model pair requires the [PLE model proxy](https://github.com/google-research/ple/blob/main/docs/models.md). For a different pair supply two supported IDs and the corresponding credentials in the external env file. Use a fixed judge endpoint and model for every judged task, and record the judge and provider version in the study notes.
 
 ```bash
-set -e
-run_condition() {
-  uv run --with pyyaml python research/study.py run \
-    --entry . --kit "$KIT" --env-file "$LOCAL_ENV" --out "$RUNS/$1" \
-    --model "$2" --variant "$3" --cap "$4"
-}
-run_condition a-base32 "$MODEL_A" baseline 32
-run_condition a-verify32 "$MODEL_A" verified 32
-run_condition b-base32 "$MODEL_B" baseline 32
-run_condition b-verify32 "$MODEL_B" verified 32
-run_condition a-verify16 "$MODEL_A" verified 16
-run_condition a-verify64 "$MODEL_A" verified 64
+STUDY="$RUNS/paired"
+uv run --with pyyaml python research/study.py matrix \
+  --entry . --kit "$KIT" --env-file "$LOCAL_ENV" --out "$STUDY" \
+  --model-a "$MODEL_A" --model-b "$MODEL_B"
 ```
 
-Preserve runs that fail and use the evaluator's retry or regrade instructions. Each comparison requires the same judge, code revision, evaluator revision, dataset revision and measured task IDs. In a controlled pilot, use the same subset for each condition and pass `--pilot` to the report.
+The four 32-call conditions compare baseline with verified on both models. Two more verified conditions test 16 and 64 calls on model A. Running every printed command costs up to 6,032 harness requests across 174 task attempts plus judge usage. Each command allows one evaluator attempt and one concurrent task. Time and price the two families on a small matched subset first. The historical single-task estimate cannot price this study.
+
+Run the approved commands from `$KIT` one at a time. Preserve interrupted runs and follow the evaluator's retry or regrade instructions. The kit fetches the current dataset revision for each live run. Compare `tasks_revision` in each `run/results.json` against the first completed run before continuing. The report requires matching judge name, code, evaluator, dataset revision and measured task IDs. For pilot reports, prepare the same subset with `run --tasks` and pass `--pilot` to the report.
 
 ## Make the figures and inspect losses
 
+Run from the Atlas directory after all six conditions complete. Existing installations with a private `~/fieldcheck.env` can use that path for `LOCAL_ENV`. The report copies the tracked architecture diagram alongside both measured figures. Regenerate the standalone cover and diagram with `uv run --with matplotlib python research/illustrate.py`.
+
 ```bash
 uv run --with pyyaml --with matplotlib python research/study.py report \
-  "$RUNS"/{a-base32,a-verify32,b-base32,b-verify32,a-verify16,a-verify64} \
-  --focus a-verify32 --cost seconds --out "$RUNS/report"
+  "$STUDY"/{a-base32,a-verify32,b-base32,b-verify32,a-verify16,a-verify64} \
+  --focus a-verify32 --cost seconds --out "$STUDY/report"
 ```
 
-`conditions.csv` gives model, judge, budget, mean score, runtime, and usage when measured. `paired.csv` gives the mean within-task score difference for verification, improved/tied/regressed counts, and a fixed-seed paired bootstrap interval across tasks. That interval describes task variation for these runs. Replicate runs are needed to measure model and judge variability. `tasks.csv` supports tracing a difference back to one trial. Use `--cost calls` or `--cost tokens` when every task has the corresponding telemetry. Runtime is the official harness-execution duration. Each axis measures compute for the recorded task trial, excluding judge cost and infrastructure retries.
+Use `conditions.csv` for the cross-model table. `paired.csv` reports baseline and verified means, score, call, time and token differences plus improved, tied and regressed task counts. In `tasks.csv`, match `delta_vs_baseline` on the same task across the two verified 32-call conditions. Inspect both shared gains and model-specific losses in the listed trials. Blank usage means incomplete evidence. Use `--cost calls` or `--cost tokens` when all tasks have complete telemetry. Runtime covers harness execution for the recorded trial. Judge and infrastructure retry costs require separate accounting.
 
-For each task that lost credit in the focus condition, open its trial directory from `run/results.json`. Compare the final saved file and verifier feedback with the protocol transcript. In `failure-review.csv`, enter one primary cause and an evidence locator, such as an output sheet and cell plus a verifier log line. Use consistent categories such as source misread, unit error, omitted deliverable, wrong assumption or exhausted budget. Leave ambiguous cases unlabeled. Rerun the report with `--annotations "$RUNS/report/failure-review.csv"`. Its chart accounts for every task, including full-credit tasks and unresolved losses. `score-vs-cost.png` and `failure-breakdown.png` come only from measured runs.
+`scaling.csv` compares adjacent caps with fixed-seed paired bootstrap intervals over tasks. The chart footer reports the observed incremental score and interval at the last budget step. Its upper endpoint estimates plausible gain over that tested interval only. Our exploratory plateau rule requires three tested budgets, all 29 tasks, an increase in measured compute and a 95% interval wholly within ±0.01 score. A wide interval leaves the plateau unresolved. Repeated runs are needed to assess model and judge variability.
+
+For each task that lost credit in the focus condition, compare the saved file, verifier feedback and protocol transcript. In `failure-review.csv`, enter one primary cause and an evidence locator such as an output sheet and cell plus a verifier log line. Use consistent categories such as drawing misread, wrong code clause, unit error, ungradable deliverable or early stop. Leave ambiguous cases unlabeled. Rerun the report with `--annotations "$STUDY/report/failure-review.csv"`. Its chart accounts for every task, including full-credit tasks and unresolved losses. `score-vs-cost.png` and `failure-breakdown.png` come only from measured runs.
 
 Compare one initially promising change that regressed with one that improved. Trace one quantity from the original estimate to the final deliverable for the case study selected before the runs, `engineers-estimate-check`. Separate observed actions from the published professional workflow used for comparison.
 
 ## Prepare the competition entry
 
-Choose the final model and call cap using the measured trade-off. Set those in the actual entry and run the official evaluator on that entry to produce its matching unpacked `artifacts/`. The research clones use `--no-export` to keep the submission tree clean. Verify the committed entry with the official kit. Use the full submission commit SHA in the Kaggle writeup. Attach the cover and architecture from `figures/` and the two measured charts. Complete `writeup.md` using the tables and case evidence. The competition lists a 2,000-word limit. [Competition requirements](https://www.kaggle.com/competitions/physical-engineerings-last-exam/overview)
+Choose the final model and cap from the measured trade-off. For a complete sponsored condition, reuse the selected clone and its own captured artifacts. Each `--no-export` run preserves these under `run/artifacts/`. The following example assumes the 32-call verified condition won that comparison. Run it only after confirming every task was measured, inspecting the generated files and verifying that the condition commit still matches `study.json`. [Official artifact rules](https://github.com/google-research/ple/blob/main/docs/artifacts.md)
+
+```bash
+CANDIDATE="$STUDY/a-verify32"
+ENTRY="$CANDIDATE/entry"
+cd "$KIT"
+uv run python -m kit artifacts "$ENTRY" --from "$CANDIDATE/run"
+uv run python -m kit artifacts "$ENTRY"
+git -C "$ENTRY" status --short
+```
+
+For a changed harness, generate a fresh run with `uv run python eval/run.py "$ENTRY" --trials 1 --attempts 1 --env-file "$LOCAL_ENV"` from the kit directory. Recheck artifact warnings, missing tasks, secrets and file limits before staging. After review, use the following commands in the selected entry workflow. The smoke test may use model credits.
+
+```bash
+git -C "$ENTRY" add -- artifacts
+git -C "$ENTRY" commit -m "Record measured PLE development artifacts"
+uv run python -m kit artifacts "$ENTRY"
+uv run python -m kit check "$ENTRY" --env-file "$LOCAL_ENV"
+git -C "$ENTRY" rev-parse HEAD
+```
+
+The selected clone has a detached HEAD. Ensure the exact checked commit is published to the project repository before referencing its SHA. Include the repository link, judge disclosure, cover, architecture and two measured figures in the draft. [Competition requirements](https://www.kaggle.com/competitions/physical-engineerings-last-exam/overview)

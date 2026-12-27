@@ -86,6 +86,8 @@ class HarnessTests(unittest.IsolatedAsyncioTestCase):
             received.append(payload["messages"])
             self.assertLess(index, len(replies), "unexpected model call")
             reply = replies[index]
+            if isinstance(reply, int):
+                return httpx.Response(reply, text="unsupported parameter max_completion_tokens")
             content = reply if isinstance(reply, str) else json.dumps(reply)
             return httpx.Response(200, json={
                 "choices": [{"finish_reason": "stop", "message": {"content": content}}],
@@ -101,7 +103,8 @@ class HarnessTests(unittest.IsolatedAsyncioTestCase):
             with contextlib.redirect_stderr(log):
                 final = await harness.solve(self.task)
         self.assertEqual(len(received), len(replies))
-        self.assertEqual(self.task.usage_frames, [("fixture", 10, 3, 0)] * len(replies))
+        successful = sum(not isinstance(reply, int) for reply in replies)
+        self.assertEqual(self.task.usage_frames, [("fixture", 10, 3, 0)] * successful)
         marker = [line for line in log.getvalue().splitlines() if line.startswith("PLE_METRICS ")]
         self.assertEqual(len(marker), 1)
         return final, json.loads(marker[0].split(" ", 1)[1]), received
@@ -149,6 +152,18 @@ class HarnessTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Outstanding checks:", final)
         self.assertEqual(json.loads(self.task.paths[OUTPUT].read_bytes())["length_cm"], 10)
 
+    async def test_reviewer_cannot_redefine_a_check_or_modify_a_file(self):
+        tools = harness.TaskTools(self.task)
+        await tools.run(save_total(1000))
+        original = compare_length()
+        await tools.run(original)
+        with self.assertRaisesRegex(ValueError, "Existing check"):
+            await tools.run({**original, "formula": "length"}, reviewing=True)
+        with self.assertRaisesRegex(ValueError, "Review only"):
+            await tools.run(save_total(10), reviewing=True)
+        self.assertEqual(tools.checks[original["id"]], original)
+        self.assertEqual((await tools.run(original, reviewing=True))["status"], "pass")
+
     async def test_clean_file_at_last_call_reports_that_the_review_was_skipped(self):
         replies = [{"outputs": [OUTPUT], "actions": [save_total(1000), FINISH]}]
         final, metrics, _ = await self.simulate(replies)
@@ -173,3 +188,86 @@ class HarnessTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(final, FINISH["summary"])
         self.assertEqual((metrics["calls"], metrics["checks"], metrics["repairs"]), (1, 0, 0))
         self.assertFalse(self.task.reads)
+
+    async def test_intake_routes_specialists_and_holds_three_calls_for_review_and_repair(self):
+        inspect = {"tool": "inspect", "path": SOURCE, "operation": "read_text"}
+        replies = [
+            {"requirements": ["cm"], "outputs": [OUTPUT], "actions": [inspect]},
+            {"next_role": "drawing", "actions": [inspect]},
+            {"actions": [save_total(10)]},  # Worker forgot finish.
+            {"accept": False, "issues": ["Convert metres into cm."]},
+            {"actions": [save_total(1000), FINISH]},
+            {"accept": True},
+        ]
+        final, metrics, chats = await self.simulate(replies)
+        self.assertEqual(final, FINISH["summary"])
+        self.assertIn("Current role: intake", chats[0][0]["content"])
+        self.assertIn("Current role: spreadsheet", chats[1][0]["content"])
+        self.assertIn("Current role: drawing", chats[2][0]["content"])
+        self.assertIn("Last drafting request", chats[2][-1]["content"])
+        self.assertIn("Convert metres into cm", chats[4][-1]["content"])
+        self.assertEqual(metrics["reserve_checks"], 1)
+        self.assertEqual(metrics["role_calls"]["reviewer"], 2)
+        self.assertEqual(json.loads(self.task.paths[OUTPUT].read_text())["length_cm"], 1000)
+
+    async def test_http_fallback_cannot_spend_the_workers_reserve(self):
+        replies = [
+            {"outputs": [OUTPUT], "actions": [save_total(1000)]},
+            400,
+            {"accept": True},
+        ]
+        final, metrics, chats = await self.simulate(replies, cap=4)
+        self.assertIn("checkpoint", final)
+        self.assertIn("reopened_files_and_checks", chats[2][-1]["content"])
+        self.assertEqual((metrics["calls"], metrics["usage_calls"]), (3, 2))
+
+    async def test_repair_cannot_drop_csv_contract_by_resetting_outputs(self):
+        path = "/project/issued.csv"
+        self.task.paths[path] = Path(self.directory.name) / "issued.csv"
+        contract = {"path": path, "columns": ["caseref", "load"], "min_data_rows": 1}
+        header = {"tool": "write", "path": path, "text": "caseref,load\n"}
+        replies = [
+            {"deliverables": [contract], "actions": [header, FINISH]},
+            {"outputs": [], "deliverables": [], "actions": [FINISH]},
+            {"actions": [{**header, "text": "caseref,load\nA,10\n"}, FINISH]},
+            {"accept": True},
+        ]
+        final, metrics, chats = await self.simulate(replies, cap=8)
+        self.assertEqual(metrics["checks"], 3)
+        self.assertEqual(metrics["repairs"], 2)
+        self.assertEqual(final, FINISH["summary"])
+        self.assertIn("issued.csv", chats[2][-1]["content"])
+        self.assertEqual(metrics["role_calls"]["reviewer"], 1)
+
+    async def test_inconclusive_numerical_check_needs_a_repair_before_review(self):
+        check = compare_length()
+        check["target"]["keys"] = ["absent"]
+        replies = [
+            {"outputs": [OUTPUT], "actions": [save_total(1000), check, FINISH]},
+            {"actions": [compare_length(), FINISH]},
+            {"accept": True},
+        ]
+        final, metrics, chats = await self.simulate(replies)
+        self.assertEqual(final, FINISH["summary"])
+        self.assertIn("inconclusive", chats[1][-1]["content"])
+        self.assertEqual(metrics["repairs"], 1)
+
+    async def test_token_threshold_stops_subsequent_calls_and_keeps_saved_paths(self):
+        with patch.dict("os.environ", {"PLE_TOKEN_BUDGET": "13"}):
+            replies = [{"outputs": [OUTPUT], "actions": [save_total(1000)]}]
+            final, metrics, _ = await self.simulate(replies, cap=12)
+        self.assertEqual(metrics["stop_reason"], "token_budget")
+        self.assertIn(OUTPUT, final)
+        self.assertEqual(metrics["calls"], 1)
+
+    async def test_substantive_intake_rejects_writes_without_requirements(self):
+        self.task.instruction = BRIEF * 4
+        replies = [
+            {"actions": [save_total(10)]},
+            {"requirements": ["cm"], "outputs": [OUTPUT], "actions": [save_total(1000), FINISH]},
+            {"accept": True},
+        ]
+        with patch.object(self.task, "write_file", wraps=self.task.write_file) as write:
+            _, _, chats = await self.simulate(replies)
+        self.assertIn("acceptance requirements", chats[1][-1]["content"])
+        write.assert_awaited_once()

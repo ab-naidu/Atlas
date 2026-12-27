@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import csv
 import json
 import math
 import re
@@ -404,6 +405,148 @@ def _verify_workbook(path):
         book.close()
 
 
+def _table_spec(spec):
+    columns = spec.get("columns", [])
+    if not isinstance(columns, list) or len(columns) > 128 or any(
+            not isinstance(c, str) or not c.strip() or len(c) > 256 for c in columns):
+        raise ValueError("Expected at most 128 nonempty column names")
+    if len(set(columns)) != len(columns):
+        raise ValueError("Required column names must be distinct")
+    _integer(spec.get("min_data_rows", 1), "min_data_rows", 0, 10000)
+
+
+def validate_deliverable(spec):
+    """Validate the model's contract before replacing any registered checks."""
+    if not isinstance(spec, dict) or set(spec) - {"path", "member", "sheets", "columns", "min_data_rows"}:
+        raise ValueError("Use path, optional member and tabular requirements")
+    path = spec.get("path")
+    if not isinstance(path, str) or not path.strip() or len(path) > 1000 or "\x00" in path:
+        raise ValueError("Each deliverable needs an exact path")
+    target = Path(path)
+    if "member" in spec:
+        if target.suffix.lower() != ".zip":
+            raise ValueError("A member requires a ZIP path")
+        target = Path(_relative(spec["member"]))
+    if "columns" in spec or "min_data_rows" in spec:
+        if target.suffix.lower() != ".csv":
+            raise ValueError("For XLSX use columns and min_data_rows inside sheets")
+        _table_spec(spec)
+    if "sheets" in spec:
+        sheets = spec["sheets"]
+        if target.suffix.lower() not in {".xlsx", ".xlsm"} or not isinstance(sheets, list) or not 1 <= len(sheets) <= 48:
+            raise ValueError("Specify 1 to 48 required workbook sheets")
+        for sheet in sheets:
+            if not isinstance(sheet, dict) or set(sheet) - {"name", "columns", "min_data_rows"}:
+                raise ValueError("Use sheet name, columns and min_data_rows")
+            if not isinstance(sheet.get("name"), str) or not sheet["name"].strip():
+                raise ValueError("Each required sheet needs a name")
+            _table_spec(sheet)
+
+
+def _check_table(rows, spec, label):
+    """Locate a required heading row, then count complete data rows, within fixed limits."""
+    columns = spec.get("columns", [])
+    minimum = spec.get("min_data_rows", 1)
+    rows = islice(rows, 10050)
+    positions = []
+    if columns:
+        for row in islice(rows, 50):
+            names = [str(v).strip() for v in row if v is not None]
+            if all(c in names for c in columns):
+                if any(names.count(c) != 1 for c in columns):
+                    raise ValueError(f"{label}: ambiguous duplicate headings")
+                positions = [i for i, cell in enumerate(row) if cell is not None and str(cell).strip() in columns]
+                break
+        else:
+            raise ValueError(f"{label}: missing required columns in first 50 rows: {columns}")
+    elif "min_data_rows" in spec:
+        # An explicit row count describes a table. Without column names assume
+        # the first populated row is its header. A title-only sheet omits both.
+        for row in rows:
+            if any(v is not None and str(v).strip() for v in row):
+                break
+        else:
+            raise ValueError(f"{label}: missing table header")
+    count = 0
+    for row in rows:
+        if count >= minimum:
+            break
+        if positions:
+            complete = all(i < len(row) and row[i] is not None and str(row[i]).strip() for i in positions)
+        else:
+            complete = any(v is not None and str(v).strip() for v in row)
+        if complete:
+            count += 1
+    if count < minimum:
+        raise ValueError(f"{label}: found {count} complete data rows in inspected range, need {minimum}")
+    return f"{label}: confirmed at least {minimum} populated rows"
+
+
+def check_deliverables(path, specs):
+    from openpyxl import load_workbook
+
+    checks = []
+    for spec in specs:
+        label = spec.get("member", spec["path"])
+        with open_project_file(path, spec.get("member")) as source:
+            if not source.stat().st_size:
+                raise ValueError(f"{label}: empty deliverable")
+            checks.append(f"{label}: present")
+            if "sheets" in spec:
+                with _package(source):
+                    pass
+                book = load_workbook(source, read_only=True, data_only=True, keep_links=False)
+                try:
+                    for sheet in spec["sheets"]:
+                        name = sheet["name"]
+                        if name not in book.sheetnames:
+                            raise ValueError(f"{label}: missing sheet {name}")
+                        rows = ([None if c.data_type == "e" else c.value for c in row]
+                                for row in book[name].iter_rows(max_col=128))
+                        checks.append(_check_table(rows, sheet, f"{label}/{name}"))
+                finally:
+                    book.close()
+            elif "columns" in spec or "min_data_rows" in spec:
+                with source.open(encoding="utf-8-sig", newline="") as stream:
+                    checks.append(_check_table(csv.reader(stream), spec, label))
+    return checks
+
+
+def _dxf(path, args):
+    """Read the entity inventory of a text DXF, preserving layer labels."""
+    types, layers = Counter(), Counter()
+    section = entity = None
+    end = False
+    with path.open(encoding="utf-8-sig", errors="replace") as stream:
+        for line in stream:
+            if not line.strip().isdecimal():
+                raise ValueError("Expected ASCII DXF group codes. Use task tools for binary DXF.")
+            code = int(line)
+            value = next(stream, None)
+            if value is None:
+                raise ValueError("Truncated DXF pair")
+            value = value.strip()
+            if code == 0:
+                entity = value.upper()
+                if entity == "EOF":
+                    end = True
+                    break
+                if entity in {"SECTION", "ENDSEC"}:
+                    section = None
+                elif section == "ENTITIES":
+                    types[entity] += 1
+            elif entity == "SECTION" and code == 2:
+                section = value.upper()
+            elif section == "ENTITIES" and code == 8:
+                layers[value] += 1
+            if len(layers) + len(types) > 10000:
+                raise ValueError("DXF inventory exceeds 10,000 distinct layers and entity types")
+    if not end:
+        raise ValueError("Missing DXF EOF marker")
+    return {"entity_count": sum(types.values()), "types": dict(types.most_common(100)),
+            "layers": dict(layers.most_common(100)), "layer_count": len(layers)}
+
+
 def _ifc(path, args):
     import ifcopenshell
     from ifcopenshell.util import element, unit
@@ -427,11 +570,23 @@ def _ifc(path, args):
                 raise ValueError("This element has no product geometry")
             settings = geom.settings()
             settings.set("use-world-coords", True)
-            shape = geom.create_shape(settings, item)
-            vertices = get_vertices(shape.geometry)
-            if not len(vertices):
-                raise ValueError("No triangulated vertices on this element")
-            details["world_aabb_m"] = [vertices.min(axis=0).tolist(), vertices.max(axis=0).tolist()]
+
+            def bounds(product):
+                shape = geom.create_shape(settings, product)
+                vertices = get_vertices(shape.geometry)
+                if not len(vertices):
+                    raise ValueError("No triangulated vertices on this element")
+                return [vertices.min(axis=0).tolist(), vertices.max(axis=0).tolist()]
+
+            low, high = details["world_aabb_m"] = bounds(item)
+            if args.get("against_guid"):
+                other = model.by_guid(args["against_guid"])
+                if other.id() == item.id():
+                    raise ValueError("Select two distinct elements")
+                start, end = bounds(other)
+                gaps = [max(a - d, c - b, 0) for a, b, c, d in zip(low, high, start, end)]
+                details["screen"] = {"against_guid": args["against_guid"], "distance_lower_bound_m": math.hypot(*gaps),
+                                     "candidate_overlap_or_touch": not any(gaps)}
         return details
     type_name = args.get("type", "IfcElement")
     if not isinstance(type_name, str) or not re.fullmatch("Ifc[A-Za-z0-9]+", type_name):
@@ -475,6 +630,16 @@ def _verify_file(path):
         if not next(_office_lines(path), None):
             warnings.append("No editable text. Inspect embedded graphics.")
         checks.append("Office document structure opens")
+    elif suffix == ".dxf":
+        with path.open("rb") as stream:
+            binary = stream.read(18).startswith(b"AutoCAD Binary DXF")
+        if binary:
+            warnings.append("Binary DXF needs task-side inspection")
+        else:
+            data = _dxf(path, {})
+            checks.append(f"ASCII DXF has {data['entity_count']} entities on {data['layer_count']} explicit layers")
+            if not data["entity_count"]:
+                warnings.append("No entities in DXF ENTITIES section")
     elif suffix == ".ifc":
         data = _ifc(path, {"limit": 1})
         checks.append(f"{data['schema']} parses, {data['count']} IfcElement instances")
@@ -493,7 +658,7 @@ def _verify_file(path):
             if corrupt:
                 raise ValueError(f"Unreadable ZIP member: {corrupt}")
             checks.append(f"ZIP integrity verified for {len(members)} files")
-            formats = {".pdf", ".xlsx", ".xlsm", ".docx", ".pptx", ".ifc", ".json"}
+            formats = {".pdf", ".xlsx", ".xlsm", ".docx", ".pptx", ".ifc", ".json", ".dxf"}
             candidates = [item for key, item in sorted(members.items()) if Path(key).suffix.lower() in formats]
             inspected = []
             workbook_samples = {}
@@ -534,7 +699,8 @@ class EngineeringTools:
             "pdf_render": "path, page (1-based), optional box [left,top,right,bottom] in 0..1 displayed-page coordinates, pixels (256..1800). Returns cropped image.",
             "image_render": "path to raster drawing (PNG, JPEG, BMP, TIFF), optional normalized box [left,top,right,bottom], pixels (256..1800) and page (1-based frame). Returns original pixel size and bounded crop.",
             "workbook": "path for sheets. Add sheet and range, e.g. A4:G18, for values, formulas and cell addresses. Null formula value means no cached result.",
-            "ifc": "path, optional type (default IfcElement), query (name), limit, offset. For one element use guid or numeric id; geometry=true gives its world AABB in metres.",
+            "dxf": "path to ASCII DXF. Count entities by type and layer, returning up to 100 of each.",
+            "ifc": "path, optional type, query, limit, offset. guid or numeric id and geometry=true give world AABB in metres. Optional against_guid screens bounding boxes only. Confirm clashes with exact geometry.",
             "verify": "Reopen generated outputs. Optional required list of exact relative paths. Returns per-file checks, missing paths, warnings.",
         }
 
@@ -558,7 +724,7 @@ class EngineeringTools:
                         "next_offset": start + limit if len(files) > start + limit else None}
             handlers = {"read_text": _text, "pdf_text": _pdf_text, "pdf_search": _pdf_search,
                         "pdf_render": _render, "image_render": _render_image, "archive": _archive_index,
-                        "workbook": _workbook, "ifc": _ifc}
+                        "workbook": _workbook, "ifc": _ifc, "dxf": _dxf}
             if action not in handlers:
                 raise ValueError(f"Unknown action: {action}")
             path = _path(root, args.get("path"))

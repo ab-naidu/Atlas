@@ -1,0 +1,17 @@
+**
+!engineering_tools.py
+!reconciliation.py
+!deploy/
+deploy/*
+!deploy/verify.py
+!deploy/advisor.py
+!deploy/__main__.py
+!deploy/requirements.lock
+!deploy/example/
+deploy/example/*
+!deploy/example/policy/
+!deploy/example/project/
+deploy/example/*/*
+!deploy/example/policy/checks.json
+!deploy/example/project/issued.csv
+!deploy/example/project/survey.csv

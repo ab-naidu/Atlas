@@ -29,6 +29,29 @@ STUDY_PLAN = (
     ("a-verify16", "a", "verified", 16),
     ("a-verify64", "a", "verified", 64),
 )
+# The kit validates a static public HTTPS name in submission.yaml. Local
+# addresses are valid only as runtime overrides, never in the committed entry.
+LOCAL_PLACEHOLDER = "https://llm.example.org/v1"
+
+
+def check_endpoint(model, url):
+    if not model.startswith("openai-compatible/"):
+        if url:
+            raise ValueError("a model base URL requires openai-compatible/<model>")
+        return
+    if not url:
+        raise ValueError("supply the runtime model base URL for openai-compatible/<model>")
+    try:
+        endpoint = urlsplit(url)
+        if (endpoint.scheme in {"http", "https"} and endpoint.hostname and endpoint.port != 0
+                and "@" not in endpoint.netloc and not endpoint.netloc.endswith(":")
+                and not re.search(r"[\\?#\s\x00-\x1f\x7f]", url)
+                and not endpoint.path.rstrip("/").endswith("/chat/completions")
+                and endpoint.hostname != "llm.example.org"):
+            return
+    except ValueError:
+        pass
+    raise ValueError("supply a valid credential-free HTTP(S) model base URL without /chat/completions")
 
 
 def git(cwd, *args):
@@ -75,10 +98,14 @@ def prepare_matrix(args):
     if args.out.exists():
         raise ValueError("choose a new study directory")
     models = {"a": args.model_a, "b": args.model_b}
+    endpoints = {family: getattr(args, f"model_{family}_base_url", None) for family in models}
+    for family, model in models.items():
+        check_endpoint(model, endpoints[family])
     for name, family, variant, cap in STUDY_PLAN:
+        env_file = getattr(args, f"model_{family}_env_file", None) or args.env_file
         launch(argparse.Namespace(
-            entry=args.entry, kit=args.kit, env_file=args.env_file, out=args.out / name,
-            model=models[family], model_base_url=None, variant=variant, cap=cap,
+            entry=args.entry, kit=args.kit, env_file=env_file, out=args.out / name,
+            model=models[family], model_base_url=endpoints[family], variant=variant, cap=cap,
             tasks=None, trials=1, attempts=1, prepare_only=True,
         ))
     return 0
@@ -94,11 +121,7 @@ def launch(args):
         raise ValueError("the kit directory must contain eval/run.py")
     if args.cap > 256:
         raise ValueError("Atlas Caliper supports a maximum of 256 model calls per task")
-    if args.model_base_url:
-        endpoint = urlsplit(args.model_base_url)
-        if (endpoint.scheme not in {"http", "https"} or not endpoint.hostname
-                or endpoint.username or endpoint.password or endpoint.query or endpoint.fragment):
-            raise ValueError("supply a credential-free HTTP(S) model base URL")
+    check_endpoint(args.model, args.model_base_url)
     dev = yaml.safe_load((kit / "eval/dev_set.yaml").read_text(encoding="utf-8"))
     cohort = sorted(t["id"] for t in dev["tasks"])
     selected = args.tasks.split(",") if args.tasks else cohort
@@ -118,7 +141,7 @@ def launch(args):
     spec = yaml.safe_load(manifest.read_text(encoding="utf-8"))
     spec["model_api"] = args.model
     if args.model_base_url:
-        spec["model_base_url"] = args.model_base_url
+        spec["model_base_url"] = LOCAL_PLACEHOLDER
     else:
         spec.pop("model_base_url", None)
     env = spec.setdefault("env", {})
@@ -140,6 +163,8 @@ def launch(args):
     (folder / "study.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     command = ["uv", "run", "python", "eval/run.py", str(entry), "--no-export",
                "--trials", str(args.trials), "--out", str(folder / "run")]
+    if args.model_base_url:
+        command.extend(["--model-base-url", args.model_base_url])
     if getattr(args, "attempts", None):
         command.extend(["--attempts", str(args.attempts)])
     if args.env_file:
@@ -486,7 +511,11 @@ def main():
     matrix.add_argument("--out", type=Path, required=True)
     matrix.add_argument("--model-a", default="google-cloud/gemini-4-neon")
     matrix.add_argument("--model-b", default="google-cloud/gpt-oss-120b")
+    matrix.add_argument("--model-a-base-url", help="runtime URL for a self-hosted model A")
+    matrix.add_argument("--model-b-base-url", help="runtime URL for a self-hosted model B")
     matrix.add_argument("--env-file", type=Path)
+    matrix.add_argument("--model-a-env-file", type=Path, help="override --env-file for model A only")
+    matrix.add_argument("--model-b-env-file", type=Path, help="override --env-file for model B only")
     report = commands.add_parser("report", help="make paired comparisons and figures from completed runs")
     report.add_argument("conditions", type=Path, nargs="+")
     report.add_argument("--focus", required=True, help="condition folder name for failure breakdown")

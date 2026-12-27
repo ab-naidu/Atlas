@@ -23,6 +23,9 @@ class ScriptedChat(BaseHTTPRequestHandler):
     def do_POST(self):
         payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         self.server.requests.append((self.path, payload))
+        if self.server.deny:
+            self.send_error(403, "private diagnostic should be suppressed")
+            return
         actions = [
             {"tool": "write", "path": OUTPUT, "text": "ready"},
             {"tool": "finish", "summary": "Wrote result.txt."},
@@ -58,8 +61,15 @@ def unused_port():
 
 class ProtocolTest(unittest.IsolatedAsyncioTestCase):
     async def test_serve_writes_reopens_reports_usage_and_finishes(self):
+        await self.exercise(deny=False)
+
+    async def test_model_denial_sends_one_sanitized_error_frame(self):
+        await self.exercise(deny=True)
+
+    async def exercise(self, *, deny):
         model = ThreadingHTTPServer(("127.0.0.1", 0), ScriptedChat)
         self.addCleanup(model.server_close)
+        model.deny = deny
         model.requests = []
         threading.Thread(target=model.serve_forever, daemon=True).start()
         self.addAsyncCleanup(asyncio.to_thread, model.shutdown)
@@ -101,8 +111,15 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
                     if kind == "log":
                         continue
                     if kind == "error":
+                        if deny:
+                            self.assertIn("HTTP 403", msg["message"])
+                            self.assertNotIn("private diagnostic", msg["message"])
+                            self.assertEqual(len(model.requests), 1)
+                            self.assertFalse(usage)
+                            return
                         self.fail(msg["message"])
                     if kind == "done":
+                        self.assertFalse(deny)
                         self.assertIn("result.txt", msg["final_message"])
                         break
                     if kind == "usage":

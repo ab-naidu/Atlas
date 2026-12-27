@@ -10,8 +10,10 @@ from contextlib import closing
 from functools import lru_cache
 
 from openpyxl import load_workbook
+from openpyxl.formula.tokenizer import Tokenizer
+from openpyxl.utils.cell import column_index_from_string
 from pint import UnitRegistry
-from engineering_tools import _package, open_project_file
+from engineering_tools import _workbook_budget, open_project_file
 
 
 @lru_cache(maxsize=1)
@@ -19,30 +21,95 @@ def units():
     return UnitRegistry()
 
 
+def _pint_unit(unit):
+    if (not isinstance(unit, str) or not unit.strip() or len(unit) > 90 or
+            not re.fullmatch(r"[A-Za-z0-9_/*(). ^%+-]+", unit)):
+        raise ValueError("Use a short ASCII unit, such as kN/m**2 or dimensionless.")
+    return units().parse_units(unit)
+
+
+def _address(cell):
+    match = re.fullmatch(r"\$?([a-zA-Z]{1,3})\$?([1-9][0-9]{0,6})", cell)
+    if not match or column_index_from_string(match[1]) > 16384 or int(match[2]) > 1048576:
+        raise ValueError("Expected a single in-bounds Excel A1 cell reference.")
+    return match[1].upper() + match[2]
+
+
+def _excel_arithmetic(expression, sheet_name, resolve):
+    """Reduce only local Excel cell references to arithmetic over verified values."""
+    if not isinstance(expression, str) or not expression.startswith("=") or len(expression) > 350:
+        raise ValueError("Unsupported Excel formula or length.")
+    terms, inputs = [], {}
+    for token in Tokenizer(expression).items:
+        value = token.value
+        if token.type == "WHITE-SPACE":
+            continue
+        if token.type == "OPERAND" and token.subtype == "RANGE":
+            # Ignore no part of a reference. Ranges, external books, names and
+            # 3-D references cannot be validated by this scalar evaluator.
+            link = re.fullmatch(r"(?:(?:'((?:[^'\[\]:]|'')+)'|([^\s'!\[\]:]+))!)?([^!]+)", value)
+            if not link:
+                raise ValueError("Unsupported sheet or external workbook reference.")
+            name = link[1].replace("''", "'") if link[1] else link[2] or sheet_name
+            key = f"v{len(inputs)}"
+            inputs[key] = resolve(name, _address(link[3]))
+            terms.append(key)
+        elif (token.type == "OPERAND" and token.subtype == "NUMBER" and
+              re.fullmatch(r"(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", value)):
+            terms.append(value)
+        elif ((token.type == "PAREN" and value in {"(", ")"}) or
+              (token.type in {"OPERATOR-PREFIX", "OPERATOR-INFIX"} and value in {"+", "-", "*", "/"})):
+            terms.append(value)
+        else:
+            raise ValueError("Unsupported Excel formula. Check arithmetic and direct workbook links only.")
+    return formula(" ".join(terms), inputs)
+
+
 def _excel_value(path, ref):
-    """Cross-check simple same-sheet arithmetic against the saved Excel cache."""
-    with _package(path):
-        pass
-    with closing(load_workbook(path, read_only=True, data_only=True, keep_links=False)) as book:
-        sheet = book[ref["sheet"]]
-        value = sheet[ref["cell"]].value
-        with closing(load_workbook(path, read_only=True, keep_links=False)) as raw:
-            source = raw[ref["sheet"]][ref["cell"]]
-            if source.data_type != "f":
-                return value
-            expression = source.value[1:].replace("$", "").upper()
-            # Leave functions, ranges and formulas with Excel-specific syntax to a spreadsheet engine.
-            remainder = re.sub(r"\b[A-Z]{1,3}[1-9][0-9]*\b", "1", expression)
-            if len(expression) <= 350 and re.fullmatch(r"[0-9.()+*/ -]+", remainder) and "**" not in expression:
-                names = set(re.findall(r"[A-Z]{1,3}[1-9][0-9]*", expression))
-                if len(names) <= 12:
-                    inputs = {name: sheet[name].value for name in names}
-                    if all(type(v) in (int, float) for v in inputs.values()):
-                        calculated = formula(expression, inputs)
-                        if value is None or not math.isclose(float(value), calculated, rel_tol=1e-9, abs_tol=1e-10):
-                            raise ValueError(f"Missing or stale cached value at {ref['cell']}. "
-                                             f"Arithmetic gives {calculated}. Recalculate the saved workbook.")
-    return value
+    """Recalculate a bounded dependency graph and check every intermediate cache."""
+    _workbook_budget(path)
+    with (closing(load_workbook(path, read_only=True, data_only=True, keep_links=False)) as book,
+          closing(load_workbook(path, read_only=True, keep_links=False)) as raw):
+        names = {name.casefold(): name for name in raw.sheetnames}
+        if len(names) != len(raw.sheetnames):
+            raise ValueError("Ambiguous Excel worksheet names.")
+        if "unit_cell" in ref:
+            label = raw[ref["sheet"]][_address(ref["unit_cell"])]
+            if label.data_type != "s" or _pint_unit(label.value) != _pint_unit(ref["unit"]):
+                raise ValueError("Declared unit disagrees with the saved unit cell.")
+        pending, verified = set(), {}
+
+        def resolve(name, cell):
+            sheet = names[name.casefold()]
+            key = (sheet, cell)
+            if key in pending:
+                raise ValueError(f"Circular Excel link at {sheet}!{cell}.")
+            if key in verified:
+                return verified[key]
+            if len(pending) >= 8 or len(verified) + len(pending) >= 24:
+                raise ValueError("Excel check exceeds 8 levels or 24 distinct cells.")
+            pending.add(key)
+            source = raw[sheet][cell]
+            value = source.value
+            if source.data_type == "f":
+                calculated = _excel_arithmetic(value, sheet, resolve)
+                value = book[sheet][cell].value
+                if (type(value) not in (int, float) or not math.isfinite(calculated) or
+                        not math.isclose(value, calculated, rel_tol=1e-9, abs_tol=1e-10)):
+                    raise ValueError(f"Missing or stale cached value at {sheet}!{cell}. "
+                                     f"Arithmetic gives {calculated}. Recalculate the saved workbook.")
+                verified[key] = calculated
+            else:
+                if type(value) not in (int, float) or not math.isfinite(value):
+                    raise ValueError(f"Expected a finite numeric value at {sheet}!{cell}.")
+                verified[key] = float(value)
+            pending.remove(key)
+            return verified[key]
+
+        address = _address(ref["cell"])
+        resolve(ref["sheet"], address)
+        # Report the saved number even if recalculation differed by rounding.
+        return book[ref["sheet"]][address].value
 
 
 def read_number(ref, files):
@@ -50,6 +117,8 @@ def read_number(ref, files):
         suffix = path.suffix.lower()
         if suffix in {".xlsx", ".xlsm"}:
             return _excel_value(path, ref)
+        if "unit_cell" in ref:
+            raise ValueError("unit_cell requires a workbook reference.")
         if suffix == ".csv":
             row_number = int(ref["row"])
             if row_number < 1:
@@ -78,12 +147,9 @@ def numeric_value(ref, files):
     if value is None or isinstance(value, bool):
         raise ValueError("Missing numeric value. A spreadsheet formula may lack a cached result.")
     number = float(value)
-    unit = ref["unit"]
-    if not math.isfinite(number) or not isinstance(unit, str) or len(unit) > 90:
-        raise ValueError("Expected a finite number and a short Pint unit string.")
-    if not re.fullmatch(r"[A-Za-z0-9_/*(). ^%+-]+", unit):
-        raise ValueError("Use ASCII unit names, such as kN/m**2 or dimensionless.")
-    return units().Quantity(number, units().parse_units(unit))
+    if not math.isfinite(number):
+        raise ValueError("Expected a finite number.")
+    return units().Quantity(number, _pint_unit(ref["unit"]))
 
 
 def formula(expression, quantities):

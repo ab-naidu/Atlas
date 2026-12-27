@@ -3,6 +3,7 @@
 import csv
 from pathlib import Path
 import json
+import shlex
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -86,14 +87,33 @@ class StudyTests(unittest.TestCase):
         self.assertFalse((args.out/"entry/local.env").exists())
         self.assertFalse((args.out/"run").exists())
         self.assertEqual(study.load(args.out/"study.json")["selected"], ["x"])
+        args.out, args.model = self.root / "local", "openai-compatible/atlas-local"
+        args.model_base_url = "http://localhost:8090/v1"
+        with redirect_stdout(StringIO()) as transcript:
+            self.assertEqual(study.launch(args), 0)
+        command = shlex.split(transcript.getvalue().splitlines()[-1])
+        self.assertEqual(command[command.index("--model-base-url") + 1], args.model_base_url)
+        spec = study.yaml.safe_load((args.out/"entry/submission.yaml").read_text(encoding="utf-8"))
+        self.assertEqual(spec["model_base_url"], "https://llm.example.org/v1")
+        self.assertNotIn("localhost", str(spec))
         args.out = self.root / "matrix"
-        args.model_a, args.model_b = "example/a", "example/b"
+        args.model_a, args.model_b = "google-cloud/gemini-4-neon", "openai-compatible/gpt-oss-120b"
+        with self.assertRaisesRegex(ValueError, "runtime model base URL"):
+            study.prepare_matrix(args)
+        self.assertFalse(args.out.exists())
+        args.model_b_base_url = "http://10.0.0.12:8091/v1"
+        args.model_a_env_file, args.model_b_env_file = self.root/"a.env", self.root/"b.env"
         with redirect_stdout(StringIO()) as transcript:
             self.assertEqual(study.prepare_matrix(args), 0)
         self.assertEqual(transcript.getvalue().count("--attempts 1"), 6)
+        self.assertEqual(transcript.getvalue().count("--model-base-url " + args.model_b_base_url), 2)
+        self.assertEqual(transcript.getvalue().count("a.env"), 4)
+        self.assertEqual(transcript.getvalue().count("b.env"), 2)
         for name, family, variant, cap in study.STUDY_PLAN:
             metadata = study.load(args.out/name/"study.json")
-            self.assertEqual(metadata["model"], "example/" + family)
+            self.assertEqual(metadata["model"], getattr(args, "model_" + family))
+            manifest = study.yaml.safe_load((args.out/name/"entry/submission.yaml").read_text(encoding="utf-8"))
+            self.assertEqual(manifest.get("model_base_url"), study.LOCAL_PLACEHOLDER if family == "b" else None)
             self.assertEqual((metadata["variant"], metadata["cap"]), (variant, cap))
             self.assertEqual(metadata["selected"], ["x", "y"])
             self.assertFalse((args.out/name/"run").exists())
@@ -101,6 +121,16 @@ class StudyTests(unittest.TestCase):
         args.out = self.root / "dirty"
         with self.assertRaisesRegex(ValueError, "tracked source changes"):
             study.launch(args)
+
+    def test_runtime_url_rejects_embedded_secrets_and_mismatched_models(self):
+        for bad in ("https://user:secret@example.org/v1", "http://@localhost/v1",
+                    "http://localhost:0/v1", "https://model.example/v1?key=secret",
+                    "http://localhost:1234/v1/chat/completions", "http://localhost:8000/v1\n",
+                    study.LOCAL_PLACEHOLDER, "http://localhost:notaport", "ftp://example.org"):
+            with self.subTest(url=bad), self.assertRaisesRegex(ValueError, "credential-free"):
+                study.check_endpoint("openai-compatible/local", bad)
+        with self.assertRaisesRegex(ValueError, "requires openai-compatible"):
+            study.check_endpoint("google-cloud/gemini-4-neon", "http://127.0.0.1:8090/v1")
 
     def test_export_must_prove_the_prepared_clean_commit_and_same_scores(self):
         folder = self.fake_run("a", "verified", [.5, 0])

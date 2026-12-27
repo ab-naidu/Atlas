@@ -1,6 +1,7 @@
 """Regression tests against saved project files and the task-side large-file check."""
 
 import asyncio
+import hashlib
 import io
 import json
 import shlex
@@ -10,12 +11,29 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 from openpyxl import Workbook
 
 from reconciliation import reconcile
 from task_tools import TaskTools
 from taskbridge import TaskError
+
+
+def save_cached_workbook(book, path, caches):
+    """Embed known saved display values in a real workbook, as Excel would on save."""
+    payload = io.BytesIO()
+    book.save(payload)
+    book.close()
+    with zipfile.ZipFile(payload) as source, zipfile.ZipFile(path, "w") as output:
+        for entry in source.infolist():
+            raw = source.read(entry)
+            if entry.filename in caches:
+                xml = ET.fromstring(raw)
+                for address, value in caches[entry.filename].items():
+                    xml.find(f".//{{*}}c[@r='{address}']/{{*}}v").text = str(value)
+                raw = ET.tostring(xml)
+            output.writestr(entry, raw)
 
 
 class SavedProject:
@@ -33,10 +51,15 @@ class SavedProject:
             raise TaskError(f"{remote} is over the 10 MB a read can return")
         return local.read_bytes()
 
-    async def exec(self, command):
+    async def exec(self, command, timeout_sec=120):
         args = shlex.split(command)
         self.commands.append(args)
         local = self.paths[args[-1]]
+        if args[:3] == ["stat", "-Lc", "%y"]:
+            result = str(local.stat().st_mtime_ns)
+            if "sha256sum" in args:
+                result += "\n" + hashlib.sha256(local.read_bytes()).hexdigest() + "  -"
+            return {"output": result, "exit_code": 0}
         if args[:-1] == ["stat", "-Lc", "%s", "--"]:
             return {"output": str(local.stat().st_size), "exit_code": 0}
         if args[:2] == ["python3", "-c"] and len(args) == 4:
@@ -52,6 +75,56 @@ class ReconciliationTests(unittest.IsolatedAsyncioTestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.folder = Path(temp.name)
+
+    def linked_power(self, intermediate_cache=3, formula="='Pump''s input'!$A$1 * 2", target_cache=3000):
+        book = Workbook()
+        book.active.title = "Pump's input"
+        book.active.append([1.5, "kilowatt"])
+        book.create_sheet("Total").append([formula, "kW"])
+        book.create_sheet("Issued").append(["=total!A1 * 1000", "W"])
+        path = self.folder / "power.xlsx"
+        save_cached_workbook(book, path, {"xl/worksheets/sheet2.xml": {"A1": intermediate_cache},
+                                          "xl/worksheets/sheet3.xml": {"A1": target_cache}})
+        spec = {
+            "inputs": {"power": {"path": "book", "sheet": "Pump's input", "cell": "A1",
+                                 "unit": "kW", "unit_cell": "B1"}},
+            "target": {"path": "book", "sheet": "Issued", "cell": "A1", "unit": "W", "unit_cell": "B1"},
+            "formula": "power * 2",
+        }
+        return spec, {"book": path}
+
+    def test_quoted_sheet_links_recalculated_and_unit_labels_checked(self):
+        spec, files = self.linked_power()
+        result = reconcile(spec, files)
+        self.assertEqual(result["status"], "pass", result)
+        self.assertEqual(result["observed"], 3000)
+        spec["inputs"]["power"]["unit"] = "W"
+        result = reconcile(spec, files)
+        self.assertEqual(result["status"], "inconclusive", result)
+        self.assertIn("unit cell", result["reason"])
+
+    def test_declared_units_checked_across_sheets_without_labels(self):
+        spec, files = self.linked_power()
+        source = spec["inputs"]["power"]
+        source.pop("unit_cell")
+        source["unit"] = "kPa"
+        result = reconcile(spec, files)
+        self.assertEqual(result["status"], "inconclusive", result)
+        self.assertIn("convert", result["reason"].lower())
+
+    def test_detect_stale_source_link_even_when_issued_total_looks_correct(self):
+        for options, address in [({"intermediate_cache": 9}, "Total!A1"), ({"target_cache": 30}, "Issued!A1")]:
+            with self.subTest(address=address):
+                result = reconcile(*self.linked_power(**options))
+                self.assertEqual(result["status"], "inconclusive", result)
+                self.assertIn("stale cached value at " + address, result["reason"])
+
+    def test_reject_unverified_formulas_even_with_plausible_display_values(self):
+        for expression in ("=SUM(1,2)", "='[other.xlsx]Pump'!A1", "=Issued!A1/1000",
+                           "=Z1+3", "=3**1", "=A1:B2", "=IF(TRUE,3,0)"):
+            with self.subTest(expression=expression):
+                result = reconcile(*self.linked_power(formula=expression))
+                self.assertEqual(result["status"], "inconclusive", result)
 
     async def test_required_workbook_rows_inside_zip_are_rechecked_after_repair(self):
         path = self.folder / "issue.zip"

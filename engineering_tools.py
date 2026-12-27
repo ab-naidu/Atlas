@@ -12,7 +12,8 @@ import stat
 import tempfile
 import zipfile
 from collections import Counter
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
+from decimal import Decimal
 from itertools import islice
 from pathlib import Path, PureWindowsPath
 from xml.etree import ElementTree
@@ -74,6 +75,27 @@ def _members(archive):
         if not item.is_dir():
             members[key] = item
     return members
+
+
+def _workbook_budget(path):
+    """Limit inflated data before openpyxl eagerly loads strings, styles and workbook metadata.
+
+    Worksheet rows stream, but inspection and reconciliation can hold both the
+    formula and cached-value readers at once. This also applies to nested books.
+    """
+    with _package(path) as archive:
+        files = _members(archive)
+        if sum(item.file_size for item in files.values()) > 48 * 1024**2:
+            raise ValueError("Expanded workbook exceeds 48 MiB inspection limit")
+        metadata = 0
+        for name, item in files.items():
+            name = name.casefold()
+            if name == "xl/styles.xml" and item.file_size > 2 * 1024**2:
+                raise ValueError("Workbook styles exceed 2 MiB inspection limit")
+            if name.endswith((".xml", ".rels")) and not re.fullmatch(r"xl/worksheets/sheet[0-9]+\.xml", name):
+                metadata += item.file_size
+        if metadata > 8 * 1024**2:
+            raise ValueError("Workbook metadata and shared strings exceed 8 MiB inspection limit")
 
 
 def _archive_index(path, args):
@@ -294,8 +316,7 @@ def _workbook(path, args):
     from openpyxl import load_workbook
     from openpyxl.utils.cell import range_boundaries, get_column_letter
 
-    with _package(path):
-        pass
+    _workbook_budget(path)
     formula_book = load_workbook(path, read_only=True, data_only=False, keep_links=False)
     try:
         sheets = [{"name": sh.title, "rows": sh.max_row, "cols": sh.max_column}
@@ -338,8 +359,7 @@ def _verify_workbook(path):
     from openpyxl import load_workbook
     from openpyxl.utils import get_column_letter
 
-    with _package(path):
-        pass
+    _workbook_budget(path)
     book = load_workbook(path, read_only=True, keep_links=False)
     cache = None
     try:
@@ -381,6 +401,7 @@ def _verify_workbook(path):
                     if populated_rows == 1 and len(row_cells) >= 2 and all(c.data_type == "s" for c in row_cells):
                         header_candidate = row_cells[0].row
             worksheet_samples[sheet.title] = {
+                "possible_header_only": populated_rows == 1 and header_candidate is not None,
                 "range": scanned, "populated_rows": populated_rows, "populated_cells": populated_cells,
                 "covers_reported_dimensions": sheet.max_row == bounds["max_row"] and sheet.max_column == bounds["max_col"],
             }
@@ -405,6 +426,29 @@ def _verify_workbook(path):
         book.close()
 
 
+def check_sheet_samples(record, contracts):
+    """Hold fully observed blank and label-only sheets unless their role is documented."""
+    samples = dict(record.get("workbook_samples", {}))
+    if "worksheet_samples" in record:
+        samples[None] = record["worksheet_samples"]
+    for member, sheets in samples.items():
+        for name, sample in sheets.items():
+            if not sample["covers_reported_dimensions"]:
+                continue
+            label = f"{member or record['path']}/{name}"
+            if not sample["populated_rows"]:
+                raise ValueError(f"{label}: blank sheet. Populate or remove the unused sheet.")
+            if not sample["possible_header_only"]:
+                continue
+            declarations = [sheet for spec in contracts if spec.get("member") == member
+                            for sheet in spec.get("sheets", []) if sheet["name"] == name]
+            if any(set(sheet) == {"name"} for sheet in declarations):
+                # Other declared contracts are always checked independently.
+                continue
+            raise ValueError(f"{label}: possible header-only sheet. Add complete data rows or "
+                             "declare a genuine title sheet by name alone.")
+
+
 def _table_spec(spec):
     columns = spec.get("columns", [])
     if not isinstance(columns, list) or len(columns) > 128 or any(
@@ -412,12 +456,18 @@ def _table_spec(spec):
         raise ValueError("Expected at most 128 nonempty column names")
     if len(set(columns)) != len(columns):
         raise ValueError("Required column names must be distinct")
+    numeric = spec.get("numeric_columns", [])
+    if (not isinstance(numeric, list) or len(numeric) > len(columns)
+            or any(not isinstance(c, str) or c not in columns for c in numeric)
+            or len(set(numeric)) != len(numeric)):
+        raise ValueError("numeric_columns must be a unique subset of columns")
     _integer(spec.get("min_data_rows", 1), "min_data_rows", 0, 10000)
 
 
 def validate_deliverable(spec):
     """Validate the model's contract before replacing any registered checks."""
-    if not isinstance(spec, dict) or set(spec) - {"path", "member", "sheets", "columns", "min_data_rows"}:
+    table_keys = {"columns", "numeric_columns", "min_data_rows"}
+    if not isinstance(spec, dict) or set(spec) - {"path", "member", "sheets"} - table_keys:
         raise ValueError("Use path, optional member and tabular requirements")
     path = spec.get("path")
     if not isinstance(path, str) or not path.strip() or len(path) > 1000 or "\x00" in path:
@@ -427,28 +477,39 @@ def validate_deliverable(spec):
         if target.suffix.lower() != ".zip":
             raise ValueError("A member requires a ZIP path")
         target = Path(_relative(spec["member"]))
-    if "columns" in spec or "min_data_rows" in spec:
+    if table_keys.intersection(spec):
         if target.suffix.lower() != ".csv":
-            raise ValueError("For XLSX use columns and min_data_rows inside sheets")
+            raise ValueError("For XLSX use columns, numeric_columns and min_data_rows inside sheets")
         _table_spec(spec)
     if "sheets" in spec:
         sheets = spec["sheets"]
         if target.suffix.lower() not in {".xlsx", ".xlsm"} or not isinstance(sheets, list) or not 1 <= len(sheets) <= 48:
             raise ValueError("Specify 1 to 48 required workbook sheets")
         for sheet in sheets:
-            if not isinstance(sheet, dict) or set(sheet) - {"name", "columns", "min_data_rows"}:
-                raise ValueError("Use sheet name, columns and min_data_rows")
+            if not isinstance(sheet, dict) or set(sheet) - {"name"} - table_keys:
+                raise ValueError("Use sheet name, columns, numeric_columns and min_data_rows")
             if not isinstance(sheet.get("name"), str) or not sheet["name"].strip():
                 raise ValueError("Each required sheet needs a name")
             _table_spec(sheet)
 
 
-def _check_table(rows, spec, label):
+def _finite_cell(value, numeric_text):
+    if numeric_text and isinstance(value, str):
+        token = value.strip()
+        if len(token) > 128 or not re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?", token):
+            return False
+        value = float(token)
+    return type(value) is int or (type(value) is float and math.isfinite(value))
+
+
+def _check_table(rows, spec, label, *, numeric_text=True):
     """Locate a required heading row, then count complete data rows, within fixed limits."""
+    _table_spec(spec)
     columns = spec.get("columns", [])
     minimum = spec.get("min_data_rows", 1)
     rows = islice(rows, 10050)
     positions = []
+    numeric = []
     if columns:
         for row in islice(rows, 50):
             names = [str(v).strip() for v in row if v is not None]
@@ -456,6 +517,7 @@ def _check_table(rows, spec, label):
                 if any(names.count(c) != 1 for c in columns):
                     raise ValueError(f"{label}: ambiguous duplicate headings")
                 positions = [i for i, cell in enumerate(row) if cell is not None and str(cell).strip() in columns]
+                numeric = [i for i in positions if str(row[i]).strip() in spec.get("numeric_columns", [])]
                 break
         else:
             raise ValueError(f"{label}: missing required columns in first 50 rows: {columns}")
@@ -473,6 +535,7 @@ def _check_table(rows, spec, label):
             break
         if positions:
             complete = all(i < len(row) and row[i] is not None and str(row[i]).strip() for i in positions)
+            complete = complete and all(_finite_cell(row[i], numeric_text) for i in numeric)
         else:
             complete = any(v is not None and str(v).strip() for v in row)
         if complete:
@@ -493,23 +556,205 @@ def check_deliverables(path, specs):
                 raise ValueError(f"{label}: empty deliverable")
             checks.append(f"{label}: present")
             if "sheets" in spec:
-                with _package(source):
-                    pass
-                book = load_workbook(source, read_only=True, data_only=True, keep_links=False)
-                try:
+                _workbook_budget(source)
+                with source.open("rb") as stream, closing(
+                        load_workbook(stream, read_only=True, data_only=True, keep_links=False)) as book:
                     for sheet in spec["sheets"]:
                         name = sheet["name"]
                         if name not in book.sheetnames:
                             raise ValueError(f"{label}: missing sheet {name}")
                         rows = ([None if c.data_type == "e" else c.value for c in row]
                                 for row in book[name].iter_rows(max_col=128))
-                        checks.append(_check_table(rows, sheet, f"{label}/{name}"))
-                finally:
-                    book.close()
-            elif "columns" in spec or "min_data_rows" in spec:
+                        checks.append(_check_table(rows, sheet, f"{label}/{name}", numeric_text=False))
+            elif "columns" in spec or "numeric_columns" in spec or "min_data_rows" in spec:
                 with source.open(encoding="utf-8-sig", newline="") as stream:
                     checks.append(_check_table(csv.reader(stream), spec, label))
     return checks
+
+
+_CURRENT = {"mA": Decimal("0.001"), "A": 1, "kA": 1000}
+_POWER = {"W": 1, "kW": 1000, "MW": 1000000, "VA": 1, "kVA": 1000, "MVA": 1000000}
+_FEEDER_FIELDS = {"panel", "feeder", "current", "ampacity", "drop", "load", "panel_total"}
+
+
+class _TableMismatch(ValueError):
+    """An observed table contradicts an explicit project requirement."""
+
+
+def validate_discipline(spec):
+    """Validate only documented, source-specific checks. No built-in electrical code limits."""
+    base = {"path", "member", "id", "tool", "source", "kind", "header_row", "columns", "units"}
+    if not isinstance(spec, dict) or spec.get("kind") not in ("feeder_schedule", "load_table"):
+        raise ValueError("Expected feeder_schedule or load_table")
+    validate_deliverable({k: spec[k] for k in ("path", "member") if k in spec})
+    ext = Path(spec.get("member", spec["path"])).suffix.lower()
+    if ext in {".xlsx", ".xlsm"}:
+        base.add("sheet")
+        if not isinstance(spec.get("sheet"), str) or not spec["sheet"].strip():
+            raise ValueError("Specify the exact schedule sheet")
+    elif ext == ".pdf":
+        base.update({"page", "table"})
+        _integer(spec.get("page"), "page", 1, 100000)
+        _integer(spec.get("table"), "table", 1, 100)
+    elif ext != ".csv":
+        raise ValueError("Use CSV, XLSX, XLSM or a PDF with a text table")
+    _integer(spec.get("header_row", 1), "header_row", 1, 50)
+    cols, units = spec.get("columns"), spec.get("units")
+    if not isinstance(units, dict) or not units or len(units) > 128 or any(
+            not isinstance(u, str) or not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_ /*^.-]{0,47}", u)
+            for u in units.values()):
+        raise ValueError("Specify a short unit name for each measured quantity")
+    if spec["kind"] == "feeder_schedule":
+        base.update({"max_drop_pct", "balance_atol"})
+        if not isinstance(cols, dict) or set(cols) != _FEEDER_FIELDS:
+            raise ValueError("Map panel, feeder, current, ampacity, drop, load and panel_total to named columns")
+        _table_spec({"columns": list(cols.values())})
+        if (set(units) != _FEEDER_FIELDS - {"panel", "feeder"} or units["drop"] not in ("percent", "fraction")
+                or any(units[k] not in _CURRENT for k in ("current", "ampacity"))
+                or any(units[k] not in _POWER for k in ("load", "panel_total"))
+                or units["load"].endswith("W") != units["panel_total"].endswith("W")):
+            raise ValueError("Use mA/A/kA, percent/fraction, and matching W or VA families for additive loads")
+        for field in ("max_drop_pct", "balance_atol"):
+            v = spec.get(field)
+            if type(v) not in (float, int) or not math.isfinite(v) or v < 0:
+                raise ValueError(f"Supply an explicit nonnegative {field}")
+        if spec["max_drop_pct"] > 100:
+            raise ValueError("max_drop_pct must be at most 100")
+    else:
+        from reconciliation import units as unit_registry
+
+        base.add("rows")
+        _integer(spec.get("rows"), "rows", 1, 10000)
+        _table_spec({"columns": cols})
+        if not set(units).issubset(cols):
+            raise ValueError("Each load unit must identify a named column")
+        registry = unit_registry()
+        dims = [registry.Unit(u).dimensionality for u in ("N", "N/m", "Pa", "N*m")]
+        for name, unit in units.items():
+            try:
+                parsed = registry.Unit(unit)
+                suffix = re.search(r"\[([^\[\]]{1,48})\]$", name)
+                if parsed.dimensionality not in dims or (suffix and registry.Unit(suffix[1]) != parsed):
+                    raise ValueError
+            except Exception as exc:
+                raise ValueError("Use matching force, line load, pressure or moment units") from exc
+    if set(spec) - base:
+        raise ValueError("Unknown schedule fields or incompatible table locator")
+
+
+@contextmanager
+def _schedule_rows(path, spec):
+    """Stream the selected table. Never infer a passing result from a truncated prefix."""
+    ext = path.suffix.lower()
+    if path.stat().st_size > 16 * 1024**2:
+        raise ValueError("Schedule exceeds 16 MiB inspection limit")
+    if ext == ".csv":
+        with path.open(encoding="utf-8-sig", newline="") as stream:
+            yield csv.reader(stream, strict=True)
+    elif ext == ".pdf":
+        with _pdf().open(path) as doc:
+            page = doc[spec["page"] - 1]
+            tables = page.find_tables().tables
+            if spec["table"] > len(tables):
+                raise ValueError("Requested PDF table was not detected. Review the page or crop.")
+            table = tables[spec["table"] - 1]
+            if (table.row_count > 10050 or table.col_count > 128 or
+                    table.row_count * table.col_count > 20000):
+                raise ValueError("PDF table exceeds schedule limits (20,000 cells maximum)")
+            yield iter(table.extract())
+    elif ext in {".xlsx", ".xlsm"}:
+        from openpyxl import load_workbook
+
+        _workbook_budget(path)
+        # Explicitly own the stream. Early mismatches can leave an openpyxl
+        # row generator alive until after the extracted file must be removed.
+        with path.open("rb") as stream:
+            book = load_workbook(stream, read_only=True, data_only=True, keep_links=False)
+            try:
+                sheet = book[spec["sheet"]]
+                sheet.reset_dimensions()
+                yield ([c.value if c.data_type != "e" else None for c in row] for row in sheet.iter_rows())
+            finally:
+                book.close()
+    else:
+        raise ValueError("Unsupported schedule file")
+
+
+def _schedule_number(value, row, field):
+    text = str(value).strip()
+    if not re.fullmatch(r"[+-]?(?:\d{1,16}(?:\.\d{0,12})?|\.\d{1,12})(?:[eE][+-]?\d{1,2})?", text):
+        raise ValueError(f"Row {row}, {field}: missing or ambiguous numeric value. Check formula caches and units.")
+    return Decimal(text)
+
+
+def _verify_schedule(rows, spec):
+    start = spec.get("header_row", 1)
+    headings = next(islice(rows, start - 1, start), ())
+    header = [str(v).strip() if v is not None else "" for v in headings]
+    cols, units = spec["columns"], spec["units"]
+    loads = spec["kind"] == "load_table"
+    if (not header or len(header) > 128 or (loads and header != cols) or
+            (not loads and any(header.count(h) != 1 for h in cols.values()))):
+        raise _TableMismatch("Missing, ambiguous or incorrect schedule headings")
+    offsets = {h: header.index(h) for h in header}
+    totals, sums, seen = {}, Counter(), set()
+    count = 0
+    max_drop, min_margin = Decimal(0), None
+    for n, row in enumerate(rows, start + 1):
+        if n > start + 10000 or len(row) > 128:
+            raise ValueError("Schedule exceeds 10,000 rows or 128 columns")
+        if not any(v is not None and str(v).strip() for v in row):
+            continue
+        count += 1
+        if len(row) != len(header):
+            raise _TableMismatch(f"Row {n}: expected {len(header)} columns, observed {len(row)}")
+        if loads:
+            if any(v is None or not str(v).strip() for v in row):
+                raise _TableMismatch(f"Row {n}: incomplete load table")
+            for name in units:
+                _schedule_number(row[offsets[name]], n, name)
+            continue
+        data = {k: row[offsets[name]] for k, name in cols.items()}
+        panel, feeder = (str(data[k]).strip() if data[k] is not None else "" for k in ("panel", "feeder"))
+        if not panel or not feeder or max(len(panel), len(feeder)) > 128 or (panel, feeder) in seen:
+            raise _TableMismatch(f"Row {n}: duplicate or invalid panel/feeder identifier")
+        seen.add((panel, feeder))
+        values = {k: _schedule_number(data[k], n, k) for k in units}
+        if min(values.values()) < 0 or values["ampacity"] == 0:
+            raise _TableMismatch(f"Row {n}: require positive ampacity and nonnegative magnitudes")
+        margin = values["ampacity"] * _CURRENT[units["ampacity"]] - values["current"] * _CURRENT[units["current"]]
+        drop = values["drop"] * (100 if units["drop"] == "fraction" else 1)
+        if margin < 0:
+            raise _TableMismatch(f"Row {n}: current exceeds declared ampacity by {-margin} A")
+        if drop > Decimal(str(spec["max_drop_pct"])):
+            raise _TableMismatch(f"Row {n}: voltage drop {drop}% exceeds {spec['max_drop_pct']}%")
+        min_margin = margin if min_margin is None else min(margin, min_margin)
+        max_drop = max(drop, max_drop)
+        if totals.setdefault(panel, values["panel_total"]) != values["panel_total"]:
+            raise _TableMismatch(f"Row {n}: inconsistent panel_total")
+        sums[panel] += values["load"] * _POWER[units["load"]] / _POWER[units["panel_total"]]
+    if not count:
+        raise _TableMismatch("No schedule data rows")
+    if loads:
+        if count != spec["rows"]:
+            raise _TableMismatch(f"Expected {spec['rows']} load rows, observed {count}")
+        return {"rows": count, "columns": len(header), "numeric_columns": len(units)}
+    for panel, total in totals.items():
+        if abs(total - sums[panel]) > Decimal(str(spec["balance_atol"])):
+            raise _TableMismatch(f"Panel {panel}: load sum {sums[panel]} differs from {total} {units['panel_total']}")
+    return {"rows": count, "panels": len(totals), "min_margin_A": float(min_margin), "max_drop_pct": float(max_drop)}
+
+
+def check_discipline(path, spec):
+    """Check declared project constraints on a saved schedule. This cannot certify code compliance."""
+    try:
+        validate_discipline(spec)
+        with open_project_file(Path(path), spec.get("member")) as selected, _schedule_rows(selected, spec) as rows:
+            return {"status": "pass", **_verify_schedule(rows, spec)}
+    except _TableMismatch as exc:
+        return {"status": "mismatch", "reason": str(exc)[:400]}
+    except Exception as exc:
+        return {"status": "inconclusive", "reason": str(exc)[:400] or type(exc).__name__}
 
 
 def _dxf(path, args):

@@ -7,16 +7,28 @@ import json
 import re
 import secrets
 import shlex
+from collections import OrderedDict
+from copy import deepcopy
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 
-from engineering_tools import EngineeringTools, check_deliverables, validate_deliverable
-from reconciliation import reconcile
+from engineering_tools import EngineeringTools, validate_deliverable, validate_discipline, check_sheet_samples
+from geometry_checks import validate_geometry
+from parser_worker import parse
 from taskbridge import MCPClient, TaskError
 
 
 class LargeProjectFile(ValueError):
     """The deliverable exceeds the budget for mirroring a single file."""
+
+
+NUDGE = ("The bytes and inspection are unchanged. Do not read this again. "
+         "Calculate the missing quantity, edit the deliverable or hand off a specific unresolved issue.")
+
+
+def file_digest(path):
+    with path.open("rb") as source:
+        return hashlib.file_digest(source, "sha256").hexdigest()
 
 
 LARGE_FILE_CHECK = """
@@ -62,12 +74,82 @@ def path_text(value):
 
 
 class TaskTools:
-    def __init__(self, session):
+    def __init__(self, session, *, verified=True):
         self.session = session
         self.clients = {}
         self.schemas = {}
         self.checks = {}
+        self.locked_checks = set()
         self.manifest = {}
+        self.verified = verified
+        self.versions = OrderedDict()
+        self.inspections = OrderedDict()
+        self.saved_reports = OrderedDict()
+        self.comparisons = OrderedDict()
+        self.pass_files = None
+        self.pass_versions = {}
+        self.blocked = self.requested = 0
+
+    @staticmethod
+    def remember(collection, key, value, limit=48):
+        collection[key] = value
+        collection.move_to_end(key)
+        while len(collection) > limit:
+            collection.popitem(last=False)
+
+    async def fingerprint(self, remote, local=None):
+        """Read metadata in the task container. Never infer equality from timestamps alone."""
+        if local is None and remote in self.pass_versions:
+            return self.pass_versions[remote]
+        digest = await asyncio.to_thread(file_digest, local) if local else None
+        mtime = None
+        if callable(getattr(self.session, "exec", None)):
+            # Only fixed commands and an escaped literal path. On repeat avoid transferring the file.
+            quoted = shlex.quote(remote)
+            command = "stat -Lc '%y' -- " + quoted
+            if local is None:
+                command += " && sha256sum < " + quoted
+            try:
+                data = await self.session.exec(command, 15)
+                lines = data.get("output", "").splitlines()
+                if data.get("exit_code") == 0 and lines:
+                    mtime = lines[0][:64]
+                    if local is None and len(lines) == 2 and re.fullmatch(r"[0-9a-f]{64}  -", lines[1]):
+                        digest = lines[1][:64]
+            except TaskError:
+                pass
+        if digest:
+            self.remember(self.versions, remote, {"path": remote, "sha256": digest, "mtime": mtime})
+            if self.pass_files is not None:
+                self.pass_versions[remote] = digest
+        return digest
+
+    @contextlib.contextmanager
+    def snapshot(self):
+        """Share a bounded copy only inside one read-only verification pass."""
+        with TemporaryDirectory() as tmp:
+            self.pass_files = (tmp, {})
+            try:
+                yield
+            finally:
+                self.pass_files = None
+                self.pass_versions.clear()
+
+    async def checked_file(self, remote, directory):
+        remote = path_text(remote)
+        if self.pass_files is None:
+            return await self.copy_file(remote, directory)
+        tmp, files = self.pass_files
+        if remote not in files:
+            if sum(p.stat().st_size for p in files.values()) >= 192_000_000:
+                raise ValueError("Verification snapshot limit reached. Split large input packages.")
+            files[remote] = await self.copy_file(remote, tmp)
+        return files[remote]
+
+    def redundant(self, remote):
+        self.blocked += 1
+        return {"path": remote, "blocked": True, "error": NUDGE,
+                "version": self.versions[remote]}
 
     def set_manifest(self, deliverables):
         if not isinstance(deliverables, list) or len(deliverables) > 48:
@@ -119,23 +201,38 @@ class TaskTools:
                 await self.session.exec("rm -f -- " + part)
         return local
 
-    async def inspect(self, action):
-        remote = action["path"]
+    async def inspect(self, action, *, reviewing=False):
+        remote = path_text(action["path"])
         operation = action["operation"]
         if operation not in EngineeringTools.catalog() or operation in {"inventory", "verify"}:
             raise ValueError("Select a format-specific inspection operation.")
+        self.requested += 1
+        key = (reviewing, hashlib.sha256(json.dumps(action, sort_keys=True).encode()).digest())
+        previous = self.inspections.get(key) if self.verified else None
+        if previous and await self.fingerprint(remote) == previous:
+            return self.redundant(remote)
         with TemporaryDirectory() as temp:
             local = await self.copy_file(remote, temp)
-            tools = EngineeringTools(temp, temp)
+            if self.verified:
+                digest = await self.fingerprint(remote, local)
+                if digest == previous:
+                    return self.redundant(remote)
+                self.remember(self.inspections, key, digest)
             args = {**action, "source": "input", "path": local.name}
-            result = await asyncio.to_thread(tools.run, operation, args)
+            result = await parse("inspect", local, [operation, args])
         result["path"] = remote
         return result
 
     async def reopen(self, remote):
+        self.requested += 1
+        contracts = self.manifest.get(remote, [])
+        prior = self.saved_reports.get(remote)
+        if prior and prior[0] == contracts and await self.fingerprint(remote) == prior[1]:
+            self.blocked += 1
+            return {**prior[2], "version": self.versions[remote], "blocked": True, "reuse": NUDGE}
         with TemporaryDirectory() as temp:
             try:
-                local = await self.copy_file(remote, temp)
+                local = await self.checked_file(remote, temp)
             except LargeProjectFile:
                 if any(len(spec) > 1 for spec in self.manifest.get(remote, [])):
                     return {"path": remote, "ok": False, "error": "Over 64 MB. Declared schema cannot be verified."}
@@ -147,14 +244,22 @@ class TaskTools:
                 if result.get("exit_code") != 0:
                     return {"path": remote, "ok": False, "error": clipped(result.get("output", ""), 650)}
                 return {"path": remote, **json.loads(result["output"])}
-            tools = EngineeringTools(temp, temp)
-            result = await asyncio.to_thread(tools.run, "verify", {"required": [local.name]})
+            digest = None
+            if local.suffix != ".txt" or prior:
+                digest = await self.fingerprint(remote, local)
+                if prior and prior[0] == contracts and prior[1] == digest:
+                    self.blocked += 1
+                    return {**prior[2], "blocked": True, "reuse": NUDGE}
+            result = await parse("inspect", local, ["verify", {"required": [local.name]}])
             record = result["files"][0]
             record["path"] = remote
-            if record["ok"] and remote in self.manifest:
+            if record["ok"]:
                 try:
-                    confirmed = await asyncio.to_thread(check_deliverables, local, self.manifest[remote])
-                    record["checks"].extend(confirmed)
+                    if self.verified:
+                        check_sheet_samples(record, contracts)
+                    if contracts:
+                        confirmed = await parse("contract", local, contracts)
+                        record["checks"].extend(confirmed)
                 except Exception as exc:
                     record.update(ok=False, error=clipped(str(exc), 650))
             # Give the reviewer a sample of what was actually saved.
@@ -163,21 +268,42 @@ class TaskTools:
             if ext in {".md", ".txt", ".rst", ".json", ".csv", ".docx", ".pptx", ".py"}:
                 operation = "read_text"
             if operation and record["ok"]:
-                preview = await asyncio.to_thread(tools.run, operation, {"path": local.name})
+                preview = await parse("inspect", local, [operation, {"path": local.name}])
                 preview.pop("path", None)
                 record["preview"] = clipped(preview, 2400)
+            if digest:
+                record["version"] = self.versions[remote]
+                if len(json.dumps(record, default=str)) <= 120000:
+                    self.remember(self.saved_reports, remote, (contracts, digest, record), 16)
             return record
 
     async def compare(self, spec):
-        refs = [spec["target"], *spec["inputs"].values()]
+        design = spec.get("tool") == "verify_design"
+        refs = [spec] if design else [spec["target"], *spec["inputs"].values()]
         if len(refs) > 13:
             raise ValueError("Use at most 12 input variables.")
+        self.requested += 1
+        names = list(dict.fromkeys(path_text(ref["path"]) for ref in refs if "path" in ref))
+        key = hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).digest()
+        prior = self.comparisons.get(key) if self.verified and self.pass_files is not None else None
+        if prior and names:
+            current = [await self.fingerprint(name) for name in names]
+            if current == prior[0]:
+                self.blocked += 1
+                return {**prior[1], "blocked": True, "reuse": NUDGE}
         with TemporaryDirectory() as temp:
             files = {}
-            for ref in refs:
-                if "path" in ref and ref["path"] not in files:
-                    files[ref["path"]] = await self.copy_file(ref["path"], temp)
-            return await asyncio.to_thread(reconcile, spec, files)
+            for name in names:
+                files[name] = await self.checked_file(name, temp)
+            if design:
+                geometry = spec["kind"] in {"ifc_clearance", "dxf_setback"}
+                result = await parse("geometry" if geometry else "schedule", files[spec["path"]], spec)
+            else:
+                result = await parse("reconcile", files, spec)
+            if self.verified and self.pass_files is not None:
+                digests = [await self.fingerprint(name, files[name]) for name in names]
+                self.remember(self.comparisons, key, (digests, result), 12)
+            return result
 
     async def app_tools(self, server):
         if server not in self.schemas:
@@ -194,18 +320,31 @@ class TaskTools:
 
     async def run(self, action, *, reviewing=False):
         tool = action["tool"]
-        if reviewing and tool not in {"inspect", "reconcile", "app_read"}:
-            raise ValueError("Review only allows inspect, reconcile or app_read.")
+        if reviewing and tool not in {"inspect", "reconcile", "app_read", "verify_design"}:
+            raise ValueError("Review only allows inspect, reconcile, verify_design or app_read.")
         if tool == "inspect":
-            return await self.inspect(action)
-        if tool == "reconcile":
-            check_id = str(action["id"])[:100]
-            if reviewing and check_id in self.checks and self.checks[check_id] != action:
-                raise ValueError("Existing check ID. Use a new ID for a different review calculation.")
+            return await self.inspect(action, reviewing=reviewing)
+        if tool in {"reconcile", "verify_design"}:
+            check_id = str(action["id"])
+            if not check_id.strip() or len(check_id) > 100:
+                raise ValueError("A check needs a stable nonempty ID of at most 100 characters.")
             if check_id not in self.checks and len(self.checks) >= 12:
                 raise ValueError("Keep the 12 highest-impact reconciliation checks.")
-            self.checks[check_id] = action
-            return await self.compare(action)
+            if (reviewing or check_id in self.locked_checks) and check_id in self.checks:
+                if self.checks[check_id] != action:
+                    raise ValueError("Existing check ID. Repair the data or use a new ID for a separate check.")
+                action = self.checks[check_id]
+            else:
+                self.checks[check_id] = action = deepcopy(action)
+            if tool == "verify_design":
+                if not isinstance(action.get("source"), str) or not action["source"].strip():
+                    raise ValueError("Provide the project clause or document location for the criterion.")
+                geometry = action.get("kind") in {"ifc_clearance", "dxf_setback"}
+                (validate_geometry if geometry else validate_discipline)(action)
+            result = await self.compare(action)
+            if self.verified and result.get("status") in {"pass", "mismatch"}:
+                self.locked_checks.add(check_id)
+            return result
         if tool == "exec":
             result = await self.session.exec(action["command"], action.get("timeout_sec", 120))
             return {"exit_code": result["exit_code"], "output": clipped(result.get("output", "")),

@@ -42,6 +42,12 @@ class Metrics:
     token_budget: int = 0
     role_calls: dict[str, int] = field(default_factory=dict)
     reserve_checks: int = 0
+    file_requests: int = 0
+    redundant_reads: int = 0
+    preflights: int = 0
+    verifier_passes: int = 0
+    first_pass: bool | None = None
+    post_repair_pass: bool | None = None
 
 
 class Model:
@@ -52,7 +58,8 @@ class Model:
         self.client = client
         self.base_url = (os.getenv("MODEL_BASE_URL") or os.environ["OPENAI_BASE_URL"]).rstrip("/")
         self.key = os.getenv("MODEL_API_KEY") or os.getenv("OPENAI_API_KEY", "")
-        self.vision = True
+        text_only = "gpt-oss" in metrics.model.lower()
+        self.vision = not text_only
         self.role = "intake"
         self.reserved_calls = 0
         metrics.max_calls = max_calls
@@ -61,7 +68,8 @@ class Model:
         self.output_limit = int(os.getenv("PLE_MAX_OUTPUT_TOKENS", "32000" if claude else "8192"))
         if metrics.token_budget < 1 or self.output_limit < 1:
             raise ValueError("Token limits must be positive.")
-        self.limit_field = "max_tokens" if claude else "max_completion_tokens"
+        local = os.getenv("MODEL_API", "").startswith("openai-compatible/")
+        self.limit_field = "max_tokens" if claude or text_only or local else "max_completion_tokens"
 
     def remaining(self):
         left = self.session.time_left()

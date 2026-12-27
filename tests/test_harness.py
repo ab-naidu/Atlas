@@ -126,7 +126,8 @@ class HarnessTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.task.paths[SOURCE].read_bytes(), b"piece_length_m,count\n2.5,4\n")
         target_reads = [json.loads(data)["length_cm"] for path, data in self.task.reads if path == OUTPUT]
         self.assertGreaterEqual(target_reads.count(10), 2)
-        self.assertGreaterEqual(target_reads.count(1000), 2)
+        # Reopening and numerical verification share one post-repair snapshot.
+        self.assertEqual(target_reads.count(1000), 1)
         self.assertIn("mismatch", chats[2][-1]["content"])
         self.assertIn("1000", chats[2][-1]["content"])
         # Fresh review gets machine observations rather than the worker's conversation.

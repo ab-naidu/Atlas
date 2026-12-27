@@ -45,6 +45,9 @@ class Metrics:
     file_requests: int = 0
     redundant_reads: int = 0
     repeated_shell_results: int = 0
+    repeated_output_chars: int = 0
+    script_turns: int = 0
+    archived_turns_dropped: int = 0
     preflights: int = 0
     verifier_passes: int = 0
     first_pass: bool | None = None
@@ -59,7 +62,7 @@ class Model:
         self.client = client
         self.base_url = (os.getenv("MODEL_BASE_URL") or os.environ["OPENAI_BASE_URL"]).rstrip("/")
         self.key = os.getenv("MODEL_API_KEY") or os.getenv("OPENAI_API_KEY", "")
-        text_only = "gpt-oss" in metrics.model.lower()
+        text_only = "gpt-oss" in metrics.model.lower() or os.getenv("PLE_TEXT_ONLY") == "1"
         self.vision = not text_only
         self.role = "intake"
         self.reserved_calls = 0

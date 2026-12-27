@@ -15,11 +15,23 @@ from tempfile import TemporaryDirectory
 from engineering_tools import EngineeringTools, validate_deliverable, validate_discipline, check_sheet_samples
 from geometry_checks import validate_geometry
 from parser_worker import parse
+from scenario_table import validate_scenarios
+from schedule_link import validate_link
 from taskbridge import MCPClient, TaskError
 
 
 class LargeProjectFile(ValueError):
     """The deliverable exceeds the budget for mirroring a single file."""
+
+
+def design_reader(kind):
+    """Select only our fixed reader and validator pairs."""
+    return {
+        "ifc_clearance": ("geometry", validate_geometry),
+        "dxf_setback": ("geometry", validate_geometry),
+        "schedule_link": ("link", validate_link),
+        "scenario_table": ("scenarios", validate_scenarios),
+    }.get(kind, ("schedule", validate_discipline))
 
 
 NUDGE = ("The bytes and inspection are unchanged. Do not read this again. "
@@ -296,8 +308,8 @@ class TaskTools:
             for name in names:
                 files[name] = await self.checked_file(name, temp)
             if design:
-                geometry = spec["kind"] in {"ifc_clearance", "dxf_setback"}
-                result = await parse("geometry" if geometry else "schedule", files[spec["path"]], spec)
+                reader, _ = design_reader(spec["kind"])
+                result = await parse(reader, files[spec["path"]], spec)
             else:
                 result = await parse("reconcile", files, spec)
             if self.verified and self.pass_files is not None:
@@ -339,22 +351,28 @@ class TaskTools:
             if tool == "verify_design":
                 if not isinstance(action.get("source"), str) or not action["source"].strip():
                     raise ValueError("Provide the project clause or document location for the criterion.")
-                geometry = action.get("kind") in {"ifc_clearance", "dxf_setback"}
-                (validate_geometry if geometry else validate_discipline)(action)
+                _, validate = design_reader(action.get("kind"))
+                validate(action)
             result = await self.compare(action)
             if self.verified and result.get("status") in {"pass", "mismatch"}:
                 self.locked_checks.add(check_id)
             return result
         if tool == "exec":
             result = await self.session.exec(action["command"], action.get("timeout_sec", 120))
-            return {"exit_code": result["exit_code"], "output": clipped(result.get("output", "")),
-                    "truncated": result.get("truncated"), "timed_out": result.get("timed_out")}
+            raw = result.get("output", "")
+            limit = 28000 if self.verified else 12000
+            return {"exit_code": result["exit_code"], "output": clipped(raw, limit),
+                    "truncated": bool(result.get("truncated") or len(raw) > limit),
+                    "timed_out": result.get("timed_out")}
         if tool == "write":
             data = action["text"]
             if not isinstance(data, str):
                 raise ValueError("write takes UTF-8 text.")
             path = path_text(action["path"])
-            return {"path": path, "bytes": await self.session.write_file(path, data)}
+            if "append" in action and type(action["append"]) is not bool:
+                raise ValueError("Use a boolean for append.")
+            options = {"append": True} if action.get("append") else {}
+            return {"path": path, "bytes": await self.session.write_file(path, data, **options)}
         if tool in {"app_find", "app_call", "app_read"}:
             server = action["server"]
             catalog = await self.app_tools(server)

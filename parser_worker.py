@@ -23,6 +23,12 @@ def _read(job, files, args):
         return check_geometry(path, args)
     if job == "schedule":
         return check_discipline(path, args)
+    if job == "link":
+        from schedule_link import check_link
+        return check_link(path, args)
+    if job == "scenarios":
+        from scenario_table import check_scenarios
+        return check_scenarios(path, args)
     raise ValueError("Unknown parser job")
 
 

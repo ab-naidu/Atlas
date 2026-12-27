@@ -442,7 +442,7 @@ def check_sheet_samples(record, contracts):
                 continue
             declarations = [sheet for spec in contracts if spec.get("member") == member
                             for sheet in spec.get("sheets", []) if sheet["name"] == name]
-            if any(set(sheet) == {"name"} for sheet in declarations):
+            if any(set(sheet) == {"name"} or "required_keys" in sheet for sheet in declarations):
                 # Other declared contracts are always checked independently.
                 continue
             raise ValueError(f"{label}: possible header-only sheet. Add complete data rows or "
@@ -462,6 +462,30 @@ def _table_spec(spec):
             or len(set(numeric)) != len(numeric)):
         raise ValueError("numeric_columns must be a unique subset of columns")
     _integer(spec.get("min_data_rows", 1), "min_data_rows", 0, 10000)
+    if type(spec.get("all_data_rows", False)) is not bool or (spec.get("all_data_rows") and not columns):
+        raise ValueError("all_data_rows must be a Boolean and requires named columns when enabled")
+
+
+def _key_spec(sheet):
+    keys = sheet["required_keys"]
+    if set(sheet) - {"name", "required_keys", "numeric_keys", "token_choices"}:
+        raise ValueError("Do not mix required_keys with table columns or row requirements")
+    if (not isinstance(keys, list) or not 1 <= len(keys) <= 128
+            or any(not isinstance(k, str) or not k.strip() or k.strip() != k or len(k) > 256 for k in keys)
+            or len(set(keys)) != len(keys)):
+        raise ValueError("Specify 1 to 128 distinct, nonempty required_keys")
+    numeric = sheet.get("numeric_keys", [])
+    if (not isinstance(numeric, list) or len(numeric) > len(keys)
+            or any(k not in keys for k in numeric) or len(set(numeric)) != len(numeric)):
+        raise ValueError("numeric_keys must be a unique subset of required_keys")
+    choices = sheet.get("token_choices", {})
+    if not isinstance(choices, dict) or not set(choices).issubset(set(keys) - set(numeric)):
+        raise ValueError("token_choices must reference required_keys outside numeric_keys")
+    for options in choices.values():
+        if (not isinstance(options, list) or not 1 <= len(options) <= 128
+                or any(not isinstance(v, str) or not v.strip() or len(v) > 256 for v in options)
+                or len(set(options)) != len(options)):
+            raise ValueError("Each token_choices list requires distinct, nonempty strings")
 
 
 def validate_deliverable(spec):
@@ -485,12 +509,21 @@ def validate_deliverable(spec):
         sheets = spec["sheets"]
         if target.suffix.lower() not in {".xlsx", ".xlsm"} or not isinstance(sheets, list) or not 1 <= len(sheets) <= 48:
             raise ValueError("Specify 1 to 48 required workbook sheets")
+        roles = {}
         for sheet in sheets:
-            if not isinstance(sheet, dict) or set(sheet) - {"name"} - table_keys:
-                raise ValueError("Use sheet name, columns, numeric_columns and min_data_rows")
+            if not isinstance(sheet, dict):
+                raise ValueError("Specify a sheet name and either required_keys or table requirements")
             if not isinstance(sheet.get("name"), str) or not sheet["name"].strip():
                 raise ValueError("Each required sheet needs a name")
-            _table_spec(sheet)
+            keyed = "required_keys" in sheet
+            if len(sheet) > 1 and roles.setdefault(sheet["name"], keyed) != keyed:
+                raise ValueError("Do not mix required_keys and table requirements on one sheet")
+            if keyed:
+                _key_spec(sheet)
+            else:
+                if set(sheet) - {"name", "all_data_rows"} - table_keys:
+                    raise ValueError("Use table requirements or declare required_keys for keyed values")
+                _table_spec(sheet)
 
 
 def _finite_cell(value, numeric_text):
@@ -507,11 +540,13 @@ def _check_table(rows, spec, label, *, numeric_text=True):
     _table_spec(spec)
     columns = spec.get("columns", [])
     minimum = spec.get("min_data_rows", 1)
-    rows = islice(rows, 10050)
+    strict = spec.get("all_data_rows", False)
+    rows = islice(rows, 10051 if strict else 10050)
     positions = []
     numeric = []
+    header_row = 0
     if columns:
-        for row in islice(rows, 50):
+        for header_row, row in enumerate(islice(rows, 50), 1):
             names = [str(v).strip() for v in row if v is not None]
             if all(c in names for c in columns):
                 if any(names.count(c) != 1 for c in columns):
@@ -530,9 +565,14 @@ def _check_table(rows, spec, label, *, numeric_text=True):
         else:
             raise ValueError(f"{label}: missing table header")
     count = 0
-    for row in rows:
-        if count >= minimum:
+    for n, row in enumerate(rows, header_row + 1):
+        if not strict and count >= minimum:
             break
+        if strict:
+            if n > 10050 or len(row) > 128:
+                raise ValueError(f"{label}: exceeds 10,050 worksheet rows or 128 columns")
+            if not any(v is not None and str(v).strip() for v in row):
+                continue
         if positions:
             complete = all(i < len(row) and row[i] is not None and str(row[i]).strip() for i in positions)
             complete = complete and all(_finite_cell(row[i], numeric_text) for i in numeric)
@@ -540,9 +580,65 @@ def _check_table(rows, spec, label, *, numeric_text=True):
             complete = any(v is not None and str(v).strip() for v in row)
         if complete:
             count += 1
+        elif strict:
+            raise ValueError(f"{label}: incomplete or nonnumeric required data at row {n}")
     if count < minimum:
         raise ValueError(f"{label}: found {count} complete data rows in inspected range, need {minimum}")
+    if strict:
+        return f"{label}: confirmed all {count} populated data rows"
     return f"{label}: confirmed at least {minimum} populated rows"
+
+
+def _check_keys(sheet, spec, label):
+    """Inspect stored A/B pairs. Formula caches may be stale, so reconcile critical values separately."""
+    required = spec["required_keys"]
+    numeric, choices = set(spec.get("numeric_keys", [])), spec.get("token_choices", {})
+    keys, seen = set(required), set()
+    sheet.reset_dimensions()
+    for n, (key_cell, value_cell) in enumerate(sheet.iter_rows(max_col=2), 1):
+        if n > 10050:
+            raise ValueError(f"{label}: exceeds 10,050 worksheet rows")
+        if key_cell.data_type != "s" or not isinstance(key_cell.value, str):
+            continue
+        key = key_cell.value.strip()
+        if key not in keys:
+            continue
+        if key in seen:
+            raise ValueError(f"{label}!A{n}: duplicate required key {key}")
+        seen.add(key)
+        value = value_cell.value
+        token = (value_cell.data_type == "s" and isinstance(value, str) and value.strip()
+                 and not re.fullmatch(r"[+-]?(?:nan|inf(?:inity)?)", value.strip(), re.I))
+        number = value_cell.data_type == "n" and _finite_cell(value, False)
+        if key in numeric and not number:
+            raise ValueError(f"{label}!B{n}: {key} needs a saved finite number")
+        if key in choices and (not token or value not in choices[key]):
+            raise ValueError(f"{label}!B{n}: {key} requires one of the exact text tokens {choices[key][:5]}")
+        if not token and not number:
+            raise ValueError(f"{label}!B{n}: {key} needs a saved finite number or nonempty text token")
+    missing = [k for k in required if k not in seen]
+    if missing:
+        raise ValueError(f"{label}: missing required keys {missing[:5]}")
+    return f"{label}: confirmed {len(seen)} required key/value pairs"
+
+
+def _strict_rows(path, sheet, label):
+    """A row of uncached formulas or Excel errors must never be mistaken for an empty gap."""
+    from openpyxl import load_workbook
+
+    with path.open("rb") as stream, closing(load_workbook(
+            stream, read_only=True, data_only=False, keep_links=False)) as book:
+        raw = book[sheet.title]
+        raw.reset_dimensions()
+        sheet.reset_dimensions()
+        for n, (original, saved) in enumerate(zip(raw.iter_rows(), sheet.iter_rows(), strict=True), 1):
+            if n > 10050 or len(original) > 128:
+                raise ValueError(f"{label}: exceeds 10,050 worksheet rows or 128 columns")
+            values = [None if c.data_type == "e" else c.value for c in saved]
+            if (any(c.value is not None and str(c.value).strip() for c in original)
+                    and not any(v is not None and str(v).strip() for v in values)):
+                raise ValueError(f"{label}: row {n} contains no usable saved values")
+            yield values
 
 
 def check_deliverables(path, specs):
@@ -550,6 +646,7 @@ def check_deliverables(path, specs):
 
     checks = []
     for spec in specs:
+        validate_deliverable(spec)
         label = spec.get("member", spec["path"])
         with open_project_file(path, spec.get("member")) as source:
             if not source.stat().st_size:
@@ -563,6 +660,13 @@ def check_deliverables(path, specs):
                         name = sheet["name"]
                         if name not in book.sheetnames:
                             raise ValueError(f"{label}: missing sheet {name}")
+                        if "required_keys" in sheet:
+                            checks.append(_check_keys(book[name], sheet, f"{label}/{name}"))
+                            continue
+                        if sheet.get("all_data_rows"):
+                            with closing(_strict_rows(source, book[name], f"{label}/{name}")) as rows:
+                                checks.append(_check_table(rows, sheet, f"{label}/{name}", numeric_text=False))
+                            continue
                         rows = ([None if c.data_type == "e" else c.value for c in row]
                                 for row in book[name].iter_rows(max_col=128))
                         checks.append(_check_table(rows, sheet, f"{label}/{name}", numeric_text=False))

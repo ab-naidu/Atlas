@@ -12,6 +12,7 @@ from pathlib import PurePosixPath
 
 import httpx
 
+from archive_intake import extract_package
 from brief_intake import extract_brief, requested_table_path
 from engineering_tools import EngineeringTools
 from model_client import BudgetReached, IncompleteReply, Metrics, Model, object_reply
@@ -191,6 +192,8 @@ class Project:
         self.app_observations = []
         self.catalog = {k: v for k, v in EngineeringTools.catalog().items() if k not in {"verify", "inventory"}}
         self.brief_table = None
+        self.package_path = None
+        self.package_sources = []
         if self.tools.verified:
             self.register_brief()
 
@@ -201,6 +204,8 @@ class Project:
         path = table["path"] if table else requested_table_path(text)
         if not path:
             self.metrics.brief_table_status = "unmatched"
+            if ".zip" in text.lower():
+                self.register_package(text)
             return
         # Automatic intake never initiates reads outside the task working directory.
         target = PurePosixPath(path)
@@ -224,6 +229,46 @@ class Project:
         self.deliverables = [{"path": path, **layout}]
         self.tools.set_manifest(self.deliverables)
 
+    def register_package(self, text):
+        """Lock repeated workbook requirements from an explicit package appendix."""
+        package = extract_package(text)
+        if not package:
+            self.metrics.brief_package_status = "unmatched"
+            return
+        raw = package["path"]
+        root = PurePosixPath(self.session.workdir)
+        path = root / raw
+        if (not root.is_absolute() or not path.is_relative_to(root)
+                or ".." in path.parts or "\\" in raw or path.suffix.lower() != ".zip"):
+            self.metrics.brief_package_status = "outside_workdir"
+            return
+        members = package["members"]
+        for member in members:
+            for sheet in member.get("sheets", []):
+                if sheet.get("numeric_columns"):
+                    sheet["all_data_rows"] = True
+        contracts = [{**member, "path": str(path)} for member in members]
+        if not contracts or len(json.dumps(contracts, ensure_ascii=False)) > 24000:
+            self.metrics.brief_package_status = "unresolved"
+            return
+        try:
+            paths = self.tools.set_manifest(contracts)
+        except ValueError:
+            self.metrics.brief_package_status = "unresolved"
+            return
+        self.outputs = paths
+        self.package_path = str(path)
+        self.package_sources = package["source_refs"]
+        self.deliverables = contracts
+        self.metrics.brief_package_members = len(contracts)
+        self.metrics.brief_package_status = "pending"
+
+    def output_path(self, name):
+        name = path_text(name)
+        if self.package_path and str(PurePosixPath(self.session.workdir) / name) == self.package_path:
+            return self.package_path
+        return name
+
     def update(self, turn):
         if self.role == "intake" and len(self.session.instruction) > 350:
             if not turn.get("requirements") or ("outputs" not in turn and not turn.get("deliverables")):
@@ -233,7 +278,7 @@ class Project:
         if "requirements" in turn:
             requirements = string_list(turn["requirements"], 48, 650)
         if "outputs" in turn:
-            outputs = [path_text(p) for p in string_list(turn["outputs"], 48, 1000)]
+            outputs = [self.output_path(p) for p in string_list(turn["outputs"], 48, 1000)]
             if self.tools.verified:
                 # Manifest paths are appended below. Preserve plain final paths
                 # across handoffs without inferring outputs from source files.
@@ -248,6 +293,8 @@ class Project:
             raise ValueError("Provide a list of at most 48 deliverables.")
         manifest = self.deliverables.copy()
         for entry in additions:
+            if self.package_path and isinstance(entry, dict) and "path" in entry:
+                entry = {**entry, "path": self.output_path(entry["path"])}
             if entry not in manifest:
                 manifest.append(entry)
         if manifest:
@@ -325,6 +372,11 @@ class Project:
         prompt = WORKER + "\nInspection operations: " + json.dumps(self.catalog)
         prompt += f"\nCurrent role: {self.role}. {focus}"
         if self.tools.verified:
+            if self.package_path:
+                prompt += ("\nIntake registered the explicit package layout from the instruction. "
+                           "Reuse it without restating it. The required_keys lists are key/value rows "
+                           "in columns A and B. Named data columns are separate. Populate every required "
+                           "row for every instance and verify physical calculations separately.")
             if self.brief_table:
                 prompt += ("\nIntake has already registered the requested table. Compute count times the "
                            "quantity per item in each row, convert to the requested unit, preserve "
@@ -349,6 +401,8 @@ class Project:
                   "remaining_model_calls_including_this": budget, "reserved_for_checks_and_repairs": self.reserve}
         if self.brief_table:
             ledger["intake_table"] = self.brief_table
+        elif self.package_path:
+            ledger["package_instruction_lines"] = self.package_sources
         elif self.metrics.brief_table_status == "unresolved":
             ledger["intake_warning"] = "The requested totals could not be grounded. State unresolved assumptions."
         previous = list(self.work.dialogue()) if self.long_project() else []
@@ -451,8 +505,10 @@ class Project:
                 if status != "pass":
                     record["ok"] = False
                     record.setdefault("error", "Missing independent verification of the requested totals.")
+            if self.package_path == path:
+                self.metrics.brief_package_status = "pass" if record["ok"] else "hold"
             reports.append(record)
-        if self.metrics.brief_table_status == "unresolved":
+        if "unresolved" in (self.metrics.brief_table_status, self.metrics.brief_package_status):
             reports.append({"ok": False, "error": "Source quantities, units or conditions require human review."})
         for name, spec in list(self.tools.checks.items()):
             result, _ = await self.execute(spec)
@@ -531,7 +587,7 @@ class Project:
             self.metrics.first_pass = not issues
         if self.metrics.preflights > 1 and records:
             self.metrics.post_repair_pass = not issues
-        if self.metrics.brief_table_status == "unresolved":
+        if "unresolved" in (self.metrics.brief_table_status, self.metrics.brief_package_status):
             self.metrics.stop_reason = "unresolved_brief"
             self.candidate = ""
             self.last_findings = issues
@@ -661,8 +717,9 @@ class Project:
                                                           "response": clipped(result, 2800)})
                             self.app_observations = self.app_observations[-8:]
                         if isinstance(action, dict) and action.get("tool") == "write" and "bytes" in result:
-                            if result["path"] in self.outputs and result["path"] not in self.written:
-                                self.written.append(result["path"])
+                            saved_path = self.output_path(result["path"])
+                            if saved_path in self.outputs and saved_path not in self.written:
+                                self.written.append(saved_path)
                                 self.session.final_message = self.partial("Work stopped after saving a file.")
                         if picture:
                             self.images.append((action_label, picture))

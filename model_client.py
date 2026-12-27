@@ -50,6 +50,8 @@ class Metrics:
     format_errors: int = 0
     brief_table_rows: int = 0
     brief_table_status: str = "inactive"
+    brief_package_members: int = 0
+    brief_package_status: str = "inactive"
     last_http_error: int | None = None
     archived_turns_dropped: int = 0
     preflights: int = 0

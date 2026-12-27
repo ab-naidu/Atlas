@@ -45,6 +45,12 @@ python -m unittest discover -s tests -p test_automatic_intake.py -v
 
 This handles a single explicit path under the task working directory, a CSV or a named Excel sheet, and up to 64 rows of count times quantity. It supports selected length, mass, power and flow units and requires literal numeric totals. A recognized table with unresolved source requirements is held for human review. Other instructions continue through ordinary intake. In the run metrics, `brief_table_rows` counts registered rows and `brief_table_status` reports this check separately from general file validation. A pass covers only the declared table. The customer review CLI still requires an independently approved plan.
 
+### Check a repeated ZIP layout
+
+When the brief lists an explicit set of instances, filename templates and a Markdown workbook schema, [archive intake](archive_intake.py) records the member list and source lines before the first model call. It checks named keys in column A against saved values in B, including explicit numeric and token requirements. For a table requiring numeric values throughout, the verifier checks every populated row, including rows beyond the stated minimum. `brief_package_status` and `brief_package_members` report coverage. Unsupported layouts continue through ordinary intake.
+
+The [worked example](tests/test_package_workflow.py) shows a late error in the second workbook blocking review until repaired. Passing this check confirms the recognized layout and value types. Physical calculations, agreement across files, scenario coverage and the design itself require separate checks.
+
 ## Run tests
 
 ```sh

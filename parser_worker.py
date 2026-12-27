@@ -27,6 +27,10 @@ def _read(job, files, args):
 
 
 def _worker():
+    # Third-party parsers may write a banner to stdout, even from native code.
+    # Keep the JSON result on a separate descriptor for the lifetime of the child.
+    response_fd = os.dup(sys.stdout.fileno())
+    os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
     # Do this before loading native code or any project document.
     if sys.platform.startswith("linux"):
         import resource
@@ -43,7 +47,8 @@ def _worker():
             raise ValueError("Reduce the selected page or table range.")
     except Exception as exc:
         msg = json.dumps({"error": str(exc)[:500] or type(exc).__name__})
-    sys.stdout.write(msg)
+    with os.fdopen(response_fd, "wb") as channel:
+        channel.write(msg.encode("utf-8"))
 
 
 async def parse(job, files, args, *, timeout=45):

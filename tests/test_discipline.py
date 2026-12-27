@@ -1,5 +1,6 @@
 """Synthetic project criteria for the electrical and structural schedule checks."""
 
+import asyncio
 import zipfile
 
 import openpyxl
@@ -7,6 +8,7 @@ import pymupdf
 import pytest
 
 from engineering_tools import check_deliverables, check_discipline, validate_deliverable, validate_discipline
+from parser_worker import parse
 
 
 SCENARIOS = {"columns": ["Scenario", "Flow", "Cost"], "numeric_columns": ["Cost", "Flow"],
@@ -152,6 +154,8 @@ def test_structural_pdf_extracts_the_selected_table(tmp_path):
         pdf.save(path)
     spec = {**LOAD, "path": "loads.pdf", "page": 1, "table": 1}
     del spec["sheet"]
+    # Native library diagnostics must leave the Linux worker protocol intact.
+    assert asyncio.run(parse("schedule", path, spec))["status"] == "pass"
     result = check_discipline(path, spec)
     assert result["status"] == "pass", result
     assert check_discipline(path, {**spec, "table": 2})["status"] == "inconclusive"

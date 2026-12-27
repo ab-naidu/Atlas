@@ -14,6 +14,8 @@ import httpx
 
 from archive_intake import extract_package
 from brief_intake import extract_brief, requested_table_path
+from energy_balance import derive_balance
+from energy_intake import derive_scenario, needs_energy_review
 from engineering_tools import EngineeringTools
 from model_client import BudgetReached, IncompleteReply, Metrics, Model, object_reply
 from task_tools import NUDGE, TaskTools, clipped, path_text
@@ -91,7 +93,8 @@ sheet and workbook_key (columns A and B) or cell. For TAG KEY VALUE text entitie
 equipment_tags (list), equipment_key to sum, count_key, required_keys, atol, rtol. Use common units.
 For scenario_table use sheet, numeric_columns (all required headings), min_data_rows, hours (header),
 annual_hours, hours_atol, components_kw (heading list), total_kw (header), power_atol_kw. Optionally
-give annual_energy as {sheet, cell, atol_kwh}. Cite the project's basis for tolerances.
+give annual_energy as {sheet, cell, atol_kwh} or {sheet, key, atol_kwh} for an A/B pair.
+Use header_row="auto" if the table has a title above the headings. Cite the basis for tolerances.
 Never assume a code limit.
 finish: summary. Return the actual engineering conclusion, locations, key values and limitations.
 Use finish only when the requested work is saved or when explaining an unavoidable shortfall.
@@ -194,6 +197,7 @@ class Project:
         self.brief_table = None
         self.package_path = None
         self.package_sources = []
+        self.energy_ids = []
         if self.tools.verified:
             self.register_brief()
 
@@ -262,6 +266,35 @@ class Project:
         self.deliverables = contracts
         self.metrics.brief_package_members = len(contracts)
         self.metrics.brief_package_status = "pending"
+        self.register_energy(text)
+
+    def register_energy(self, text):
+        """Lock only complete, source-derived rules before the first worker turn."""
+        books = [spec for spec in self.deliverables if spec.get("sheets")]
+        if not books:
+            return
+        self.metrics.energy_status = "unmatched"
+        # An instruction that covers multiple workbook layouts needs explicit scoping.
+        if any(b["sheets"] != books[0]["sheets"] for b in books):
+            return
+        scenario = derive_scenario(text, books[0])
+        if scenario is None and needs_energy_review(text):
+            self.metrics.energy_status = "unresolved"
+            return
+        rules = [rule for rule in (scenario, derive_balance(text, books[0])) if rule]
+        if not rules:
+            return
+        if len(rules) * len(books) > 12:
+            self.metrics.energy_status = "unresolved"
+            return
+        for i, book in enumerate(books, 1):
+            for rule in rules:
+                check_id = f"intake-{rule['kind']}-{i}"
+                self.tools.checks[check_id] = {**rule, "member": book["member"], "id": check_id}
+                self.tools.locked_checks.add(check_id)
+                self.energy_ids.append(check_id)
+        self.metrics.energy_checks = len(self.energy_ids)
+        self.metrics.energy_status = "pending"
 
     def output_path(self, name):
         name = path_text(name)
@@ -376,7 +409,11 @@ class Project:
                 prompt += ("\nIntake registered the explicit package layout from the instruction. "
                            "Reuse it without restating it. The required_keys lists are key/value rows "
                            "in columns A and B. Named data columns are separate. Populate every required "
-                           "row for every instance and verify physical calculations separately.")
+                           "row for every instance and verify physical calculations separately. "
+                           "For any automatic_energy_checks, keep the original rule and fix the data. "
+                           "A component balance alone does not verify the operating table. Find the "
+                           "governing duration and scaling rule in the project files. Compute each row "
+                           "from its actual inputs before aggregating costs or writing the summary.")
             if self.brief_table:
                 prompt += ("\nIntake has already registered the requested table. Compute count times the "
                            "quantity per item in each row, convert to the requested unit, preserve "
@@ -403,6 +440,12 @@ class Project:
             ledger["intake_table"] = self.brief_table
         elif self.package_path:
             ledger["package_instruction_lines"] = self.package_sources
+            if self.energy_ids:
+                ledger["automatic_energy_checks"] = [
+                    {k: v for k, v in self.tools.checks[name].items()
+                     if k not in ("numeric_columns", "tool", "path")} for name in self.energy_ids]
+            if self.metrics.energy_status == "unresolved":
+                ledger["intake_warning"] = "The exact energy equation is unresolved. Identify the conflicting inputs."
         elif self.metrics.brief_table_status == "unresolved":
             ledger["intake_warning"] = "The requested totals could not be grounded. State unresolved assumptions."
         previous = list(self.work.dialogue()) if self.long_project() else []
@@ -508,13 +551,23 @@ class Project:
             if self.package_path == path:
                 self.metrics.brief_package_status = "pass" if record["ok"] else "hold"
             reports.append(record)
-        if "unresolved" in (self.metrics.brief_table_status, self.metrics.brief_package_status):
+        if self.unresolved_intake():
             reports.append({"ok": False, "error": "Source quantities, units or conditions require human review."})
+        passed_energy = 0
         for name, spec in list(self.tools.checks.items()):
             result, _ = await self.execute(spec)
             reports.append({"reconciliation": name, **result, "ok": result.get("status") == "pass"})
+            if name in self.energy_ids:
+                reports[-1]["member"] = spec["member"]
+                passed_energy += int(reports[-1]["ok"])
+        if self.energy_ids:
+            self.metrics.energy_status = "pass" if passed_energy == len(self.energy_ids) else "hold"
         self.metrics.checks += len(reports)
         return reports
+
+    def unresolved_intake(self):
+        return "unresolved" in (self.metrics.brief_table_status, self.metrics.brief_package_status,
+                                self.metrics.energy_status)
 
     async def review(self, summary, records):
         self.model.role = "reviewer"
@@ -587,7 +640,7 @@ class Project:
             self.metrics.first_pass = not issues
         if self.metrics.preflights > 1 and records:
             self.metrics.post_repair_pass = not issues
-        if "unresolved" in (self.metrics.brief_table_status, self.metrics.brief_package_status):
+        if self.unresolved_intake():
             self.metrics.stop_reason = "unresolved_brief"
             self.candidate = ""
             self.last_findings = issues

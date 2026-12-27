@@ -37,7 +37,8 @@ def validate_scenarios(spec):
     for field in ("source", "sheet"):
         if not isinstance(spec.get(field), str) or not spec[field].strip():
             raise ValueError(f"Supply the scenario {field}")
-    _integer(spec.get("header_row", 1), "header_row", 1, 50)
+    if spec.get("header_row") != "auto":
+        _integer(spec.get("header_row", 1), "header_row", 1, 50)
     _integer(spec.get("min_data_rows"), "min_data_rows", 1, 10000)
     columns, parts = spec.get("numeric_columns"), spec.get("components_kw")
     _table_spec({"columns": columns})
@@ -54,15 +55,22 @@ def validate_scenarios(spec):
         raise ValueError("Supply positive annual_hours greater than hours_atol")
     if "annual_energy" in spec:
         ref = spec["annual_energy"]
-        if (not isinstance(ref, dict) or set(ref) != {"sheet", "cell", "atol_kwh"}
-                or not isinstance(ref["sheet"], str) or not ref["sheet"].strip()
-                or not isinstance(ref["cell"], str) or not re.fullmatch(r"[A-Z]{1,2}[1-9]\d{0,4}", ref["cell"])):
-            raise ValueError("annual_energy requires a sheet, A1 cell and atol_kwh")
-        from openpyxl.utils import coordinate_to_tuple
+        if (not isinstance(ref, dict) or set(ref) not in ({"sheet", "cell", "atol_kwh"},
+                                                         {"sheet", "key", "atol_kwh"})
+                or not isinstance(ref["sheet"], str) or not ref["sheet"].strip()):
+            raise ValueError("annual_energy requires sheet, atol_kwh and exactly one of cell or key")
+        if "key" in ref:
+            key = ref["key"]
+            if not isinstance(key, str) or not 1 <= len(key) <= 256 or key.strip() != key:
+                raise ValueError("Supply an exact nonempty annual energy key")
+        else:
+            from openpyxl.utils import coordinate_to_tuple
 
-        row, col = coordinate_to_tuple(ref["cell"])
-        if row > 10050 or col > 128:
-            raise ValueError("Annual energy cell exceeds the inspection bounds")
+            if not isinstance(ref["cell"], str) or not re.fullmatch(r"[A-Z]{1,2}[1-9]\d{0,4}", ref["cell"]):
+                raise ValueError("Supply an A1 annual energy cell")
+            row, col = coordinate_to_tuple(ref["cell"])
+            if row > 10050 or col > 128:
+                raise ValueError("Annual energy cell exceeds the inspection bounds")
         _tolerance(ref, "atol_kwh")
 
 
@@ -79,6 +87,46 @@ def _sheet(book, name):
     # Ignore workbook dimension hints that can hide trailing rows.
     sheet.reset_dimensions()
     return sheet
+
+
+def _find_header(sheet, columns):
+    """Inspect a separate bounded stream so data directly below the header is retained."""
+    required = set(columns)
+    start = None
+    with closing(sheet.iter_rows()) as rows:
+        for n, row in enumerate(islice(rows, 50), 1):
+            if len(row) > 128:
+                raise ValueError("Scenario table exceeds 128 columns")
+            names = {cell.value.strip() for cell in row if isinstance(cell.value, str)}
+            if required <= names:
+                if start is not None:
+                    raise _Mismatch(f"{sheet.title}: ambiguous headers at rows {start} and {n}")
+                start = n
+    if start is None:
+        raise _Mismatch(f"{sheet.title}: no complete scenario header in the first 50 rows")
+    return start
+
+
+def _annual_value(book, ref):
+    sheet = _sheet(book, ref["sheet"])
+    if "cell" in ref:
+        location = f"{sheet.title}!{ref['cell']}"
+        return _saved_number(sheet[ref["cell"]], location), location
+    key = ref["key"]
+    match = None
+    with closing(sheet.iter_rows(max_col=2)) as rows:
+        for n, (label, value) in enumerate(rows, 1):
+            if n > 10050:
+                raise ValueError("Annual energy lookup exceeds 10,050 worksheet rows")
+            if label.data_type != "s" or not isinstance(label.value, str) or label.value.strip() != key:
+                continue
+            if match is not None:
+                raise _Mismatch(f"{sheet.title}!A{n}: duplicate annual energy key {key}")
+            location = f"{sheet.title}!B{n} ({key})"
+            match = _saved_number(value, location), location
+    if match is None:
+        raise _Mismatch(f"{sheet.title}: missing annual energy key {key} in column A")
+    return match
 
 
 def _measure(rows, spec):
@@ -147,12 +195,14 @@ def check_scenarios(path, spec):
                 stream = stack.enter_context(workbook.open("rb"))
                 book = stack.enter_context(closing(load_workbook(stream, read_only=True,
                                                                  data_only=data_only, keep_links=False)))
-                streams.append(stack.enter_context(closing(_sheet(book, spec["sheet"]).iter_rows())))
+                sheet = _sheet(book, spec["sheet"])
+                if not data_only and spec.get("header_row") == "auto":
+                    spec = {**spec, "header_row": _find_header(sheet, spec["numeric_columns"])}
+                streams.append(stack.enter_context(closing(sheet.iter_rows())))
             count, hours, energy, peak = _measure(zip(*streams, strict=True), spec)
             if "annual_energy" in spec:
                 ref = spec["annual_energy"]
-                location = f"{ref['sheet']}!{ref['cell']}"
-                annual = _saved_number(_sheet(book, ref["sheet"])[ref["cell"]], location)
+                annual, location = _annual_value(book, ref)
                 if abs(annual - energy) > Decimal(str(ref["atol_kwh"])):
                     raise _Mismatch(f"{location}: saved {annual} kWh, integrated {energy} kWh")
             return {"status": "pass", "rows": count, "hours": float(hours),

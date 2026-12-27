@@ -32,6 +32,9 @@ def _read(job, files, args):
     if job == "scenarios":
         from scenario_table import check_scenarios
         return check_scenarios(path, args)
+    if job == "energy_balance":
+        from energy_balance import check_balance
+        return check_balance(path, args)
     raise ValueError("Unknown parser job")
 
 

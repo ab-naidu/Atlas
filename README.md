@@ -51,6 +51,15 @@ When the brief lists an explicit set of instances, filename templates and a Mark
 
 The [worked example](tests/test_package_workflow.py) shows a late error in the second workbook blocking review until repaired. Passing this check confirms the recognized layout and value types. Physical calculations, agreement across files, scenario coverage and the design itself require separate checks.
 
+### Verify annual energy
+
+For a repeated workbook layout, Atlas can lock two independent arithmetic checks before drafting.
+
+* [Interval energy](energy_intake.py) requires an explicit power sum, an exact total duration in hours, a sum of power times hours, a named destination and an exact comparison rule. The [reader](scenario_table.py) locates the table header, checks each populated row and compares the integrated kWh with a saved cell or a unique key in columns A and B.
+* [Component energy](energy_balance.py) requires a stated component count and relative tolerance plus one unambiguous group of kWh keys. The absolute difference may be at most the stated fraction of the absolute reported total. A zero total requires exact agreement.
+
+Check `energy_checks` and `energy_status` separately from the package result. A component sum alone cannot verify the operating hours, power model or source measurements. A recognized but unresolved exact equation requires human review. Unsupported phrasing may leave the check unmatched. See the [failure and repair examples](tests/test_intake_energy.py).
+
 ## Run tests
 
 ```sh

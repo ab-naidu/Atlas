@@ -13,6 +13,7 @@ from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 
 from engineering_tools import EngineeringTools, validate_deliverable, validate_discipline, check_sheet_samples
+from energy_balance import validate_balance
 from geometry_checks import validate_geometry
 from parser_worker import parse
 from scenario_table import validate_scenarios
@@ -31,6 +32,7 @@ def design_reader(kind):
         "dxf_setback": ("geometry", validate_geometry),
         "schedule_link": ("link", validate_link),
         "scenario_table": ("scenarios", validate_scenarios),
+        "energy_balance": ("energy_balance", validate_balance),
     }.get(kind, ("schedule", validate_discipline))
 
 

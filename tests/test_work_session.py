@@ -89,16 +89,20 @@ def test_bounded_compaction_preserves_new_measurements_and_errors():
         work.remember("é" * 400, ["result" * 500])
     assert work.size <= 2048 and p.metrics.archived_turns_dropped > 0
     assert len(list(work.dialogue())) % 2 == 0
+    work = WorkSession(p.metrics)
     lines = [f"Calculation frame {i} final delivery quantity and exact units\n" for i in range(40)]
-    work.compact({"output":"".join(lines), "exit_code":0})
+    work.remember("first", ["Exec 1: " + json.dumps(
+        {"output": "".join(lines), "exit_code": 0, "keep_output": False})])
     lines[20] = "Calculation frame 20 REVISED FLOW 103 gpm\n"
-    changed = {"output":"".join(lines), "exit_code":0}
+    changed = {"output": "".join(lines), "exit_code": 0, "keep_output": False}
     for keep, status in [(True, 0), (False, 1)]:
-        data = {**changed, "exit_code":status}
-        work.compact(data, keep=keep)
-        assert data["output"] == changed["output"]
-    work.compact(changed)
-    assert "103 gpm" in changed["output"] and "omitted" in changed["output"]
+        data = {**changed, "exit_code": status, "keep_output": keep}
+        work.remember("retry", ["Exec 1: " + json.dumps(data)])
+        assert json.dumps(data) in list(work.dialogue())[-1]["content"]
+    lines[20] = "Calculation frame 20 REVISED FLOW 104 gpm\n"
+    work.remember("update", ["Exec 1: " + json.dumps({**changed, "output": "".join(lines)})])
+    last = list(work.dialogue())[-1]["content"]
+    assert "104 gpm" in last and "omitted" in last
     assert p.metrics.repeated_output_chars > 0
 
 

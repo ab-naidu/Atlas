@@ -183,6 +183,36 @@ class HarnessTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(final, FINISH["summary"])
         self.assertEqual((metrics["calls"], metrics["checks"], metrics["repairs"]), (3, 1, 0))
 
+    async def test_repeated_invalid_replies_trigger_recovery_without_executing_text(self):
+        replies = [
+            "Here is an unfinished {",
+            "I would run a command",
+            {"outputs": [OUTPUT], "actions": [save_total(1000)]},
+            {"actions": [FINISH]},
+            {"accept": True, "issues": []},
+        ]
+        final, metrics, chats = await self.simulate(replies, cap=9)
+        self.assertEqual(metrics["format_errors"], 2)
+        self.assertIn("2 consecutive invalid responses", chats[2][-1]["content"])
+        self.assertNotIn("consecutive invalid responses", chats[3][-1]["content"])
+        self.assertEqual(final, FINISH["summary"])
+
+    async def test_invalid_action_loop_ends_with_unverified_partial_and_preserves_saved_file(self):
+        replies = [
+            {"outputs": [OUTPUT], "actions": [save_total(1000)]},
+            "not an action",
+            {"actions": [{}]},
+            {"actions": ["invalid"]},
+        ]
+        final, metrics, _ = await self.simulate(replies, cap=36)
+        self.assertEqual(metrics["format_errors"], 3)
+        self.assertEqual(metrics["stop_reason"], "invalid_turns")
+        self.assertEqual(metrics["calls"], 4)
+        self.assertEqual(metrics["verifier_passes"], 0)
+        self.assertIn("Human review required", final)
+        self.assertIn(OUTPUT, final)
+        self.assertEqual(json.loads(self.task.paths[OUTPUT].read_bytes())["length_cm"], 1000)
+
     async def test_baseline_keeps_the_same_tools_and_bypasses_the_completion_checks(self):
         replies = [{"outputs": [OUTPUT], "actions": [save_total(10), FINISH]}]
         final, metrics, _ = await self.simulate(replies, variant="baseline")

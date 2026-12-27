@@ -24,7 +24,16 @@ class ScriptedChat(BaseHTTPRequestHandler):
         payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         self.server.requests.append((self.path, payload))
         if self.server.deny:
-            self.send_error(403, "private diagnostic should be suppressed")
+            if self.server.deny == "refusal":
+                body = json.dumps({"choices": [{"finish_reason": "stop", "message": {
+                    "refusal": "private diagnostic should be suppressed", "content": None}}]}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            else:
+                self.send_error(self.server.deny, "private diagnostic should be suppressed")
             return
         actions = [
             {"tool": "write", "path": OUTPUT, "text": "ready"},
@@ -64,7 +73,13 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
         await self.exercise(deny=False)
 
     async def test_model_denial_sends_one_sanitized_error_frame(self):
-        await self.exercise(deny=True)
+        await self.exercise(deny=403)
+
+    async def test_provider_http_400_stops_on_first_request_and_hides_details(self):
+        await self.exercise(deny=400)
+
+    async def test_structured_refusal_is_terminal_even_on_http_200(self):
+        await self.exercise(deny="refusal")
 
     async def exercise(self, *, deny):
         model = ThreadingHTTPServer(("127.0.0.1", 0), ScriptedChat)
@@ -112,7 +127,8 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
                         continue
                     if kind == "error":
                         if deny:
-                            self.assertIn("HTTP 403", msg["message"])
+                            wanted = "Human review required" if deny == "refusal" else f"HTTP {deny}"
+                            self.assertIn(wanted, msg["message"])
                             self.assertNotIn("private diagnostic", msg["message"])
                             self.assertEqual(len(model.requests), 1)
                             self.assertFalse(usage)

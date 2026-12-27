@@ -47,6 +47,8 @@ class Metrics:
     repeated_shell_results: int = 0
     repeated_output_chars: int = 0
     script_turns: int = 0
+    format_errors: int = 0
+    last_http_error: int | None = None
     archived_turns_dropped: int = 0
     preflights: int = 0
     verifier_passes: int = 0
@@ -126,11 +128,16 @@ class Model:
                         self.metrics.usage_calls += 1
                         await self.session.usage(self.metrics.model, prompt, completion, cached)
                     choices = body.get("choices") or []
+                    if choices and (choices[0].get("finish_reason") == "content_filter" or
+                                    (choices[0].get("message") or {}).get("refusal")):
+                        self.metrics.stop_reason = "model_refusal"
+                        raise RuntimeError("Model declined the request. Human review required.")
                     if choices and choices[0].get("finish_reason") == "stop":
                         content = choices[0]["message"].get("content")
                         if isinstance(content, str) and content.strip():
                             return content
                     raise IncompleteReply("The reply was incomplete. Split the next action into smaller steps.")
+                self.metrics.last_http_error = response.status_code
                 if (response.status_code == 400 and self.limit_field == "max_completion_tokens"
                         and self.limit_field in response.text
                         and re.search(r"unsupported|not supported|unrecognized|unknown parameter", response.text, re.I)):

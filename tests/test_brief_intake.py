@@ -14,6 +14,31 @@ def test_sole_uncertain_row_holds_the_file():
     assert requested_table_path(text) == "/project/length.csv"
 
 
+@pytest.mark.parametrize("text", [
+    "Output /project/out.csv in the listed order using header Valve,Total_L/min. "
+    "Valve E1 has 4 branches supplying 0.5 L/s each.",
+    "Make /project/out.csv. Headers: Bus,Total_W. Bus E1 has 2 loads rated 180 W each. "
+    "List the buses as given.",
+    "Save in this order to /project/out.csv with headers Rack,Total_cm. "
+    "Rack E1 has 6 strips measuring 2 m each.",
+])
+def test_new_wording_preserves_order_and_identity(text):
+    contract = extract_brief(text)
+    assert contract["ordered"] and contract["rows"][0]["label"] == "E1"
+    assert contract["rows"][0]["source"] in text
+
+
+@pytest.mark.parametrize("text", [
+    "Output /project/out.csv with headers Set,Total_m. E has 5 pumps supplying 20 m each.",
+    "Use header Lot,Total_kg in /project/out.csv. Lot 2 has 4 boxes weighing 2 kg each. Count unconfirmed.",
+    "Save the table in reverse order to /project/out.csv with header Set,Total_mm. E: 2 x 5 m.",
+    "Write /project/out.csv in the given order with header Set,Total_UNKNOWN. E: 4 x 5 mm.",
+])
+def test_recognized_but_unresolved_table_needs_review(text):
+    assert not extract_brief(text)
+    assert requested_table_path(text) == "/project/out.csv"
+
+
 def test_complete_takeoff():
     text = ("Write /project/takeoff.csv with exactly the header Part,Total_cm and one row per part in order. "
             "A has 4 pieces each 2.5 m. B has 8 pieces each 0.75 m. Convert total lengths to cm. "

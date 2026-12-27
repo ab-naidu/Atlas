@@ -12,7 +12,7 @@ import re
 
 _FLAGS = re.I | re.ASCII
 _DESTINATION = re.compile(
-    r"(?P<intro>(?:please )?(?:write|create|save|export|generate|prepare|(?:[a-z-]{1,18} ){1,4}needs?) "
+    r"(?P<intro>(?:please )?(?:write|create|make|output|save|export|generate|prepare|(?:[a-z-]{1,18} ){1,4}needs?) "
     r"(?:[a-z-]{1,20} ){0,7})(?P<quote>[\"'\x60]?)(?P<path>/[a-z0-9_./-]{1,240}\.(?:csv|xlsx))"
     r"(?P=quote)(?=$|[ ,])", _FLAGS)
 _SHEET = re.compile(
@@ -28,10 +28,10 @@ _HEADER = re.compile(
     rf"(?P<total>(?:total(?:[ _]?(?P<quantity>{_QUANTITY}))?|(?P<load>connected[ _]?load))"
     rf"(?:_(?P<suffix>[a-z0-9/^³_]{{1,32}})| ?\((?P<parens>{_UNIT})\)| ?\[(?P<brackets>{_UNIT})\]))"
     r"(?P=quote)(?=$|[ ,])", _FLAGS)
+_SEQUENCE = r"(?:(?:the|this|that) )?(?:(?:listed|given|input|source|original) )?order(?: given| listed| shown)?"
 _ORDER = re.compile(
     r"(?:(?:use |write |include )?one row (?:per|for each) [a-z][a-z0-9_-]{0,31}(?:,? |$))?"
-    r"(?P<ordered>(?:in |keep |preserve |use )(?:(?:the|this|that) )?"
-    r"(?:(?:listed|given|input|source|original) )?order(?: given| listed| shown)?|as listed)?", _FLAGS)
+    rf"(?P<ordered>(?:in |keep |preserve |use ){_SEQUENCE}|as (?:listed|given|shown))?", _FLAGS)
 _CONVERSION = re.compile(
     rf"(?:convert|report|give|express|write|calculate) (?:the )?totals?(?: (?P<quantity>{_QUANTITY})s?)? "
     rf"(?:in|to) (?P<unit>{_UNIT})", _FLAGS)
@@ -44,7 +44,8 @@ _UNCERTAIN_COUNT = re.compile(_ROW_START + r"(?:either |about |at least |up to )
                               r".{0,100}(?:\beach\b|\brated at\b|\bweighing\b|[x×] ?[0-9])", _FLAGS)
 _ROW = re.compile(_ROW_START +
     r"(?P<count>[1-9][0-9]{0,6})(?: (?P<noun>[a-z][a-z-]{0,23}(?: [a-z][a-z-]{0,23})??))??"
-    r"(?:,? each(?: (?P<before>of|at|rated at|weighing))? | ?[x×] ?| (?P<at>at|of|rated at|weighing) )"
+    r"(?:,? each(?: (?P<before>of|at|rated(?: at)?|weighing|measuring|supplying))? "
+    r"| ?[x×] ?| (?P<at>at|of|rated(?: at)?|weighing|measuring|supplying) )"
     rf"(?P<value>[0-9]{{1,12}}(?:\.[0-9]{{1,9}})?|\.[0-9]{{1,9}}) ?(?P<unit>{_UNIT}?)"
     r"(?P<each> each)?(?P<long> long)?", _FLAGS)
 _LIMITERS = re.compile(
@@ -96,11 +97,17 @@ def _tail(text):
     return text.strip().removeprefix(",").strip()
 
 
-def _destination(lines):
+def _destination(lines, *, intent_only=False):
     paths = [i for i, line in enumerate(lines) if re.search(r"\.(?:csv|xlsx)\b", line, _FLAGS)]
     if len(paths) != 1:
         return None
     i, = paths
+    # A declared header may precede the destination. Only move it if the
+    # entire prefix is a header, without other requests or file references.
+    before, separator, after = lines[i].rpartition(" in /")
+    if separator and _HEADER.fullmatch(before):
+        lines[i] = "Write /" + after
+        lines.append(before)
     match = _DESTINATION.match(lines[i])
     if not match or _LIMITERS.search(match["intro"]) or len(re.findall(r"\.(?:csv|xlsx)\b", lines[i], _FLAGS)) != 1:
         return None
@@ -110,13 +117,23 @@ def _destination(lines):
             not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,80}", piece) or piece.endswith(".")
             for piece in parts):
         return None
+    intro_order = re.search(rf"\bin {_SEQUENCE}\b", match["intro"], _FLAGS)
+    if not intent_only and re.search(
+            r"\b(?:reverse|ascending|descending|sorted|alphabetical|adjusted|discounted)\b", match["intro"], _FLAGS):
+        return None
+    if intro_order:
+        lines.append(intro_order[0])
     lines[i] = _tail(lines[i][match.end():])
+    lead = re.match(rf"in {_SEQUENCE}(?=,? (?:with|using|containing) )", lines[i], _FLAGS)
+    if lead:
+        lines.append(lead[0])
+        lines[i] = _tail(lines[i][lead.end():])
     return path
 
 
-def _schema(lines):
+def _schema(lines, *, intent_only=False):
     """Consume the destination, optional sheet and column declarations in any sentence order."""
-    path = _destination(lines)
+    path = _destination(lines, intent_only=intent_only)
     if not path:
         return None
     sheet = header = None
@@ -163,6 +180,9 @@ def _presentation(lines, header, rows, target):
     nouns = {(r["noun"] or "").lower().removesuffix("s") for r in rows}
     ordered = whole = False
     for line in lines:
+        if re.fullmatch(rf"(?:list|keep|show) (?:the )?{key}(?:es|s)? as (?:listed|given|shown)", line, _FLAGS):
+            ordered = True
+            continue
         if (re.fullmatch(r"(?:prepare|create|generate) (?:a |the )?(?:[a-z-]{1,24} )?"
                          r"(?:schedule|inventory|manifest|takeoff|equipment list)", line, _FLAGS)
                 and not _LIMITERS.search(line)):
@@ -193,7 +213,7 @@ def _presentation(lines, header, rows, target):
             rf"(?:calculate|compute|report) (?:the )?sum of (?:the )?(?P<rated>rated )?"
             rf"(?P<quantity>{_QUANTITY})s? in (?P<unit>{_UNIT}) (?:for each|per) {key}", line, _FLAGS)
         if total:
-            if total["rated"] and not all("rated at" in r[0].lower() for r in rows):
+            if total["rated"] and not all((r["at"] or r["before"] or "").lower().startswith("rated") for r in rows):
                 return None
             if _unit(total["unit"], total["quantity"])[1] != target:
                 return None
@@ -257,7 +277,8 @@ def _extract(lines):
         relation = (row["before"] or row["at"] or "").lower()
         if (dimension != family or (row["long"] and family != "length")
                 or (relation == "weighing" and family != "mass")
-                or (connected and relation != "rated at")):
+                or (relation == "supplying" and family not in {"flow", "power"})
+                or (connected and not relation.startswith("rated"))):
             return None
         bare_gpm |= bare
         units.add(source_unit)
@@ -288,14 +309,10 @@ def requested_table_path(text: str) -> str | None:
     This weaker signal can trigger human review. It never authorizes a write.
     """
     lines = _lines(text)
-    schema = _schema(lines)
+    schema = _schema(lines, intent_only=True)
     if not schema:
         return None
-    path, _, header = schema
-    try:
-        _unit(header["suffix"] or header["parens"] or header["brackets"])
-    except KeyError:
-        return None
+    path, _, _ = schema
     if any(_INTENT.match(line) or _UNCERTAIN_COUNT.match(line) for line in lines):
         return path
     return None

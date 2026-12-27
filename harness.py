@@ -8,9 +8,11 @@ import secrets
 import sys
 import time
 from dataclasses import asdict
+from pathlib import PurePosixPath
 
 import httpx
 
+from brief_intake import extract_brief, requested_table_path
 from engineering_tools import EngineeringTools
 from model_client import BudgetReached, IncompleteReply, Metrics, Model, object_reply
 from task_tools import NUDGE, TaskTools, clipped, path_text
@@ -188,6 +190,39 @@ class Project:
         self.observations = []
         self.app_observations = []
         self.catalog = {k: v for k, v in EngineeringTools.catalog().items() if k not in {"verify", "inventory"}}
+        self.brief_table = None
+        if self.tools.verified:
+            self.register_brief()
+
+    def register_brief(self):
+        """Derive requirements from the original instruction before asking the worker."""
+        text = self.session.instruction
+        table = extract_brief(text)
+        path = table["path"] if table else requested_table_path(text)
+        if not path:
+            self.metrics.brief_table_status = "unmatched"
+            return
+        # Automatic intake never initiates reads outside the task working directory.
+        target = PurePosixPath(path)
+        if (".." in target.parts or not target.is_absolute()
+                or not target.is_relative_to(PurePosixPath(self.session.workdir))):
+            self.metrics.brief_table_status = "outside_workdir"
+            return
+        self.outputs = [path]
+        if not table or not all(row["source"] and row["source"] in text for row in table["rows"]):
+            self.metrics.brief_table_status = "unresolved"
+            return
+        # Keep this separate from action IDs and editable author claims. The worker may
+        # add checks but cannot replace source quantities or relax identifier coverage.
+        self.brief_table = table
+        self.metrics.brief_table_rows = len(table["rows"])
+        self.metrics.brief_table_status = "pending"
+        layout = {"columns": list(table["columns"]), "numeric_columns": table["columns"][1:],
+                  "min_data_rows": len(table["rows"])}
+        if table["sheet"]:
+            layout = {"sheets": [{"name": table["sheet"], **layout}]}
+        self.deliverables = [{"path": path, **layout}]
+        self.tools.set_manifest(self.deliverables)
 
     def update(self, turn):
         if self.role == "intake" and len(self.session.instruction) > 350:
@@ -290,6 +325,11 @@ class Project:
         prompt = WORKER + "\nInspection operations: " + json.dumps(self.catalog)
         prompt += f"\nCurrent role: {self.role}. {focus}"
         if self.tools.verified:
+            if self.brief_table:
+                prompt += ("\nIntake has already registered the requested table. Compute count times the "
+                           "quantity per item in each row, convert to the requested unit, preserve "
+                           "identifiers and save literal numbers. Use the supplied headers and order. "
+                           "Do not repeat the intake checks as tool actions.")
             prompt += ("\nDeclared final paths persist across turns. Omit scratch files. After a check "
                        "passes or mismatches, repair the data and reuse the same criteria under its ID. "
                        "Repeated inspections of identical bytes are blocked. Act on a defect before "
@@ -307,6 +347,10 @@ class Project:
                   "file_versions": list(self.tools.versions.values())[-12:],
                   "evidence": recent_entries(self.evidence, 18000), "last_preflight": self.last_findings[:8],
                   "remaining_model_calls_including_this": budget, "reserved_for_checks_and_repairs": self.reserve}
+        if self.brief_table:
+            ledger["intake_table"] = self.brief_table
+        elif self.metrics.brief_table_status == "unresolved":
+            ledger["intake_warning"] = "The requested totals could not be grounded. State unresolved assumptions."
         previous = list(self.work.dialogue()) if self.long_project() else []
         recent = recent_entries(self.history, 32000) if not previous else [
             item for item in self.history[-2:] if item.startswith(("Turn format error.", "Completion overdue."))]
@@ -394,12 +438,22 @@ class Project:
     async def check_saved_work(self):
         reports = []
         for path in self.outputs:
+            table = self.brief_table if self.brief_table and self.brief_table["path"] == path else None
             try:
-                reports.append(await self.tools.reopen(path))
+                record = await self.tools.reopen(path, brief_table=table)
             except Cancelled:
                 raise
             except Exception as exc:
-                reports.append({"path": path, "ok": False, "error": clipped(str(exc), 450)})
+                record = {"path": path, "ok": False, "error": clipped(str(exc), 450)}
+            if table:
+                status = record.get("brief_table", {}).get("status", "inconclusive")
+                self.metrics.brief_table_status = status
+                if status != "pass":
+                    record["ok"] = False
+                    record.setdefault("error", "Missing independent verification of the requested totals.")
+            reports.append(record)
+        if self.metrics.brief_table_status == "unresolved":
+            reports.append({"ok": False, "error": "Source quantities, units or conditions require human review."})
         for name, spec in list(self.tools.checks.items()):
             result, _ = await self.execute(spec)
             reports.append({"reconciliation": name, **result, "ok": result.get("status") == "pass"})
@@ -477,6 +531,11 @@ class Project:
             self.metrics.first_pass = not issues
         if self.metrics.preflights > 1 and records:
             self.metrics.post_repair_pass = not issues
+        if self.metrics.brief_table_status == "unresolved":
+            self.metrics.stop_reason = "unresolved_brief"
+            self.candidate = ""
+            self.last_findings = issues
+            return self.partial("Human review required. The brief did not establish a unique numerical check.")
         # A rejected package cannot gain acceptance by asking a new reviewer
         # the same question again. Allow new evidence and amended checks.
         versions = tuple((r.get("path"), r.get("version", {}).get("sha256")) for r in records

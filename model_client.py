@@ -48,6 +48,8 @@ class Metrics:
     repeated_output_chars: int = 0
     script_turns: int = 0
     format_errors: int = 0
+    brief_table_rows: int = 0
+    brief_table_status: str = "inactive"
     last_http_error: int | None = None
     archived_turns_dropped: int = 0
     preflights: int = 0

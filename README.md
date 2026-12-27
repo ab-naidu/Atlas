@@ -31,6 +31,20 @@ One model handles six roles in sequence. Intake records the brief and requested 
 
 The default competition cap is 64 requests. Verified mode reserves three at caps of six or more and two at caps of four or five. Provider-reported usage above the token threshold stops subsequent requests. A provider or gateway must enforce any monetary ceiling. The reviewer uses the same model and can share its mistakes.
 
+### Check quantities from the brief
+
+In verified mode, [intake](brief_intake.py) reads the original instruction before the first model request. For a supported two-column takeoff it records the requested file, identifiers, counts, individual quantities, units and exact source phrases. The model can add checks. It cannot edit the original quantities. An example instruction follows.
+
+> Write /project/route.csv with exactly the header Mark,Total_cm and one row per mark in order. R1 has 3 pieces each 2.5 m. R2 has 2 pieces each 50 mm. Convert total lengths to cm.
+
+The [table reader](brief_table.py) reopens the saved bytes and checks that R1 has 750 cm and R2 has 10 cm. Swapping these values leaves the grand total unchanged and still fails verification. To exercise the failure and repair offline in an environment with the project dependencies installed, run the following from the repository root.
+
+```sh
+python -m unittest discover -s tests -p test_automatic_intake.py -v
+```
+
+This handles a single explicit path under the task working directory, a CSV or a named Excel sheet, and up to 64 rows of count times quantity. It supports selected length, mass, power and flow units and requires literal numeric totals. A recognized table with unresolved source requirements is held for human review. Other instructions continue through ordinary intake. In the run metrics, `brief_table_rows` counts registered rows and `brief_table_status` reports this check separately from general file validation. A pass covers only the declared table. The customer review CLI still requires an independently approved plan.
+
 ## Run tests
 
 ```sh

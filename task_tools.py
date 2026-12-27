@@ -235,18 +235,21 @@ class TaskTools:
         result["path"] = remote
         return result
 
-    async def reopen(self, remote):
+    async def reopen(self, remote, *, brief_table=None):
         self.requested += 1
         contracts = self.manifest.get(remote, [])
+        if brief_table is not None and brief_table["path"] != remote:
+            raise ValueError("The intake table belongs to a different output.")
+        criteria = (contracts, brief_table)
         prior = self.saved_reports.get(remote)
-        if prior and prior[0] == contracts and await self.fingerprint(remote) == prior[1]:
+        if prior and prior[0] == criteria and await self.fingerprint(remote) == prior[1]:
             self.blocked += 1
             return {**prior[2], "version": self.versions[remote], "blocked": True, "reuse": NUDGE}
         with TemporaryDirectory() as temp:
             try:
                 local = await self.checked_file(remote, temp)
             except LargeProjectFile:
-                if any(len(spec) > 1 for spec in self.manifest.get(remote, [])):
+                if brief_table or any(len(spec) > 1 for spec in contracts):
                     return {"path": remote, "ok": False, "error": "Over 64 MB. Declared schema cannot be verified."}
                 command = "python3 -c " + shlex.quote(LARGE_FILE_CHECK) + " " + shlex.quote(remote)
                 result = await self.session.exec(command)
@@ -259,7 +262,7 @@ class TaskTools:
             digest = None
             if local.suffix != ".txt" or prior:
                 digest = await self.fingerprint(remote, local)
-                if prior and prior[0] == contracts and prior[1] == digest:
+                if prior and prior[0] == criteria and prior[1] == digest:
                     self.blocked += 1
                     return {**prior[2], "blocked": True, "reuse": NUDGE}
             result = await parse("inspect", local, ["verify", {"required": [local.name]}])
@@ -267,6 +270,14 @@ class TaskTools:
             record["path"] = remote
             if record["ok"]:
                 try:
+                    if brief_table is not None:
+                        # Read the same bytes as structural verification. No model action can
+                        # provide, replace or relax these criteria.
+                        table = await parse("brief_table", local, brief_table)
+                        record["brief_table"] = table
+                        if table.get("status") != "pass":
+                            raise ValueError("Intake totals failed. " + clipped(table, 550))
+                        record["checks"].append("Verified identifiers and unit totals from the instruction")
                     if self.verified:
                         check_sheet_samples(record, contracts)
                     if contracts:
@@ -286,7 +297,7 @@ class TaskTools:
             if digest:
                 record["version"] = self.versions[remote]
                 if len(json.dumps(record, default=str)) <= 120000:
-                    self.remember(self.saved_reports, remote, (contracts, digest, record), 16)
+                    self.remember(self.saved_reports, remote, (deepcopy(criteria), digest, record), 16)
             return record
 
     async def compare(self, spec):

@@ -19,6 +19,9 @@ def _read(job, files, args):
         return EngineeringTools(path.parent, path.parent).run(*args)
     if job == "contract":
         return check_deliverables(path, args)
+    if job == "brief_table":
+        from brief_table import check_brief_table
+        return check_brief_table(path, args)
     if job == "geometry":
         return check_geometry(path, args)
     if job == "schedule":

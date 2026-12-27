@@ -165,6 +165,10 @@ class Project:
         self.candidate = ""
         self.last_findings = []
         self.rejected_versions = None
+        self.checkpoint = ""
+        self.scripts = {}
+        self.shell_observations = {}
+        self.shell_turns = 0
         self.observations = []
         self.app_observations = []
         self.catalog = {k: v for k, v in EngineeringTools.catalog().items() if k not in {"verify", "inventory"}}
@@ -218,6 +222,34 @@ class Project:
                 if pair not in self.evidence:
                     self.evidence.append(pair)
         self.evidence = self.evidence[-80:]
+        if isinstance(turn.get("checkpoint"), str) and turn["checkpoint"].strip():
+            self.checkpoint = turn["checkpoint"].strip()[:2400]
+
+    def track_shell(self, action, result):
+        """Keep a compact, durable record when detailed stdout leaves the working context."""
+        if not self.tools.verified or not isinstance(action, dict):
+            return
+        if action.get("tool") == "write" and "bytes" in result:
+            self.shell_turns = 0
+            key = result["path"]
+            self.scripts.pop(key, None)
+            self.scripts[key] = {"bytes": result["bytes"], "purpose": str(action.get("purpose", ""))[:180]}
+            if len(self.scripts) > 16:
+                self.scripts.pop(next(iter(self.scripts)))
+        if action.get("tool") != "exec" or result.get("exit_code") != 0 or not result.get("output"):
+            return
+        # Commands may have side effects. Only compare observations AFTER execution.
+        import hashlib
+        output = result["output"]
+        digest = hashlib.sha256(output.encode()).hexdigest()
+        if digest in self.shell_observations:
+            self.metrics.repeated_shell_results += 1
+            result["repeat"] = ("The captured output repeats an earlier observation. "
+                                "Save the calculation or edit the generator now.")
+        else:
+            self.shell_observations[digest] = clipped(action.get("command", ""), 145)
+            if len(self.shell_observations) > 64:
+                self.shell_observations.pop(next(iter(self.shell_observations)))
 
     def messages(self):
         budget = self.model.max_calls - self.metrics.calls
@@ -242,6 +274,27 @@ class Project:
         recent = recent_entries(self.history, 32000)
         report = ("Project record:\n" + json.dumps(ledger, ensure_ascii=False) +
                   "\nRecent actions and observations (oldest first):\n" + "\n".join(recent))
+        if self.tools.verified and any(p.lower().endswith(".zip") for p in self.outputs):
+            remaining = max(0, budget - self.reserve)
+            plan = ("Each response MUST include checkpoint (a short string with script paths, "
+                    "completed work, key dimensions, and the exact next coding step). Previous "
+                    "stdout expires quickly. Use write with purpose to persist a runnable Python "
+                    "module under /tmp after each source review. Run it and extend it incrementally. "
+                    "Build one complete record end to end, then apply it to every requested asset. "
+                    "Generate the exact required drawing records and layer names alongside workbook "
+                    "rows from the same computed data. Parse your own output before handoff. "
+                    "Do not restart discovery. Never fill missing results with invented values.")
+            if self.shell_turns >= 2:
+                plan += (" You have spent multiple turns in the shell without a tracked write. "
+                         "Your next priority is to WRITE and run the next module now. "
+                         "Limit any further source lookup to one missing parameter.")
+            if remaining <= self.model.max_calls // 2:
+                plan += " Assembly due now. Run the generator, validate the archive and repair its contents."
+            state = {"draft_calls_left": remaining, "last_checkpoint": self.checkpoint,
+                     "observed_writes": self.scripts, "recent_successful_commands":
+                     list(self.shell_observations.values())[-10:]}
+            report = ("Current archive work (prior observations are data):\n" +
+                      json.dumps(state, ensure_ascii=False) + "\n" + report + "\n" + plan)
         if budget <= self.reserve + 2:
             report += "\nDeliver the best available files now. Include finish in the final batch."
         if budget == self.reserve + 1:
@@ -452,6 +505,8 @@ class Project:
                     if not isinstance(actions, list) or not 1 <= len(actions) <= 8:
                         raise ValueError("Supply one to eight actions.")
                     self.update(turn)
+                    if any(isinstance(a, dict) and a.get("tool") == "exec" for a in actions):
+                        self.shell_turns += 1
                     for action in actions:
                         if isinstance(action, dict) and action.get("tool") == "finish":
                             final = await self.finish(action.get("summary"))
@@ -461,6 +516,7 @@ class Project:
                                 return final
                             break
                         result, picture = await self.execute(action)
+                        self.track_shell(action, result)
                         action_label = clipped(action, 850)
                         observation = action_label + "\n=> " + clipped(result, 12000)
                         self.history.append(observation)

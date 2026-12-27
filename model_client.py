@@ -44,6 +44,7 @@ class Metrics:
     reserve_checks: int = 0
     file_requests: int = 0
     redundant_reads: int = 0
+    repeated_shell_results: int = 0
     preflights: int = 0
     verifier_passes: int = 0
     first_pass: bool | None = None

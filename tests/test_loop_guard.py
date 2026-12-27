@@ -258,3 +258,29 @@ class LoopTests(IsolatedAsyncioTestCase):
         self.assertEqual(await baseline.run(READ), await baseline.run(READ))
         self.assertEqual(self.files.reads, [PATH, PATH])
         self.assertFalse(self.files.hashes)
+
+    async def test_archive_work_survives_eviction_and_repeated_stdout_is_flagged(self):
+        project = self.project
+        project.update({"outputs": [ZIP], "checkpoint": "Next fill computed loads",
+                        "actions": [{"tool": "exec", "command": "ls"}]})
+        project.track_shell({"tool": "write", "path": "/tmp/build.py", "purpose": "Loads"},
+                            {"path": "/tmp/build.py", "bytes": 95})
+        for cmd in ("ls", "ls ."):
+            result = {"exit_code": 0, "output": "same_file.csv"}
+            project.track_shell({"tool": "exec", "command": cmd}, result)
+        self.assertIn("repeat", result)
+        self.assertEqual(project.metrics.repeated_shell_results, 1)
+        project.history = ["x" * 12000] * 5
+        project.shell_turns = 3
+        prompt = project.messages()[-1]["content"]
+        for s in ("Next fill computed loads", "/tmp/build.py", "Loads", "WRITE and run"):
+            self.assertIn(s, prompt)
+
+    async def test_exec_failure_is_not_mistaken_for_a_tracked_write(self):
+        project = self.project
+        project.shell_turns = 3
+        project.track_shell({"tool": "exec", "command": "ls"}, {"exit_code": 1, "output": "error"})
+        project.track_shell({"tool": "write", "path": PATH}, {"error": "access denied"})
+        self.assertFalse(project.scripts)
+        self.assertFalse(project.shell_observations)
+        self.assertEqual(project.shell_turns, 3)

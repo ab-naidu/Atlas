@@ -22,6 +22,78 @@ def write(path, obj):
     path.write_text(json.dumps(obj), encoding="utf-8")
 
 
+def bundled(root, suffix):
+    folder = root / "research" / "evidence"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{bench.EVIDENCE}-{suffix}.json"
+    source = Path(__file__).resolve().parents[1] / "research" / "evidence" / path.name
+    shutil.copyfile(source, path)
+    return path, json.loads(path.read_bytes())
+
+
+def test_bundled_study_preparation_and_offline_holds_are_separate(root):
+    matrix, data = bundled(root, "matrix")
+    audit, raw = bundled(root, "audit")
+    write(audit, {**raw, "private": "secret"})
+    view = bench.dashboard()
+    plan = view["matrix"]
+    assert plan["executed"] == 0 and plan["validated"] == 6 and plan["planned_attempts"] == 174
+    assert plan["grading"] == {"rubric": 14, "checks": 12, "checks-judge": 3}
+    offline = view["coverage"]["offline"]
+    assert offline["source_commit"] == plan["source_commit"]
+    assert offline["kit_commit"] == plan["kit_commit"]
+    assert offline["zip_paths"]["matched"] == 12 and offline["zip_paths"]["declared"] == 16
+    assert sum(offline["holds"].values()) == 48 and offline["zip_paths"]["partial_match_tasks"] == 4
+    assert view["coverage"]["attempted"] == offline["graded_attempts"] == 0
+    assert "secret" not in json.dumps(view)
+    data["grading_per_condition"]["checks"] += 1
+    write(matrix, data)
+    assert bench.dashboard()["matrix"]["status"] == "invalid"
+
+
+@pytest.mark.parametrize("field", ["probes", "coverage", "zip_paths", "model_calls", "status"])
+def test_impossible_or_incomplete_zip_claims_are_hidden(root, field):
+    audit, raw = bundled(root, "audit")
+    if field == "probes":
+        raw["probes"]["corrupt"]["inconclusive"] = 1
+    elif field == "coverage":
+        raw["coverage"]["matched"] -= 1
+    elif field == "zip_paths":
+        raw["zip_paths"]["all_declared_matched_tasks"] += 1
+    else:
+        raw[field] = 1 if field == "model_calls" else "incomplete"
+    write(audit, raw)
+    assert bench.dashboard()["coverage"]["offline"] is None
+
+
+def test_local_model_pair_has_its_own_denominator_and_complete_usage(root):
+    path, data = bundled(root, "gemma")
+    data["runs"]["verified"]["private"] = "secret"
+    write(path, data)
+    view = bench.dashboard()
+    assert view["coverage"]["measured"] == view["coverage"]["attempted"] == 0
+    assert view["pilots"] == [] and view["reports"]["conditions"] == []
+    pair = view["calibration"]
+    assert pair["cap"] == 8 and [row["variant"] for row in pair["rows"]] == ["baseline", "verified"]
+    assert "secret" not in json.dumps(view)
+    verified = pair["rows"][1]
+    assert verified["score"] == 0 and verified["tokens"] == 40263
+    assert verified["stop"] == "invalid_turns" and verified["format_errors"] == 3
+    data["runs"]["baseline"]["usage_calls"] -= 1
+    write(path, data)
+    assert bench.dashboard()["calibration"] is None
+
+
+@pytest.mark.parametrize("field,value", [
+    ("score", None), ("measured", False), ("calls", 9), ("status", "evaluator error"), ("stop", "unknown")
+])
+def test_unusable_local_pilot_does_not_display_as_a_measured_pair(root, field, value):
+    path, data = bundled(root, "gemma")
+    data["runs"]["verified"][field] = value
+    write(path, data)
+    assert bench.dashboard()["calibration"] is None
+
+
 def test_no_private_files_required_and_official_notes_are_usable(root):
     initial = bench.dashboard()
     assert initial["commit"] is None and initial["task_count"] == 29

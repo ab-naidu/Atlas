@@ -2,6 +2,26 @@
 
 The study asks whether reopening a saved deliverable and reviewing its evidence recovers more credit than spending the same call allowance on drafting. `baseline` and `verified` share the model, intake, specialist prompts and task tools. The verified condition reserves calls for checks, review and repairs. A paired score change measures this bundle. Attributing the change to any one component requires a separate ablation.
 
+## Offline audit of the 29 briefs
+
+See [the measured audit and study status](evaluation-41836f9.md). The [aggregate ZIP checks](evidence/41836f9-audit.json) and [six prepared configurations](evidence/41836f9-matrix.json) appear under **Benchmarks** even in a clean checkout.
+
+Use a Python 3.11 or 3.12 environment with the project requirements and PyYAML. The following example uses an existing gated dataset cache. Replace the kit and dataset locations with the local paths for your machine. Run from the checkout whose harness you intend to measure.
+
+```bash
+KIT="$HOME/ple"
+CACHE="$HOME/.cache/plebench/tasks"
+DATASET=a10b6d1b56534e2b029615b9df903e13d0a20ad7
+uv run --python 3.12 --with-requirements requirements.txt --with pyyaml \
+  python -B -m research.preflight_audit --kit "$KIT" --cache "$CACHE" \
+  --dataset-revision "$DATASET" --code-revision "$(git rev-parse HEAD)" \
+  --kit-revision "$(git -C "$KIT" rev-parse HEAD)"
+```
+
+The cache layout is `<cache>/<revision>/tasks/<id>/instruction.md`. An optional second `--cache` can supply missing files. The audit rejects conflicting copies. The declared Git revisions are supplied by the caller, so use clean checkouts and check the reported manifest digest. The audit reads the briefs and public manifest. It has no download, model or grading step. The first uv setup may fetch dependencies.
+
+Exit 0 means at least one listed ZIP path matched per applicable task, no unexpected ZIP was registered, and all four invalid-file probes held for every matched path. Check `zip_paths.partial_match_tasks` separately for incomplete path coverage. Exit 1 indicates missing coverage or failed probes. Exit 2 indicates an invalid setup. Keep unsuccessful runs for diagnosis. These results say nothing about the quality of valid deliverables.
+
 ## Run a calibration task
 
 For the mechanical pilot, Figure 1D of the PLE paper describes the engineering decision: the recommended cooling equipment must meet the load and hydraulic requirements for its life-cycle cost to be meaningful. After grading, check whether the issued package links the chosen equipment to those feasibility calculations and the 25-year comparison. Record a missing package, an unsupported engineering claim, and an evaluator startup fault separately. [PLE paper, Figure 1 and §5.3](https://arxiv.org/html/2610.30537v2#S1)

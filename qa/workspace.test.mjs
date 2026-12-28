@@ -219,6 +219,13 @@ async function exercise(browser, engine, viewport, url) {
     await page.locator('#bench .bench').waitFor()
     const bench = await page.locator('#bench').innerText()
     for (const label of ['Cooling pilot results', 'Prepared study', 'Study exports']) assert.ok(bench.includes(label))
+    for (const label of ['0 of 174 planned attempts', '102 planned attempts require a judge',
+      '12 of 16 listed ZIP paths', '4 matched only some', 'blocked all 48 synthetic cases',
+      'No model calls or grading']) assert.ok(bench.includes(label), label)
+    const calibration = page.getByRole('table', { name: 'Local Gemma cooling comparison' })
+    assert.equal(await calibration.locator('tbody tr').count(), 2)
+    const verified = await calibration.locator('tbody tr').last().innerText()
+    for (const label of ['verified', '40,263', 'invalid turns']) assert.ok(verified.includes(label), label)
     await checkWidth(page)
     const previous = page.getByRole('button', { name: 'Previous pilot' })
     if (await previous.count()) {

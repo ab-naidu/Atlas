@@ -1,0 +1,69 @@
+{
+  "status": "prepared only",
+  "source_commit": "41836f91f16f9d30a7740af739aa09ec914d9395",
+  "kit_commit": "5cf736f8b6e6f28eea71cae52de0c3bedaa88fa2",
+  "executed": 0,
+  "task_attempts": 174,
+  "maximum_calls_before_grading": 6032,
+  "grading_per_condition": {
+    "checks": 12,
+    "rubric": 14,
+    "checks-judge": 3
+  },
+  "conditions": [
+    {
+      "condition": "a-base32",
+      "model": "google-cloud/gemini-4-neon",
+      "cap": 32,
+      "variant": "baseline",
+      "tasks": 29,
+      "manifest_commit": "a559dcc6585c8c9a804639181bcc111ea6d4a31e",
+      "kit_validate": "pass"
+    },
+    {
+      "condition": "a-verify16",
+      "model": "google-cloud/gemini-4-neon",
+      "cap": 16,
+      "variant": "verified",
+      "tasks": 29,
+      "manifest_commit": "f550a25ff732e4dbc8dc38691aeb72f39eca184e",
+      "kit_validate": "pass"
+    },
+    {
+      "condition": "a-verify32",
+      "model": "google-cloud/gemini-4-neon",
+      "cap": 32,
+      "variant": "verified",
+      "tasks": 29,
+      "manifest_commit": "0d42c45f5eb9ae117ce478390b6d5007bb14dda5",
+      "kit_validate": "pass"
+    },
+    {
+      "condition": "a-verify64",
+      "model": "google-cloud/gemini-4-neon",
+      "cap": 64,
+      "variant": "verified",
+      "tasks": 29,
+      "manifest_commit": "0e568ed92dbb73ed6c6739713e5bcb278f50ee59",
+      "kit_validate": "pass"
+    },
+    {
+      "condition": "b-base32",
+      "model": "openai-compatible/gpt-oss-120b",
+      "cap": 32,
+      "variant": "baseline",
+      "tasks": 29,
+      "manifest_commit": "7106d04a207002f48b812afccbd499995e2faee7",
+      "kit_validate": "pass"
+    },
+    {
+      "condition": "b-verify32",
+      "model": "openai-compatible/gpt-oss-120b",
+      "cap": 32,
+      "variant": "verified",
+      "tasks": 29,
+      "manifest_commit": "565f6b0d30123baee2968851dd17b8b8748825bc",
+      "kit_validate": "pass"
+    }
+  ]
+}

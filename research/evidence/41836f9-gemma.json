@@ -1,0 +1,46 @@
+{
+  "source_commit": "41836f91f16f9d30a7740af739aa09ec914d9395",
+  "kit_commit": "5cf736f8b6e6f28eea71cae52de0c3bedaa88fa2",
+  "dataset_revision": "a10b6d1b56534e2b029615b9df903e13d0a20ad7",
+  "model": "google/gemma-3-4b",
+  "task": "heat-rejection-life-cycle-cost",
+  "cap": 8,
+  "grading": "checks",
+  "environment": "WSL compatibility",
+  "runs": {
+    "baseline": {
+      "condition_commit": "a8301897b5d1878c60a46606dcd706eab15ee9dc",
+      "stop": "invalid_turns",
+      "score": 0,
+      "status": "ok",
+      "seconds": 184,
+      "measured": true,
+      "calls": 3,
+      "usage_calls": 3,
+      "prompt_tokens": 22234,
+      "completion_tokens": 6109,
+      "format_errors": 3,
+      "checks": 0,
+      "repairs": 0,
+      "file_requests": 0,
+      "preflights": 0
+    },
+    "verified": {
+      "condition_commit": "5c08bf2558902a8456979f42ee592726e2dd26c6",
+      "stop": "invalid_turns",
+      "score": 0,
+      "status": "ok",
+      "seconds": 183,
+      "measured": true,
+      "calls": 3,
+      "usage_calls": 3,
+      "prompt_tokens": 35501,
+      "completion_tokens": 4762,
+      "format_errors": 3,
+      "checks": 0,
+      "repairs": 0,
+      "file_requests": 0,
+      "preflights": 0
+    }
+  }
+}

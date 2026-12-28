@@ -169,6 +169,23 @@ function history(pilots) {
   return node;
 }
 
+function calibration(data) {
+  const node = panel("Local Gemma 3 4B · One cooling task",
+    "One attempt per variant with an " + data.cap + "-call cap. Automated grading used a WSL compatibility setting. " +
+    "These measurements are separate from the two-model study and the historical pilots.");
+  node.append(el("p", "bench-meta", "Source " + rev(data.source_commit) + " · Kit " + rev(data.kit_commit) +
+    " · Dataset " + rev(data.revision)));
+  node.append(table("Local Gemma cooling comparison",
+    ["Variant", "Score", "Calls", "Tokens", "Time", "Format errors", "Ending"],
+    data.rows.map(r => [r.variant, score(r), r.calls, digits(r.tokens), digits(r.seconds) + " s",
+      r.format_errors, r.stop.replaceAll("_", " ")])));
+  if (data.rows.every(r => r.stop === "invalid_turns")) {
+    node.append(el("p", "bench-note", "Both runs stopped after three consecutive invalid actions. " +
+      "This pair cannot show whether review improves a completed deliverable."));
+  }
+  return node;
+}
+
 function preparation(matrix, offline) {
   const note = matrix.status === "invalid" ? "The preparation record failed validation."
     : "No prepared study record is available in this workspace.";
@@ -181,8 +198,27 @@ function preparation(matrix, offline) {
     node.append(table("Prepared evaluation conditions", ["Condition", "Model", "Variant", "Call cap", "Tasks", "Manifest", "Kit validation"],
       matrix.conditions.map(c => [c.condition, model(c), c.variant, c.cap, c.tasks, rev(c.manifest_commit),
         el("span", c.kit_validate === "pass" ? "bench-ok" : "bench-warning", c.kit_validate === "pass" ? "Passed" : "Failed")])));
+    if (matrix.grading) {
+      const g = matrix.grading;
+      node.append(el("p", "bench-note", "Each condition includes " + g.checks + " automatically graded tasks, " +
+        g.rubric + " rubric tasks and " + g["checks-judge"] + " tasks combining checks with a judge. " +
+        (g.rubric + g["checks-judge"]) * matrix.prepared + " planned attempts require a judge."));
+    }
   }
-  if (offline) {
+  if (offline?.zip_paths) {
+    const paths = offline.zip_paths;
+    const count = Object.values(offline.holds).reduce((total, n) => total + n, 0);
+    const aside = el("div", "bench-aside");
+    aside.append(el("strong", "", "Offline ZIP checks · " + rev(offline.source_commit)),
+      el("p", "", "Atlas read " + offline.tasks + " briefs. It registered " + paths.matched + " of " +
+        paths.declared + " listed ZIP paths across " + offline.with_declared_zip + " tasks. " +
+        paths.all_declared_matched_tasks + " tasks matched every listed path and " + paths.partial_match_tasks +
+        " matched only some. The list describes what the evaluator collects."),
+      el("p", "", "Atlas blocked all " + count + " synthetic cases across the registered paths. " +
+        "Each path was tested with a missing file, zero bytes, a corrupt ZIP and a ZIP with no entries. " +
+        "No model calls or grading."));
+    node.append(aside);
+  } else if (offline) {
     const aside = el("div", "bench-aside");
     aside.append(el("strong", "", "Offline coverage · " + rev(offline.source_commit)),
       el("p", "", "Across " + offline.tasks + " briefs, " + offline.exact_match + " of " + offline.with_declared_zip +
@@ -211,7 +247,9 @@ function exportsPanel(reports) {
 
 export function showBench(root, data) {
   const area = el("div", "bench");
-  area.append(summary(data), history(data.pilots), preparation(data.matrix, data.coverage.offline),
+  area.append(summary(data));
+  if (data.calibration) area.append(calibration(data.calibration));
+  area.append(history(data.pilots), preparation(data.matrix, data.coverage.offline),
               exportsPanel(data.reports), el("p", "bench-note", "Workspace revision " + rev(data.commit) +
                 " · Each run lists the source revision it evaluated."));
   root.replaceChildren(area);

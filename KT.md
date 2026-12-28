@@ -4,6 +4,8 @@ Use this guide to run the first example, follow a task through the code and unde
 
 ## First ten minutes
 
+**Testing on another laptop** — Share the complete source ZIP and the [short setup guide](START-HERE.md). Install uv once, then use **Start Atlas.cmd** on Windows. Option 1 runs a Python-only sample. Option 2 opens the assisted workspace. Option 3 runs a three-case consistency check with local Gemma. Options 2 and 3 require the local model and LM Studio. The guide includes equivalent terminal commands. The original laptop's GPU, model weights, credentials and saved history are outside the ZIP. A standalone HTML agent map shows a fixed synthetic example without running inference.
+
 **Open the engineering workspace** by running `python Atlas.py` in the repository root or extracted source archive. [Atlas.py](Atlas.py) tries the current interpreter and falls back to the project's `.venv` when core imports are missing. Add `--no-browser` to print the private loopback URL. The first example needs no keys. For a fresh checkout without dependencies, use uv.
 
 ```sh
@@ -133,6 +135,7 @@ Use [atlas.env.example](atlas.env.example) as a template for an external private
 
 ## Evidence and next experiment
 
+- In **Benchmarks**, read the single-task local Gemma diagnostic separately from historical cooling runs, the offline checks and the six planned study conditions. The [evaluation record](research/evaluation-41836f9.md) pins the tested source, kit and cache. The offline audit registered 12 of 16 listed ZIP paths on 12 tasks. Four tasks had partial coverage. The verifier held all 48 invalid fixtures. Neither the other 17 briefs nor the missing four ZIP paths contributed any file probes. All six study entries passed validation. The planned 174 attempts still require model access, judge configuration and a budget.
 - The historical cooling pilot scored zero. A later single-task diagnostic at `cf45580` recorded 0.328571, failed the hard gate and ended before live review. Neither measures the current release. The earlier [draft](research/writeup.md) must be reconciled with eligible results before submission.
 - A private synthetic replay used eight fictional cases in three orders. Original direct choices were correct on 9/24. Supplying the recorded bounds to the ranker gave 21 correct and three wrong. Checking those same bounds against standardized original lines left 21 correct and held the three errors. Coverage was 87.5%. The replay supplied the relevant lines. It measures consistency, with no evidence yet of live extraction accuracy or a competition gain.
 - The next meaningful comparison is the same 29 public tasks, same model, same judge and 32 calls each for baseline and verified. Start with a small metered calibration to verify artifact export and grading. Count every zero, hold, timeout and ungradable result. Analyze paired per-task differences, hard passes, output completeness, reviewer repairs, cost and elapsed time. Keep the 16- and 64-call and second-model experiments separate. Six prepared conditions total 174 task attempts and up to 6,032 model requests before judging.
@@ -151,6 +154,14 @@ python scripts/check_kt.py --staged
 The offline test command assumes dependencies have been cached. For first-time setup see [the root instructions](README.md#run-tests) and [Playwright](qa/README.md). Check the exact committed revision in a clean Linux checkout with the official kit before running any paid evaluation.
 
 ## Activity log
+
+### 2026-12-28 Second-laptop testing and evaluation evidence
+
+- **Agents** The workspace still runs Intake, Drawing, Spreadsheet, General engineering, App and Reviewer in order. One optional Gemma model supplies observations. Python calculates quantities, proposes a copy and evaluates holds. The separate PLE harness routes work dynamically and uses a deterministic preflight verifier.
+- **Activities** Added a Windows menu and setup guide for running the sample, selecting Gemma or comparing three synthetic schedules. Added an offline ZIP audit, validated six study configurations and exposed bounded benchmark summaries. The competition run and the customer sample have separate results.
+- **Shared context** Workspace role handoffs and the fresh reviewer view are unchanged. The audit gives the harness a brief and synthetic file response. It compares registered paths to the public manifest externally. Each probe starts a new project. The browser sees selected totals and hashes only.
+- **Storage and retention** Existing review history and temporary-job behavior are unchanged. The comparison uses temporary directories. uv caches dependencies and LM Studio manages its local weights and logs. Only aggregate evidence under `research/evidence/` travels with the source. Private trial logs and cached tasks stay outside Git until removed by the operator.
+- **Checks** A clean Windows copy ran option 3 with local Gemma. All 18 observations were accepted. The original schedule and the breached limit stayed on hold, and the corrected schedule passed. The offline HTML map worked at 360 and 1,440 pixels. Harness `41836f9` passed kit validation and build. Preflight held 48 synthetic failures. Both Gemma competition trials scored zero after three invalid actions each, before file checks. The two-model study has no completed conditions. See the [evaluation record](research/evaluation-41836f9.md) for scope and setup failures.
 
 ### 2026-12-28 Live local model validation
 

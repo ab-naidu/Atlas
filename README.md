@@ -4,6 +4,7 @@ Atlas Caliper checks engineering deliverables against a project brief and the nu
 
 | I want to | Start here |
 | --- | --- |
+| Test on a second laptop | [Fresh setup, local Gemma and expected results](START-HERE.md) · Windows users can open **Start Atlas.cmd** after installing uv |
 | Try a review without keys or project files | [Engineering workspace](#try-the-interface) |
 | Use my own schedules, configure an approved model or understand report retention | [Workspace guide](deploy/workspace/README.md) |
 | See all six roles and how they connect | [Agent map](qa/agent-map.png) · [Roles and handoffs](KT.md#how-many-agents-run) · [Storage](KT.md#what-survives-over-time) |

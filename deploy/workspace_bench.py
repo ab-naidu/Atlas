@@ -18,6 +18,7 @@ from deploy.history import decode
 
 
 ROOT = Path(__file__).resolve().parents[1]
+EVIDENCE = "41836f9"
 TASK_COUNT = 29
 COOLING = "heat-rejection-life-cycle-cost"
 CONDITIONS = {"a-base32", "a-verify32", "a-verify16", "a-verify64", "b-base32", "b-verify32"}
@@ -70,6 +71,10 @@ def _head():
 
 def _snapshot(suffix):
     # Check known snapshots newest first. Do not glob private experiment roots.
+    try:
+        return decode(_read(ROOT / "research" / "evidence" / f"{EVIDENCE}-{suffix}.json"))
+    except FileNotFoundError:
+        pass
     for prefix in ("target-a13c43d", "target-f770f70"):
         try:
             return decode(_read(ROOT / "local-runs" / f"{prefix}-{suffix}.json"))
@@ -97,6 +102,12 @@ def _matrix():
         _require(len(rows) == len(CONDITIONS) and {r["condition"] for r in rows} == CONDITIONS)
         _require(data["task_attempts"] == TASK_COUNT * len(rows)
                  and data["maximum_calls_before_grading"] == sum(r["cap"] * TASK_COUNT for r in rows))
+        grading = data.get("grading_per_condition")
+        if grading is not None:
+            counts = {k: _number(grading[k], TASK_COUNT, integer=True)
+                      for k in ("checks", "checks-judge", "rubric")}
+            _require(sum(counts.values()) == TASK_COUNT)
+            result["grading"] = counts
         result.update(status="prepared", source_commit=_sha(data["source_commit"]), kit_commit=_sha(data["kit_commit"]),
                       prepared=len(rows), validated=sum(r["kit_validate"] == "pass" for r in rows),
                       planned_attempts=data["task_attempts"], executed=0,
@@ -109,6 +120,40 @@ def _matrix():
 
 
 def _offline():
+    try:
+        audit = _snapshot("audit")
+    except FileNotFoundError:
+        return _legacy_offline()
+    _require(audit["type"] == "offline synthetic ZIP guard audit" and audit["status"] == "complete")
+    _require(_number(audit["tasks"], TASK_COUNT, integer=True) == TASK_COUNT)
+    for field in ("model_calls", "graded_attempts", "wrong_target_tasks"):
+        _number(audit[field], 0, integer=True)
+    for field in ("not_detected", "brief_missing", "intake_error"):
+        _number(audit["coverage"][field], 0, integer=True)
+    count = _number(audit["declared_zip_tasks"], TASK_COUNT, integer=True)
+    _require(0 < count == _number(audit["coverage"]["matched"], TASK_COUNT, integer=True))
+    paths = {k: _number(audit["zip_paths"][k], 1000, integer=True) for k in (
+        "declared", "registered", "matched", "undeclared", "unmatched_declared",
+        "all_declared_matched_tasks", "partial_match_tasks", "multiple_declared_tasks")}
+    _require(paths["declared"] == paths["matched"] + paths["unmatched_declared"]
+             and paths["registered"] == paths["matched"] >= count and not paths["undeclared"]
+             and paths["all_declared_matched_tasks"] + paths["partial_match_tasks"] == count
+             and paths["partial_match_tasks"] <= paths["multiple_declared_tasks"] <= count
+             and paths["partial_match_tasks"] <= paths["unmatched_declared"])
+    holds = {}
+    for case in ("missing", "empty", "corrupt", "valid_empty_zip"):
+        row = audit["probes"][case]
+        holds[case] = _number(row["held"], paths["matched"], integer=True)
+        _require(holds[case] == paths["matched"])
+        for field in ("inconclusive", "not_detected"):
+            _number(row[field], 0, integer=True)
+    pins = audit["declared_revisions"]
+    return dict(tasks=TASK_COUNT, source_commit=_sha(pins["code"]), revision=_sha(pins["dataset"]),
+                kit_commit=_sha(pins["kit"]), graded_attempts=0, model_calls=0,
+                with_declared_zip=count, zip_paths=paths, holds=holds)
+
+
+def _legacy_offline():
     data = _snapshot("coverage")
     _require(data["type"] == "offline initialization and destination comparison only")
     _require(_number(data["tasks"], TASK_COUNT, integer=True) == TASK_COUNT)
@@ -270,6 +315,33 @@ def _export(folder):
     return list(conditions.values())
 
 
+def _calibration():
+    """The bundled single-task Gemma pair has its own scope and environment."""
+    try:
+        data = decode(_read(ROOT / "research" / "evidence" / f"{EVIDENCE}-gemma.json"))
+        _require(data["task"] == COOLING and data["grading"] == "checks"
+                 and data["model"] == "google/gemma-3-4b" and data["environment"] == "WSL compatibility"
+                 and _number(data["cap"], 8, integer=True) == 8)
+        _require(_sha(data["source_commit"]).startswith(EVIDENCE))
+        rows = []
+        for variant in ("baseline", "verified"):
+            row = data["runs"][variant]
+            _require(row["status"] == "ok" and row["measured"] is True and row["stop"] in STOPS)
+            calls = _number(row["calls"], data["cap"], integer=True)
+            _require(0 < calls == _number(row["usage_calls"], calls, integer=True))
+            errors = _number(row["format_errors"], calls, integer=True)
+            _require(row["stop"] != "invalid_turns" or errors >= 3)
+            rows.append(dict(variant=variant, condition_commit=_sha(row["condition_commit"]),
+                             score=_number(row["score"], 1), calls=calls, stop=row["stop"],
+                             seconds=_number(row["seconds"]), format_errors=errors,
+                             tokens=sum(_number(row[k], integer=True) for k in ("prompt_tokens", "completion_tokens"))))
+        _require(rows[0]["condition_commit"] != rows[1]["condition_commit"])
+        return dict(source_commit=data["source_commit"], revision=_sha(data["dataset_revision"]),
+                    kit_commit=_sha(data["kit_commit"]), cap=data["cap"], rows=rows)
+    except (OSError, *INVALID):
+        return None
+
+
 def _reports():
     configured = os.environ.get("ATLAS_STUDY_REPORTS")
     if not configured:
@@ -296,5 +368,6 @@ def dashboard():
         offline = None
     pilots = _pilots()
     return dict(commit=commit, task_count=TASK_COUNT, matrix=_matrix(), pilots=pilots, reports=_reports(),
+                calibration=_calibration(),
                 coverage=dict(attempted=len(pilots), measured=sum(p["measured"] for p in pilots),
                               distinct_tasks=len({p["task"] for p in pilots}), offline=offline))

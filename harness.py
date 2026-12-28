@@ -12,6 +12,7 @@ from pathlib import PurePosixPath
 
 import httpx
 
+from archive_destination import find_destination
 from archive_intake import extract_package
 from brief_intake import extract_brief, requested_table_path
 from energy_balance import derive_balance
@@ -196,6 +197,8 @@ class Project:
         self.catalog = {k: v for k, v in EngineeringTools.catalog().items() if k not in {"verify", "inventory"}}
         self.brief_table = None
         self.package_path = None
+        self.archive_target = None
+        self.destination = None
         self.package_sources = []
         self.energy_ids = []
         self.rank_history = []
@@ -235,17 +238,37 @@ class Project:
         self.tools.set_manifest(self.deliverables)
 
     def register_package(self, text):
-        """Lock repeated workbook requirements from an explicit package appendix."""
+        """Keep an explicit output location separate from a proven member schema."""
         package = extract_package(text)
+        self.destination = dest = find_destination(text)
+        root = PurePosixPath(self.session.workdir)
+        self.metrics.archive_target_status = "unmatched"
+        if dest:
+            if dest["status"] == "conflict":
+                self.metrics.archive_target_status = "conflict"
+                self.metrics.brief_package_status = "unmatched"
+                return
+            requested = PurePosixPath(dest["path"])
+            if not root.is_absolute() or ".." in root.parts or not requested.is_relative_to(root):
+                # Do not reinterpret a relative appendix against a different root.
+                self.metrics.archive_target_status = "outside_workdir"
+                self.metrics.brief_package_status = "outside_workdir"
+                return
+            self.archive_target = str(requested)
+            self.outputs = [self.archive_target]
+            self.metrics.archive_target_status = "pending"
         if not package:
             self.metrics.brief_package_status = "unmatched"
             return
         raw = package["path"]
-        root = PurePosixPath(self.session.workdir)
-        path = root / raw
+        base = PurePosixPath(dest["directory"]) if dest and dest["directory"] else root
+        path = base / raw
         if (not root.is_absolute() or not path.is_relative_to(root)
-                or ".." in path.parts or "\\" in raw or path.suffix.lower() != ".zip"):
+                or ".." in root.parts or ".." in path.parts or "\\" in raw or path.suffix.lower() != ".zip"):
             self.metrics.brief_package_status = "outside_workdir"
+            return
+        if self.archive_target and str(path) != self.archive_target:
+            self.metrics.brief_package_status = "unresolved"
             return
         members = package["members"]
         for member in members:
@@ -299,8 +322,9 @@ class Project:
 
     def output_path(self, name):
         name = path_text(name)
-        if self.package_path and str(PurePosixPath(self.session.workdir) / name) == self.package_path:
-            return self.package_path
+        target = self.package_path or self.archive_target
+        if target and str(PurePosixPath(self.session.workdir) / name) == target:
+            return target
         return name
 
     def update(self, turn):
@@ -327,7 +351,7 @@ class Project:
             raise ValueError("Provide a list of at most 48 deliverables.")
         manifest = self.deliverables.copy()
         for entry in additions:
-            if self.package_path and isinstance(entry, dict) and "path" in entry:
+            if (self.package_path or self.archive_target) and isinstance(entry, dict) and "path" in entry:
                 entry = {**entry, "path": self.output_path(entry["path"])}
             if entry not in manifest:
                 manifest.append(entry)
@@ -424,6 +448,12 @@ For direct verify_design kind resource_limits supply limits: [{sheet, key or cel
 bound_unit, source}]. Use key for A/B rows. Include periods on both sides e.g. kgal/year vs gal/year.
 A ranking checks only supplied numbers. Cite governing clauses, check the issued values, and report
 infeasibility or missing evidence explicitly. Never relax a bound to make a candidate pass."""
+            if self.destination and not self.archive_target:
+                prompt += ("\nCheck the destination against the original instruction and working directory. "
+                           "No archive path was automatically registered. Declare the exact output paths.")
+            elif self.archive_target and not self.package_path:
+                prompt += ("\nIntake registered the ZIP destination only. Identify required members, "
+                           "formats and data checks from the brief. ZIP integrity cannot prove completeness.")
             if self.package_path:
                 prompt += ("\nIntake registered the explicit package layout from the instruction. "
                            "Reuse it without restating it. The required_keys lists are key/value rows "
@@ -457,6 +487,8 @@ infeasibility or missing evidence explicitly. Never relax a bound to make a cand
                   "remaining_model_calls_including_this": budget, "reserved_for_checks_and_repairs": self.reserve}
         if self.rank_history:
             ledger["candidate_screening"] = self.rank_history
+        if self.destination:
+            ledger["archive_destination"] = {**self.destination, "check": self.metrics.archive_target_status}
         if self.brief_table:
             ledger["intake_table"] = self.brief_table
         elif self.package_path:
@@ -579,6 +611,11 @@ infeasibility or missing evidence explicitly. Never relax a bound to make a cand
                     record.setdefault("error", "Missing independent verification of the requested totals.")
             if self.package_path == path:
                 self.metrics.brief_package_status = "pass" if record["ok"] else "hold"
+            if self.archive_target == path:
+                status = "verified_zip" if record.get("member_count") else "partial"
+                self.metrics.archive_target_status = status if record["ok"] else "hold"
+                if record["ok"] and status == "partial":
+                    record.update(ok=False, error="Archive integrity requires a complete file check before issue.")
             reports.append(record)
         if self.unresolved_intake():
             reports.append({"ok": False, "error": "Source quantities, units or conditions require human review."})
@@ -757,7 +794,7 @@ infeasibility or missing evidence explicitly. Never relax a bound to make a cand
     def token_checkpoint_due(self):
         """Allow for a large request reservation before using the last drafting calls."""
         m = self.metrics
-        if not self.package_path or m.preflights or not self.reserve or m.usage_calls < 4:
+        if not (self.package_path or self.archive_target) or m.preflights or not self.reserve or m.usage_calls < 4:
             return False
         used = m.prompt_tokens + m.completion_tokens
         # One worker text envelope plus the measured mean for each reserved turn.

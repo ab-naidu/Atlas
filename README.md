@@ -47,6 +47,10 @@ This handles a single explicit path under the task working directory, a CSV or a
 
 ### Check a repeated ZIP layout
 
+An [explicit ZIP destination](archive_destination.py) can be checked independently of a repeated layout. In verified mode the worker keeps a single, unambiguous instruction to deliver the ZIP at a named absolute path within the task working directory. A matching project directory anchors a relative appendix. Conflicting destinations and paths outside the working directory require explicit inspection. Atlas never silently moves the relative appendix to a different directory in those cases.
+
+`archive_target_status` records the location and integrity check. A verified ZIP can still omit required deliverables. Use `brief_package_status` for the member schema and separate arithmetic or engineering checks for its contents. A partial inspection cannot establish ZIP integrity. See the [destination and handoff examples](tests/test_archive_workflow.py).
+
 When the brief lists an explicit set of instances, filename templates and a Markdown workbook schema, [archive intake](archive_intake.py) records the member list and source lines before the first model call. It checks named keys in column A against saved values in B, including explicit numeric and token requirements. For a table requiring numeric values throughout, the verifier checks every populated row, including rows beyond the stated minimum. `brief_package_status` and `brief_package_members` report coverage. Unsupported layouts continue through ordinary intake.
 
 The [worked example](tests/test_package_workflow.py) shows a late error in the second workbook blocking review until repaired. Passing this check confirms the recognized layout and value types. Physical calculations, agreement across files, scenario coverage and the design itself require separate checks.

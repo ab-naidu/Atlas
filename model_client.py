@@ -56,6 +56,7 @@ class Metrics:
     brief_table_status: str = "inactive"
     brief_package_members: int = 0
     brief_package_status: str = "inactive"
+    archive_target_status: str = "inactive"
     energy_checks: int = 0
     energy_status: str = "inactive"
     rankings: int = 0

@@ -76,6 +76,8 @@ class Metrics:
     script_turns: int = 0
     script_exec_requests: int = 0
     script_exit_zero: int = 0
+    script_syntax_errors: int = 0
+    repeated_invalid_scripts: int = 0
     truncated_replies: int = 0
     changed_file_rechecks: int = 0
     format_errors: int = 0

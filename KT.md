@@ -84,6 +84,8 @@ For a local OpenAI-compatible model with JSON Schema, `research/study.py run --s
 
 In the run metrics, `repairs` counts requests for corrections. `script_turns`, `script_exec_requests` and `script_exit_zero` distinguish proposed modules, execution requests and successful process exits. `truncated_replies` counts explicit length stops. `changed_file_rechecks` counts consecutive preflight comparisons where the digest of at least one previously observed output changed. A first observation is excluded. Only the saved-file checks and grader can establish whether the change helped.
 
+The local structured worker now sees a short Python syntax example. On an unsuccessful process exit with a syntax error attributed to that module, the controller remembers its source digest for the current task. Repeating the same source consumes a model call and counts as a format error before any new write. A different module can still run. Runtime errors alone allow the same program to be retried after an input changes. See `script_syntax_errors` and `repeated_invalid_scripts`.
+
 | Context | Where it lives | What the next step sees |
 | --- | --- | --- |
 | Instruction and task identity | Session and `Project` in RAM | Original brief, working directory, available apps and target paths. Workers cannot replace the original brief used by the citation reader. |
@@ -164,6 +166,14 @@ python scripts/check_kt.py --staged
 The offline test command assumes dependencies have been cached. For first-time setup see [the root instructions](README.md#run-tests) and [Playwright](qa/README.md). Check the exact committed revision in a clean Linux checkout with the official kit before running any paid evaluation.
 
 ## Activity log
+
+### 2026-12-28 Prevent duplicate syntax failures
+
+- **Agents** The same single agent and six roles remain. Python guides the active specialist toward executable statements. Intake and the fresh reviewer keep their existing responsibilities.
+- **Activities** Added a short code example and a check that rejects a previously observed syntax failure before another write. Exit counters still distinguish requests from successes.
+- **Shared context** A specialist can see that the interpreter rejected a preceding module. A corrected source gets a new scratch path. The original task requirements, registered checks and independent review context are unchanged.
+- **Storage and retention** Rejected source digests stay in the project object for this task only. The run metrics store two integer counts. The existing task container and private trace retention are unchanged.
+- **Checks** 105 focused tests and 28 subtests passed. In the prior local Gemma cooling run at `747b74d`, all seven generated modules failed Python syntax despite valid JSON. The score was zero. The new tests distinguish syntax failures from retriable runtime errors.
 
 ### 2026-12-28 Test ZIP acceptance and track actual authoring
 

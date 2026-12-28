@@ -1,6 +1,7 @@
 """Atlas Caliper, an engineering agent for PLE."""
 
 import asyncio
+import hashlib
 import json
 import os
 import re
@@ -276,6 +277,7 @@ class Project:
         self.work = WorkSession(metrics)
         self.format_streak = 0
         self.script_prefix = "/tmp/atlas_" + secrets.token_hex(6)
+        self.syntax_failures = set()
         self.observations = []
         self.app_observations = []
         self.catalog = {k: v for k, v in EngineeringTools.catalog().items() if k not in {"verify", "inventory"}}
@@ -479,7 +481,6 @@ class Project:
         if action.get("tool") != "exec" or result.get("exit_code") != 0 or not result.get("output"):
             return
         # Commands may have side effects. Only compare observations AFTER execution.
-        import hashlib
         output = result["output"]
         digest = hashlib.sha256(output.encode()).hexdigest()
         if digest in self.shell_observations:
@@ -496,6 +497,9 @@ class Project:
                                         any(p.lower().endswith(".zip") for p in self.outputs))
 
     def script_turn(self, code):
+        if hashlib.sha256(code.encode()).digest() in self.syntax_failures:
+            self.metrics.repeated_invalid_scripts += 1
+            raise ValueError("That module already failed Python syntax. Change the code before retrying.")
         self.metrics.script_turns += 1
         name = f"{self.script_prefix}_{self.metrics.script_turns}.py"
         return {"actions": [{"tool": "write", "path": name, "text": code,
@@ -664,8 +668,19 @@ Use the actual project inputs. Do not invent data or repeat directory listings. 
 what is needed, then compute and save. If a command failed, repair it before relying on its result.
 Set next_role to general, drawing, spreadsheet or app. Use an empty summary for more work.
 Only give a nonempty summary to request review of an assembled ZIP. Python verifies it separately."""
-            report += ("\nWrite a short Python module now. Keep it under 600 tokens. "
-                       "The next turn will see its output. Do not return a list of tool calls.")
+            report += """
+
+You are writing Python 3 source code. The value of lines is saved directly to a .py file.
+Use real Python statements, imports, function calls and indentation. Do not list filenames or
+describe steps in English. Include all required imports in every script. Stay under 600 tokens.
+This syntax example reads the names and sizes of source files in the project folder:
+{"lines":["from pathlib import Path","for p in Path('.').iterdir():","    if p.is_file():","        print(p.name, p.stat().st_size)"],"next_role":"general","summary":""}
+Use the project evidence above to write the next calculation or file operation. Save actual
+computed results with Python. A blank summary continues work. Request review only after saving."""
+            if self.syntax_failures:
+                report += ("\nThe Python interpreter rejected previous source. Replace the invalid lines. "
+                           "Begin with an import. Use Python calls such as Path(...).read_text() rather "
+                           "than descriptions of what should happen. Do not repeat rejected source.")
         elif contract:
             messages[0]["content"] = WORKER_CONTEXT + f"""
 
@@ -1060,6 +1075,12 @@ deliverable or an explicit account of the shortfall. Keep earlier observations a
                                 break
                             if scripted and action["tool"] == "exec":
                                 if result.get("exit_code") != 0 or result.get("timed_out"):
+                                    log = result.get("output", "")
+                                    if (structured and not result.get("timed_out") and
+                                            f'File "{actions[0]["path"]}", line ' in log and
+                                            re.search(r"(?m)^(?:SyntaxError|IndentationError|TabError):", log)):
+                                        self.metrics.script_syntax_errors += 1
+                                        self.syntax_failures.add(hashlib.sha256(actions[0]["text"].encode()).digest())
                                     observations.append("Script failed. Repair the module before requesting review.")
                                     break
                                 self.metrics.script_exit_zero += 1

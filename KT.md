@@ -175,6 +175,14 @@ The offline test command assumes dependencies have been cached. For first-time s
 
 ## Activity log
 
+### 2026-12-28 Make the cooling comparison easier to audit
+
+- **Agents** The same agent has six roles. Intake, Drawing and Spreadsheet shared the eight calls in the memo probe. Reviewer had no turn. The Project app and General engineering roles were unused there.
+- **Activities** The writeup pairs the two file failures, compares the seven cooling runs by primary failure, records the two-sentence pilot cost note and separates offline ZIP tests from the unfinished study. Manual spot checks of rubric judgments for both workers are planned. No score changed.
+- **Shared context** Context is unchanged. Workers share the per-task record. A separate Reviewer conversation receives selected evidence when the checks and budget allow it. The external rubric judge can use the same weights, so its score is not an independent assessment.
+- **Storage and retention** Storage is unchanged. Per-task memory ends with the session. The public writeup and tests stay in Git history. Private traces and grader exports remain outside the repository until operator cleanup.
+- **Checks** The Playwright writeup suite checks the subtitle, each failure label, all seven measured scores and token totals, the position of the cost note, the false-positive caveat and the three offline findings. The draft keeps the original source links. The separate memo score stays outside the 29-task comparison.
+
 ### 2026-12-28 Explain the review budget in the diagrams
 
 - **Agents** One agent still uses six roles. Intake reads the brief, Drawing and Spreadsheet handle source data, Project app checks project records, General engineering assembles the result, and Reviewer examines evidence in a fresh conversation when possible.

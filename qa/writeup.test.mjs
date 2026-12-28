@@ -56,9 +56,21 @@ async function checkEvidence(page, t) {
   assert.match(text, /zero judge calls/)
   assert.match(text, /one agent with six roles sharing a single call budget/)
   assert.match(text, /Both preflights requested corrections. No write followed/)
-  assert.match(text, /all seven Python modules arrived in valid JSON but failed Python syntax/)
+  assert.match(text, /all seven scripts in valid JSON. All seven failed Python syntax checks/)
   assert.match(text, /It failed because the task container lacked pandas/)
   assert.match(text, /These checks measure file handling/)
+  const subtitle = await article.locator('h1 + p em').innerText()
+  assert.ok(subtitle.length <= 140 && /0\.303.*0\.000.*six roles/.test(subtitle))
+  assert.ok(await article.getByText('A title sheet may legitimately have one row.', { exact: true })
+    .evaluate(el => el.tagName === 'STRONG'))
+  assert.ok(text.includes('Spreadsheet used 5 of 8 calls'))
+  assert.match(text, /manually compare a sample of rubric judgments for both workers/)
+  assert.equal(await article.locator('table.models + blockquote').count(), 1)
+  assert.equal(await article.locator('h2').last().innerText(), 'Verified Capabilities')
+  assert.equal(await article.locator('ul').last().locator('li').count(), 3)
+  assert.ok(text.includes('12 of 16 listed ZIP paths across 12 tasks'))
+  assert.ok(text.includes('48 invalid fixtures') && text.includes('12 structurally valid ZIPs'))
+  assert.equal(await article.locator('table.models thead th').last().textContent(), 'Primary failure')
   const handoffs = await article.locator('table:not(.models) tbody tr td:first-child').allTextContents()
   for (const role of ['Intake', 'Drawing', 'Spreadsheet', 'Project app', 'General engineering', 'Reviewer']) {
     assert.ok(handoffs.some(cell => cell.includes(role)), role)
@@ -70,13 +82,13 @@ async function checkEvidence(page, t) {
       return copy.textContent.trim()
     })))
   assert.deepEqual(rows, [
-    ['GPT-6.1 Terra', 'Earlier pilot', '1', '12', '0.000', (186431 + 10122).toLocaleString('en-US')],
-    ['Gemma 3 4B', 'Baseline', '1', '8', '0.000', '28,343'],
-    ['Gemma 3 4B', 'Verified', '1', '8', '0.000', '40,263'],
-    ['Gemma 3 4B', 'Structured recovery', '1', '8', '0.000', '97,533'],
-    ['Gemma 3 4B', 'Python modules', '1', '8', '0.000', '88,877'],
-    ['Gemma 3 4B', 'Syntax guidance', '1', '8', '0.000', '40,162'],
-    ['Gemma 3 4B', 'Grouped lines', '1', '8', '0.000', '65,907'],
+    ['GPT-6.1 Terra', 'Earlier pilot', '1', '12', '0.000', (186431 + 10122).toLocaleString('en-US'), 'No usable sheet data'],
+    ['Gemma 3 4B', 'Baseline', '1', '8', '0.000', '28,343', 'Three invalid actions'],
+    ['Gemma 3 4B', 'Verified', '1', '8', '0.000', '40,263', 'Three invalid actions'],
+    ['Gemma 3 4B', 'Structured recovery', '1', '8', '0.000', '97,533', 'Repeated reads without writes'],
+    ['Gemma 3 4B', 'Python modules', '1', '8', '0.000', '88,877', 'Invalid Python syntax'],
+    ['Gemma 3 4B', 'Syntax guidance', '1', '8', '0.000', '40,162', 'Validation failed before writing'],
+    ['Gemma 3 4B', 'Grouped lines', '1', '8', '0.000', '65,907', 'Missing pandas dependency'],
   ], 'Review pilot evidence before changing any measured or planned row')
 }
 

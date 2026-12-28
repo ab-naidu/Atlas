@@ -131,6 +131,9 @@ def launch(args):
     if args.cap > 256:
         raise ValueError("Atlas Caliper supports a maximum of 256 model calls per task")
     check_endpoint(args.model, args.model_base_url)
+    structured = getattr(args, "structured_turns", False)
+    if structured and not args.model.startswith("openai-compatible/"):
+        raise ValueError("structured turns require an openai-compatible development endpoint")
     dev = yaml.safe_load((kit / "eval/dev_set.yaml").read_text(encoding="utf-8"))
     cohort = sorted(t["id"] for t in dev["tasks"])
     selected = args.tasks.split(",") if args.tasks else cohort
@@ -155,12 +158,15 @@ def launch(args):
         spec.pop("model_base_url", None)
     env = spec.setdefault("env", {})
     env.update(PLE_VARIANT=args.variant, PLE_MAX_CALLS=str(args.cap))
+    if structured:
+        env.update(PLE_STRUCTURED_TURNS="1", PLE_MAX_OUTPUT_TOKENS="1200", PLE_TEXT_ONLY="1")
     manifest.write_text(yaml.safe_dump(spec, sort_keys=False), encoding="utf-8")
     git(entry, "add", "submission.yaml")
     git(entry, "-c", "user.name=Atlas Caliper study", "-c", "user.email=study@localhost",
         "commit", "--quiet", "--allow-empty", "-m", "Configure study condition")
     meta = {
         "model": args.model, "variant": args.variant, "cap": args.cap,
+        "turn_settings": {k: env.get(k) for k in ("PLE_STRUCTURED_TURNS", "PLE_MAX_OUTPUT_TOKENS", "PLE_TEXT_ONLY")},
         "submission": spec["name"], "dev_set": dev_set_digest(dev), "tasks_repo": dev["tasks_repo"],
         "source_commit": source_commit, "kit_commit": kit_commit,
         "condition_commit": git(entry, "rev-parse", "HEAD"),
@@ -387,7 +393,7 @@ def check_comparison(conditions):
     first = conditions[0]
     for c in conditions:
         if any(c.get(k) != first.get(k) for k in ("judge", "tasks_repo", "dev_set", "revision",
-                                                  "source_commit", "kit_commit", "submission")):
+                                                  "source_commit", "kit_commit", "submission", "turn_settings")):
             raise ValueError("comparisons require the same judge, dataset, code and evaluator revisions")
         check_task_pair(first["tasks"], c["tasks"])
 
@@ -574,6 +580,8 @@ def main():
     run.add_argument("--model-base-url", help="base URL for a local openai-compatible/model")
     run.add_argument("--variant", choices=("baseline", "verified"), required=True)
     run.add_argument("--cap", type=positive, required=True)
+    run.add_argument("--structured-turns", action="store_true",
+                     help="local diagnostic with constrained intake and recovery, text only, 1200 output tokens")
     run.add_argument("--env-file", type=Path)
     run.add_argument("--tasks", help="optional comma-separated pilot task IDs")
     run.add_argument("--trials", type=positive, default=1)

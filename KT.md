@@ -78,6 +78,8 @@ The optional `rank_options` field `"brief_limits":{"asset":"West"}` activates [o
 
 ## How context moves within one PLE task
 
+For an OpenAI-compatible local development model that supports JSON Schema, `research/study.py run --structured-turns` requests a single read-only action at intake and a compact action after a format error. This diagnostic caps each reply at 1,200 tokens and uses text only. The study records these controls and rejects comparisons with different settings. A normal worker can still use the full action set. The three-error stop, reserved calls and independent reviewer apply. The sponsored configuration leaves this option off. All model replies must have unambiguous keys and finite numbers.
+
 | Context | Where it lives | What the next step sees |
 | --- | --- | --- |
 | Instruction and task identity | Session and `Project` in RAM | Original brief, working directory, available apps and target paths. Workers cannot replace the original brief used by the citation reader. |
@@ -154,6 +156,14 @@ python scripts/check_kt.py --staged
 The offline test command assumes dependencies have been cached. For first-time setup see [the root instructions](README.md#run-tests) and [Playwright](qa/README.md). Check the exact committed revision in a clean Linux checkout with the official kit before running any paid evaluation.
 
 ## Activity log
+
+### 2026-12-28 PLE action validation
+
+- **Agents** Intake chooses one initial read, a specialist can recover after malformed output and the reviewer keeps its fresh view. No new agents or credentials were added.
+- **Activities** Added an opt-in JSON Schema contract for OpenAI-compatible diagnostics and local validation of every returned field. The general parser rejects duplicate keys and nonfinite values.
+- **Shared context** The recovery request carries the existing brief, action history and bounded correction. A successful action enters the usual ledger. Invalid replies cannot issue a write through the compact intake contract.
+- **Storage and retention** The study manifest includes the three turn settings and the existing metrics include a structured request count. Task storage and retention are unchanged. The synthetic smoke uses a fictional CSV in memory.
+- **Checks** Targeted parser, harness and budget tests passed. A real local Gemma 3 4B request read the fictional survey on the first call, with 610 input tokens, 164 output tokens and zero format errors. This is a smoke check only.
 
 ### 2026-12-28 Second-laptop testing and evaluation evidence
 

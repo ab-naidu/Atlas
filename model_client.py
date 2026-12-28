@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import math
 import os
 import re
 from dataclasses import dataclass, field
@@ -21,10 +22,28 @@ class IncompleteReply(ValueError):
     pass
 
 
-def object_reply(text):
+def _unique_object(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("Repeated JSON keys are ambiguous.")
+    return result
+
+
+def _finite_number(text):
+    result = float(text)
+    if not math.isfinite(result):
+        raise ValueError("JSON numbers must be finite.")
+    return result
+
+
+def object_reply(text, *, strict=False):
     text = text.strip()
-    fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text, re.I | re.S)
-    value = json.loads(fenced.group(1) if fenced else text)
+    fenced = None if strict else re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text, re.I | re.S)
+    try:
+        value = json.loads(fenced.group(1) if fenced else text, object_pairs_hook=_unique_object,
+                           parse_constant=_finite_number, parse_float=_finite_number)
+    except RecursionError:
+        raise ValueError("JSON nesting limit exceeded.") from None
     if not isinstance(value, dict):
         raise ValueError("Expected one JSON object.")
     return value
@@ -56,6 +75,7 @@ class Metrics:
     repeated_output_chars: int = 0
     script_turns: int = 0
     format_errors: int = 0
+    structured_calls: int = 0
     brief_table_rows: int = 0
     brief_table_status: str = "inactive"
     brief_package_members: int = 0
@@ -96,13 +116,14 @@ class Model:
         if metrics.token_budget < 1 or self.output_limit < 1:
             raise ValueError("Token limits must be positive.")
         local = os.getenv("MODEL_API", "").startswith("openai-compatible/")
+        self.structured_turns = local and os.getenv("PLE_STRUCTURED_TURNS") == "1"
         self.limit_field = "max_tokens" if claude or text_only or local else "max_completion_tokens"
 
     def remaining(self):
         left = self.session.time_left()
         return 1800 if left is None else left - 8
 
-    async def ask(self, messages):
+    async def ask(self, messages, *, response_format=None):
         if self.budget_stopped:
             raise EndpointBudgetStop
         for attempt in range(4):
@@ -132,6 +153,9 @@ class Model:
                 self.metrics.role_path.append(self.role)
             request = {"model": self.metrics.model, "messages": outgoing,
                        self.limit_field: min(self.output_limit, tokens_left)}
+            if response_format is not None:
+                self.metrics.structured_calls += 1
+                request.update(response_format=response_format, temperature=0)
             try:
                 response = await asyncio.wait_for(self.client.post(
                     self.base_url + "/chat/completions", json=request,

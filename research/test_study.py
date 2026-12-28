@@ -178,6 +178,18 @@ class StudyTests(unittest.TestCase):
         spec = study.yaml.safe_load((args.out/"entry/submission.yaml").read_text(encoding="utf-8"))
         self.assertEqual(spec["model_base_url"], "https://llm.example.org/v1")
         self.assertNotIn("localhost", str(spec))
+        args.out = self.root / "structured"
+        args.structured_turns = True
+        with redirect_stdout(StringIO()):
+            self.assertEqual(study.launch(args), 0)
+        expected = {"PLE_STRUCTURED_TURNS": "1", "PLE_MAX_OUTPUT_TOKENS": "1200", "PLE_TEXT_ONLY": "1"}
+        self.assertEqual(study.load(args.out / "study.json")["turn_settings"], expected)
+        spec = study.yaml.safe_load((args.out / "entry/submission.yaml").read_text(encoding="utf-8"))
+        self.assertEqual({key: spec["env"][key] for key in expected}, expected)
+        args.model, args.model_base_url = "google-cloud/gemini-4-neon", None
+        with self.assertRaisesRegex(ValueError, "structured turns require"):
+            study.launch(args)
+        args.structured_turns = False
         args.out = self.root / "matrix"
         args.model_a, args.model_b = "google-cloud/gemini-4-neon", "openai-compatible/gpt-oss-120b"
         with self.assertRaisesRegex(ValueError, "runtime model base URL"):

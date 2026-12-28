@@ -14,8 +14,10 @@ from tempfile import TemporaryDirectory
 
 from engineering_tools import EngineeringTools, validate_deliverable, validate_discipline, check_sheet_samples
 from energy_balance import validate_balance
+from feasible_options import rank_options
 from geometry_checks import validate_geometry
 from parser_worker import parse
+from resource_limits import bind_limits, validate_limits
 from scenario_table import validate_scenarios
 from schedule_link import validate_link
 from taskbridge import MCPClient, TaskError
@@ -33,6 +35,7 @@ def design_reader(kind):
         "schedule_link": ("link", validate_link),
         "scenario_table": ("scenarios", validate_scenarios),
         "energy_balance": ("energy_balance", validate_balance),
+        "resource_limits": ("resource_limits", validate_limits),
     }.get(kind, ("schedule", validate_discipline))
 
 
@@ -343,32 +346,49 @@ class TaskTools:
             self.clients[server] = client
         return self.schemas[server]
 
+    def register_check(self, action, *, reviewing=False):
+        check_id = str(action["id"])
+        if not check_id.strip() or len(check_id) > 100:
+            raise ValueError("A check needs a stable nonempty ID of at most 100 characters.")
+        if check_id not in self.checks and len(self.checks) >= 12:
+            raise ValueError("Keep the 12 highest-impact reconciliation checks.")
+        if (reviewing or check_id in self.locked_checks) and check_id in self.checks:
+            if self.checks[check_id] != action:
+                raise ValueError("Existing check ID. Repair the data or use a new ID for a separate check.")
+            return self.checks[check_id]
+        # Keep a newly declared but malformed check on hold until its author
+        # corrects it. A failed replacement cannot displace an earlier rule.
+        if check_id not in self.checks:
+            self.checks[check_id] = deepcopy(action)
+        if action["tool"] == "verify_design":
+            if not isinstance(action.get("source"), str) or not action["source"].strip():
+                raise ValueError("Provide the project clause or document location for the criterion.")
+            _, validate = design_reader(action.get("kind"))
+            validate(action)
+            # The bound is in force even while the deliverable is being written.
+            if self.verified and action.get("kind") == "resource_limits":
+                self.locked_checks.add(check_id)
+        self.checks[check_id] = deepcopy(action)
+        return self.checks[check_id]
+
     async def run(self, action, *, reviewing=False):
         tool = action["tool"]
         if reviewing and tool not in {"inspect", "reconcile", "app_read", "verify_design"}:
             raise ValueError("Review only allows inspect, reconcile, verify_design or app_read.")
         if tool == "inspect":
             return await self.inspect(action, reviewing=reviewing)
+        if tool == "rank_options" and self.verified:
+            ranking = {k: v for k, v in action.items() if k != "saved"}
+            result = rank_options(ranking)
+            if "saved" in action:
+                spec = self.register_check(bind_limits(ranking, action["saved"]))
+                result["pending_saved_check"] = spec["id"]
+            return result
         if tool in {"reconcile", "verify_design"}:
-            check_id = str(action["id"])
-            if not check_id.strip() or len(check_id) > 100:
-                raise ValueError("A check needs a stable nonempty ID of at most 100 characters.")
-            if check_id not in self.checks and len(self.checks) >= 12:
-                raise ValueError("Keep the 12 highest-impact reconciliation checks.")
-            if (reviewing or check_id in self.locked_checks) and check_id in self.checks:
-                if self.checks[check_id] != action:
-                    raise ValueError("Existing check ID. Repair the data or use a new ID for a separate check.")
-                action = self.checks[check_id]
-            else:
-                self.checks[check_id] = action = deepcopy(action)
-            if tool == "verify_design":
-                if not isinstance(action.get("source"), str) or not action["source"].strip():
-                    raise ValueError("Provide the project clause or document location for the criterion.")
-                _, validate = design_reader(action.get("kind"))
-                validate(action)
+            action = self.register_check(action, reviewing=reviewing)
             result = await self.compare(action)
             if self.verified and result.get("status") in {"pass", "mismatch"}:
-                self.locked_checks.add(check_id)
+                self.locked_checks.add(str(action["id"]))
             return result
         if tool == "exec":
             result = await self.session.exec(action["command"], action.get("timeout_sec", 120))

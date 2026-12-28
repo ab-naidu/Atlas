@@ -34,10 +34,10 @@ class StudyTests(unittest.TestCase):
             agent.mkdir(parents=True)
             metrics = dict(variant=variant, model="model", max_calls=12, calls=4,
                            usage_calls=3 if key == "x" else 4, prompt_tokens=100, completion_tokens=5,
-                           checks=2, repairs=1, stop_reason="finished")
+                           checks=2, repairs=1, stop_reason="finished", token_budget=1500000)
             (agent / "serve.log").write_text("PLE_METRICS " + json.dumps(metrics), encoding="utf-8")
             rows.append(dict(id=key, score=score, measured=True, seconds=10, trial=key,
-                             tokens={"input": 100, "output": 5}, status="graded"))
+                             tokens={"input": 100, "output": 5}, kind="ok", status="ok", graded_by=""))
         official = dict(model=meta["model"], complete=True, unmeasured=[], judge_model="test-judge",
                         tasks_revision="e"*40, tasks_repo=meta["tasks_repo"], submission="fixture", tasks=rows)
         (run / "results.json").write_text(json.dumps(official), encoding="utf-8")
@@ -59,6 +59,88 @@ class StudyTests(unittest.TestCase):
         self.assertEqual(pair["delta_calls"], 0)
         self.assertIsNone(study.mean_metric(full["tasks"].values(), "tokens"))
         self.assertEqual(full["tasks"]["y"]["tokens"], 105)
+
+    def test_scored_crash_is_diagnostic_only_even_when_export_agrees(self):
+        folder = self.fake_run("crash", "verified", [.328571, 1])
+        path, export = folder/"run/results.json", folder/"run/export.json"
+        result, saved = study.load(path), study.load(export)
+        for kind, status, grade in [
+            ("harness", "harness: NonZeroAgentExitCodeError", ""),
+            ("ok", "harness: NonZeroAgentExitCodeError; graded again from its deliverables", "again/x"),
+            ("harness", "ok", ""), (None, "ok", ""), ("ok", "", ""),
+            ("ok", study.REGRADED, ""), ("ok", "ok", "again/x"),
+            ("ok", study.REGRADED, "../elsewhere"),
+        ]:
+            with self.subTest(kind=kind, status=status, grade=grade):
+                result["tasks"][0].update(kind=kind, status=status, graded_by=grade)
+                saved["rows"][0]["ended"] = status
+                path.write_text(json.dumps(result), encoding="utf-8")
+                export.write_text(json.dumps(saved), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "0.328571 is diagnostic only"):
+                    study.read_condition(folder, True)
+                self.assertEqual(study.measured_scores(study.load(path)), {"x": .328571, "y": 1})
+        result["tasks"][0].update(kind="ok", status=study.REGRADED, graded_by="again/x")
+        path.write_text(json.dumps(result), encoding="utf-8")
+        self.assertEqual(study.read_condition(folder, True)["tasks"]["x"]["score"], .328571)
+
+    def test_external_stops_block_report_but_policy_limits_keep_measured_losses(self):
+        folder = self.fake_run("stopped", "verified", [0, .5])
+        log = folder/"run/x/agent/serve.log"
+        metrics = json.loads(log.read_text().split("PLE_METRICS ")[1])
+        opts = SimpleNamespace(conditions=[folder], pilot=True, focus="stopped", annotations=None,
+                               out=self.root/"report", cost="calls")
+        for stop, code in [("error", None), ("endpoint_budget", 402), ("finished", 402),
+                           ("model_refusal", None), ("unknown", None)]:
+            with self.subTest(stop=stop, code=code):
+                metrics.update(stop_reason=stop, last_http_error=code)
+                log.write_text("PLE_METRICS " + json.dumps(metrics), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "diagnostic only"):
+                    study.analyze(opts)
+                self.assertFalse(opts.out.exists())
+        metrics.update(stop_reason="budget", last_http_error=None)
+        log.write_text("PLE_METRICS " + json.dumps(metrics), encoding="utf-8")
+        self.assertEqual(study.read_condition(folder, True)["tasks"]["x"]["score"], 0)
+
+    def test_reject_unpinned_data_and_incomplete_study_metadata(self):
+        folder = self.fake_run("local", "verified", [1, 0])
+        for filename, values, error in [
+            ("run/results.json", {"tasks_dir": "/cache/" + "e"*40 + "/tasks"}, "dataset revision"),
+            ("run/results.json", {"tasks_revision": None}, "dataset revision"),
+            ("run/results.json", {"tasks_revision": 1}, "dataset revision"),
+            ("run/results.json", {"judge_model": "   "}, "judge model"),
+            ("study.json", {"variant": "test"}, "study configuration"),
+            ("study.json", {"cap": 12.0}, "study configuration"),
+            ("study.json", {"tasks_repo": ""}, "study configuration"),
+        ]:
+            with self.subTest(values=values):
+                path = folder/filename
+                original = path.read_text(encoding="utf-8")
+                path.write_text(json.dumps({**json.loads(original), **values}), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, error):
+                    study.read_condition(folder, True)
+                path.write_text(original, encoding="utf-8")
+
+    def test_no_partial_or_unequal_budget_pairings(self):
+        base = study.read_condition(self.fake_run("base", "baseline", [1, .5]), True)
+        folder = self.fake_run("full", "verified", [1, .75])
+        full = study.read_condition(folder, True)
+        for key in ("revision", "judge", "source_commit", "kit_commit"):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "same judge"):
+                study.paired([base, {**full, key: "other"}])
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            study.scaling([full, full], "calls")
+        for task in ("x", "y"):
+            log = folder/f"run/{task}/agent/serve.log"
+            log.write_text(log.read_text().replace("1500000", "2200000"), encoding="utf-8")
+            if task == "x":
+                with self.assertRaisesRegex(ValueError, "inconsistent runtime token budgets"):
+                    study.read_condition(folder, True)
+        full = study.read_condition(folder, True)
+        with self.assertRaisesRegex(ValueError, "same runtime token budget"):
+            study.paired([base, full])
+        del base["tasks"]["y"]
+        with self.assertRaisesRegex(ValueError, "identical nonempty task IDs"):
+            study.paired([base, full])
 
     def test_prepare_uses_committed_code_and_isolates_the_manifest(self):
         source, kit = self.root / "source", self.root / "kit"
@@ -153,6 +235,7 @@ class StudyTests(unittest.TestCase):
         original = path.read_text()
         for content, error in [("", "one PLE_METRICS"), (original+"\n"+original, "one PLE_METRICS"),
                                (original.replace('"model": "model"', '"model": "other"'), "runtime model"),
+                               (original.replace('"token_budget"', '"missing"'), "missing runtime token budget"),
                                (original.replace('"prompt_tokens": 100', '"prompt_tokens": 99'), "input token"),
                                (original.replace('"calls": 4', '"calls": -1'), "counter")]:
             with self.subTest(error=error):
@@ -237,6 +320,7 @@ class StudyTests(unittest.TestCase):
         with (opts.out/"conditions.csv").open() as f:
             summaries = list(csv.DictReader(f))
         self.assertEqual(float(summaries[1]["score"]), .875)
+        self.assertEqual(summaries[1]["token_budget"], "1500000")
         self.assertEqual(summaries[1]["tokens"], "")
         with (opts.out/"tasks.csv").open() as f:
             rows = list(csv.DictReader(f))

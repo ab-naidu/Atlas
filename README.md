@@ -60,6 +60,36 @@ For a repeated workbook layout, Atlas can lock two independent arithmetic checks
 
 Check `energy_checks` and `energy_status` separately from the package result. A component sum alone cannot verify the operating hours, power model or source measurements. A recognized but unresolved exact equation requires human review. Unsupported phrasing may leave the check unmatched. See the [failure and repair examples](tests/test_intake_energy.py).
 
+### Compare alternatives and verify saved limits
+
+The verified worker can use [rank_options](feasible_options.py) to compare complete alternatives under cited upper and lower bounds. An infeasible alternative cannot win on cost. A tie returns the tied IDs and leaves the choice open. The worker must establish the governing document revision, effective date and scope for each limit. Compare each asset separately when allocations cannot be pooled.
+
+For a spreadsheet, include `saved` to register those same bounds before writing the file. Atlas reopens the declared XLSX or ZIP member during preflight. A missing or duplicate key, an unsupported conversion or a violated limit holds the result for repair. The [reader](resource_limits.py) reports signed margins in the bound units. Negative margins indicate violations. An annual allocation requires an annual unit on both sides. Gallons are US liquid gallons. Use `verify_design` with kind `resource_limits` for a check without ranking.
+
+```json
+{
+  "tool": "rank_options",
+  "source": "Design brief section 2",
+  "objective": "annual_cost",
+  "direction": "min",
+  "constraints": [
+    {"name": "withdrawal", "op": "<=", "bound": 9000, "source": "Permit revision B section 3"}
+  ],
+  "options": [
+    {"id": "A", "values": {"annual_cost": 170, "withdrawal": 9400}},
+    {"id": "B", "values": {"annual_cost": 180, "withdrawal": 8500}}
+  ],
+  "saved": {
+    "id": "permit", "path": "/work/design.zip", "member": "report.xlsx",
+    "fields": {
+      "withdrawal": {"sheet": "Meter", "key": "Annual", "unit": "kgal/year", "bound_unit": "gal/year"}
+    }
+  }
+}
+```
+
+In this example B meets the limit. A workbook reporting 8.5 thousand gallons per year leaves 500 gallons per year of headroom. Ranking alone is advisory. Only mapped constraints are rechecked on disk. The author and reviewer must still verify source applicability, model inputs, the chosen alternative and its objective. Use [the integration tests](tests/test_feasibility_flow.py) to reproduce rejection and repair. Inspect `rankings`, `options_rejected`, `options_incomplete`, `resource_limits` and `resource_status` in the run log. An inactive check provides no evidence of compliance.
+
 ## Run tests
 
 ```sh

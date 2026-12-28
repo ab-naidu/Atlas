@@ -58,6 +58,11 @@ class Metrics:
     brief_package_status: str = "inactive"
     energy_checks: int = 0
     energy_status: str = "inactive"
+    rankings: int = 0
+    options_rejected: int = 0
+    options_incomplete: int = 0
+    resource_limits: int = 0
+    resource_status: str = "inactive"
     last_http_error: int | None = None
     archived_turns_dropped: int = 0
     preflights: int = 0

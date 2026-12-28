@@ -40,6 +40,12 @@ The four 32-call conditions compare baseline with verified on both models. Two m
 
 Run the approved commands from `$KIT` one at a time. Preserve interrupted runs and follow the evaluator's retry or regrade instructions. The kit fetches the current dataset revision for each live run. Compare `tasks_revision` in each `run/results.json` against the first completed run before continuing. The report requires matching judge name, code, evaluator, dataset revision and measured task IDs. For pilot reports, prepare the same subset with `run --tasks` and pass `--pilot` to the report.
 
+### Separate diagnosis from comparisons
+
+Use `measured_scores()` for diagnosis when a saved deliverable earned a score but the harness crashed or the endpoint stopped it. Such scores cannot support a controlled comparison. Ordinary policy stops, including an exhausted call budget, remain in the denominator when the evaluator measured them. Compare the same task cohort and token ceiling under clean harness commits. Preserve the complete results, export and original trial logs.
+
+Use the evaluator's normal dataset resolution so it records the repository and revision. An explicit `--tasks-dir` omits this provenance even when it points at a local cache. If a grader reruns, keep evidence of the same judge and exact dataset revision. Exclude regrades with an override, a revision fallback or unverified provenance. The evaluator can retain the original revision in its report even after an override, so check the replay command and logs before publishing.
+
 ## Make the figures and inspect losses
 
 Run from the Atlas directory after all six conditions complete. Existing installations with a private `~/fieldcheck.env` can use that path for `LOCAL_ENV`. The report copies the tracked architecture diagram alongside both measured figures. Regenerate the standalone cover and diagram with `uv run --with matplotlib python research/illustrate.py`.

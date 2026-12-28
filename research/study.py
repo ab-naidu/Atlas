@@ -33,6 +33,15 @@ STUDY_PLAN = (
 # addresses are valid only as runtime overrides, never in the committed entry.
 LOCAL_PLACEHOLDER = "https://llm.example.org/v1"
 
+# These are outcomes of the harness policy, including unsuccessful attempts
+# within its own limits. Keep them in the denominator. An external refusal,
+# exception or unrecognized termination cannot establish a comparable run.
+POLICY_STOPS = frozenset({
+    "finished", "checkpoint", "budget", "token_budget", "review_budget",
+    "deadline", "invalid_turns", "unresolved_brief",
+})
+REGRADED = "ok; graded again from its deliverables"
+
 
 def check_endpoint(model, url):
     if not model.startswith("openai-compatible/"):
@@ -203,9 +212,36 @@ def validate_export(folder, meta, official):
         saved = by_task[row["id"]]
         # export.json calls the normalized score 'reward'. results.json also
         # includes a separate raw reward, which may use a different scale.
-        if (saved.get("measured") is not True or saved.get("reward") != row["score"]
+        if (saved.get("measured") is not True or type(saved.get("reward")) not in (int, float)
+                or saved["reward"] != row["score"]
                 or saved.get("trial") != row["trial"] or saved.get("ended") != row["status"]):
             raise ValueError(f"{folder}: export and result disagree for {row['id']}")
+
+
+def measured_scores(official):
+    """Return evaluator measurements for diagnostics, independent of run eligibility."""
+    scores = {}
+    for row in official["tasks"]:
+        if row.get("measured") is not True:
+            continue
+        task, score = row["id"], row.get("score")
+        if (task in scores or type(score) not in (int, float)
+                or not math.isfinite(score) or not 0 <= score <= 1):
+            raise ValueError(f"duplicate or invalid measured score for {task}")
+        scores[task] = score
+    return scores
+
+
+def check_ending(row):
+    # A grader replay can succeed (kind=ok) even if the original harness
+    # failed. The kit preserves the original ending in the text status.
+    grade = row.get("graded_by", "")
+    if (row.get("kind") != "ok" or row.get("status") != (REGRADED if grade else "ok")
+            or not isinstance(grade, str) or row.get("artifact") or row.get("claimed") is not None
+            or grade and (Path(grade).is_absolute() or ".." in Path(grade).parts
+                          or Path(grade) == Path(row["trial"]))):
+        raise ValueError(f"{row['id']}: measured score {row['score']} is diagnostic only; "
+                         "missing or unsuccessful live harness ending")
 
 
 def telemetry(run_dir, row, meta):
@@ -223,7 +259,7 @@ def telemetry(run_dir, row, meta):
     if len(records) != 1 or not isinstance(records[0], dict):
         raise ValueError(f"{row['id']}: expected one PLE_METRICS record")
     metrics = records[0]
-    if metrics.get("max_calls") != meta["cap"]:
+    if type(metrics.get("max_calls")) is not int or metrics["max_calls"] != meta["cap"]:
         raise ValueError(f"{row['id']}: runtime budget differs from configured cap")
     if (metrics.get("model") != meta["model"].split("/", 1)[-1]
             or metrics.get("variant") != meta["variant"]):
@@ -233,6 +269,12 @@ def telemetry(run_dir, row, meta):
             raise ValueError(f"{row['id']}: invalid or missing counter {key}")
     if not 0 <= metrics["usage_calls"] <= metrics["calls"] <= meta["cap"] or not metrics.get("stop_reason"):
         raise ValueError(f"{row['id']}: inconsistent call counts or missing stop reason")
+    if (not isinstance(metrics["stop_reason"], str) or metrics["stop_reason"] not in POLICY_STOPS
+            or metrics.get("last_http_error") == 402):
+        raise ValueError(f"{row['id']}: measured score {row['score']} is diagnostic only; "
+                         "unexpected harness or endpoint stop")
+    if type(metrics.get("token_budget")) is not int or metrics["token_budget"] < 1:
+        raise ValueError(f"{row['id']}: invalid or missing runtime token budget")
     usage = row.get("tokens") or {}
     for name, key in (("input", "prompt_tokens"), ("output", "completion_tokens")):
         # The evaluator omits zero-valued usage fields.
@@ -244,6 +286,11 @@ def telemetry(run_dir, row, meta):
 def read_condition(folder, pilot):
     meta = load(folder / "study.json")
     official = load(folder / "run/results.json")
+    if (any(not isinstance(meta.get(k), str) or not meta[k].strip()
+            for k in ("model", "submission", "tasks_repo"))
+            or meta.get("variant") not in ("baseline", "verified")
+            or type(meta.get("cap")) is not int or not 1 <= meta["cap"] <= 256):
+        raise ValueError(f"{folder}: missing or invalid study configuration")
     if meta["model"] != official["model"] or official.get("artifacts"):
         raise ValueError(f"{folder}: expected a live run of {meta['model']}")
     if official["complete"] is not True or official.get("unmeasured") != []:
@@ -253,17 +300,22 @@ def read_condition(folder, pilot):
     if (not rows or sorted(r["id"] for r in rows) != expected or len(expected) != len(set(expected))
             or sorted(meta["selected"]) != expected or not set(expected).issubset(meta["cohort"])):
         raise ValueError(f"{folder}: results do not cover the complete requested cohort")
-    if not official.get("tasks_revision") or not official.get("judge_model"):
+    scores = measured_scores(official)
+    if set(scores) != set(expected):
+        raise ValueError(f"{folder}: unmeasured scores in requested cohort")
+    if any(not isinstance(r.get("trial"), str) or not r["trial"].strip() for r in rows):
+        raise ValueError(f"{folder}: missing or invalid trial path")
+    for row in rows:
+        check_ending(row)
+    if (official.get("tasks_dir") is not None or not isinstance(official.get("tasks_revision"), str)
+            or not official["tasks_revision"].strip()
+            or not isinstance(official.get("judge_model"), str) or not official["judge_model"].strip()):
         raise ValueError(f"{folder}: missing official dataset revision or judge model")
-    if len({r.get("trial") for r in rows}) != len(rows):
+    if len({(folder / "run" / r["trial"]).resolve() for r in rows}) != len(rows):
         raise ValueError(f"{folder}: multiple tasks share a trial")
     validate_export(folder, meta, official)
     tasks = {}
     for row in rows:
-        score = row["score"]
-        if (row["measured"] is not True or type(score) not in (int, float)
-                or not math.isfinite(score) or not 0 <= score <= 1):
-            raise ValueError(f"{folder}: invalid or unmeasured score for {row['id']}")
         seconds = row.get("seconds")
         if seconds is not None and (type(seconds) not in (int, float) or not math.isfinite(seconds) or seconds < 0):
             raise ValueError(f"{folder}: invalid runtime for {row['id']}")
@@ -275,11 +327,14 @@ def read_condition(folder, pilot):
         tasks[row["id"]] = {
             "domain": meta.get("domains", {}).get(row["id"], ""),
             "grading": meta.get("grading", {}).get(row["id"], ""),
-            "score": score, "seconds": seconds, "tokens": total,
+            "score": scores[row["id"]], "seconds": seconds, "tokens": total,
+            "token_budget": metrics["token_budget"],
             "calls": calls, "checks": metrics["checks"], "repairs": metrics["repairs"],
             "stop": metrics["stop_reason"], "status": row["status"],
             "trial": row.get("trial", ""), "graded_by": row.get("graded_by", ""),
         }
+    if len({r["token_budget"] for r in tasks.values()}) != 1:
+        raise ValueError(f"{folder}: inconsistent runtime token budgets")
     return {
         **meta, "name": folder.name, "tasks": tasks,
         "judge": official["judge_model"], "revision": official["tasks_revision"],
@@ -298,8 +353,16 @@ def csv_write(path, rows, fields):
         writer.writerows(rows)
 
 
+def check_task_pair(before, after):
+    if not before or before.keys() != after.keys():
+        raise ValueError("comparisons require identical nonempty task IDs")
+    if any(before[t].get("token_budget") != after[t].get("token_budget") for t in before):
+        raise ValueError("comparisons require the same runtime token budget")
+
+
 def change(before, after):
     """Within-task score change and paired bootstrap over the measured tasks."""
+    check_task_pair(before, after)
     diffs = [after[t]["score"] - before[t]["score"] for t in sorted(before)]
     rng = random.Random(1009)
     samples = sorted(statistics.mean(rng.choices(diffs, k=len(diffs))) for _ in range(2000))
@@ -317,7 +380,20 @@ def change(before, after):
     return result
 
 
+def check_comparison(conditions):
+    """Validate the common controls before grouping or computing differences."""
+    if not conditions:
+        return
+    first = conditions[0]
+    for c in conditions:
+        if any(c.get(k) != first.get(k) for k in ("judge", "tasks_repo", "dev_set", "revision",
+                                                  "source_commit", "kit_commit", "submission")):
+            raise ValueError("comparisons require the same judge, dataset, code and evaluator revisions")
+        check_task_pair(first["tasks"], c["tasks"])
+
+
 def paired(conditions):
+    check_comparison(conditions)
     groups = defaultdict(dict)
     for c in conditions:
         bucket = groups[c["model"], c["cap"]]
@@ -334,6 +410,7 @@ def paired(conditions):
 
 
 def scaling(conditions, cost):
+    check_comparison(conditions)
     groups = defaultdict(list)
     for c in conditions:
         groups[c["model"], c["variant"]].append(c)
@@ -341,6 +418,8 @@ def scaling(conditions, cost):
     for (model, variant), group in sorted(groups.items()):
         group.sort(key=lambda c: c["cap"])
         for low, high in zip(group, group[1:]):
+            if low["cap"] == high["cap"]:
+                raise ValueError("duplicate model/variant/budget condition")
             stats = change(low["tasks"], high["tasks"])
             # Only call a step flat if the whole interval stays within one score point.
             flat = (len(group) >= 3 and stats["tasks"] == 29 and stats[f"delta_{cost}"] > 0
@@ -379,12 +458,6 @@ def analyze(args):
     first = conditions[0]
     if not args.pilot and len(first["tasks"]) != 29:
         raise ValueError("expected 29 dev tasks for a full report; use --pilot for a subset")
-    for c in conditions:
-        if any(c[k] != first[k] for k in ("judge", "tasks_repo", "dev_set", "revision",
-                                          "source_commit", "kit_commit", "submission")):
-            raise ValueError("comparisons require the same judge, dataset, code and evaluator revisions")
-        if c["tasks"].keys() != first["tasks"].keys():
-            raise ValueError("comparisons require identical task IDs")
     by_name = {c["name"]: c for c in conditions}
     if len(by_name) != len(conditions):
         raise ValueError("condition folder names must be distinct")
@@ -412,6 +485,7 @@ def analyze(args):
                                       mean_seconds=mean_metric(members, "seconds")))
         summary.append({
             "condition": c["name"], "model": c["model"], "variant": c["variant"], "cap": c["cap"],
+            "token_budget": next(iter(by_task.values()))["token_budget"],
             "n": len(by_task), "judge": c["judge"], "dataset_revision": c["revision"],
             "source_commit": c["source_commit"], "kit_commit": c["kit_commit"],
             "condition_commit": c["condition_commit"], "harness_tree": c["harness_tree"], "dev_set": c["dev_set"],

@@ -198,6 +198,7 @@ class Project:
         self.package_path = None
         self.package_sources = []
         self.energy_ids = []
+        self.rank_history = []
         if self.tools.verified:
             self.register_brief()
 
@@ -405,6 +406,19 @@ class Project:
         prompt = WORKER + "\nInspection operations: " + json.dumps(self.catalog)
         prompt += f"\nCurrent role: {self.role}. {focus}"
         if self.tools.verified:
+            prompt += """
+For design alternatives, identify the latest effective amendments and per-asset limits before choosing.
+Keep annual allocations separate from peaks. Check the baseline, construction delay, service period,
+price basis, dated escalation tables and replacement credits before comparing life-cycle costs.
+rank_options: source, objective (metric name), direction (min or max), constraints (list of
+{name, op: <= or >=, bound: number, source}), options (list of {id, values: {metric: number}}).
+Use one unit per metric including bounds. Rank separately per asset. Resolve ties and missing values.
+For a final XLSX add saved: {id, path, optional member, fields: {metric: {sheet, key or cell, unit,
+optional bound_unit}}}. Map every constraint. This locks up to 12 limits now for recheck at handoff.
+For direct verify_design kind resource_limits supply limits: [{sheet, key or cell, unit, op, bound,
+bound_unit, source}]. Use key for A/B rows. Include periods on both sides e.g. kgal/year vs gal/year.
+A ranking checks only supplied numbers. Cite governing clauses, check the issued values, and report
+infeasibility or missing evidence explicitly. Never relax a bound to make a candidate pass."""
             if self.package_path:
                 prompt += ("\nIntake registered the explicit package layout from the instruction. "
                            "Reuse it without restating it. The required_keys lists are key/value rows "
@@ -436,6 +450,8 @@ class Project:
                   "file_versions": list(self.tools.versions.values())[-12:],
                   "evidence": recent_entries(self.evidence, 18000), "last_preflight": self.last_findings[:8],
                   "remaining_model_calls_including_this": budget, "reserved_for_checks_and_repairs": self.reserve}
+        if self.rank_history:
+            ledger["candidate_screening"] = self.rank_history
         if self.brief_table:
             ledger["intake_table"] = self.brief_table
         elif self.package_path:
@@ -517,6 +533,14 @@ class Project:
             return {"error": "Each action must be an object."}, None
         try:
             result = await self.tools.run(action, reviewing=reviewing)
+            if action["tool"] == "rank_options":
+                self.metrics.rankings += 1
+                self.metrics.options_rejected += result["infeasible"]
+                self.metrics.options_incomplete += result["incomplete"]
+                self.rank_history.append({k: result[k] for k in (
+                    "source", "objective", "direction", "decision", "selected", "objective_value",
+                    "feasible", "infeasible", "incomplete", "pending_saved_check") if k in result})
+                self.rank_history = self.rank_history[-6:]
         except Cancelled:
             raise
         except Exception as exc:
@@ -554,14 +578,25 @@ class Project:
         if self.unresolved_intake():
             reports.append({"ok": False, "error": "Source quantities, units or conditions require human review."})
         passed_energy = 0
+        resources = []
         for name, spec in list(self.tools.checks.items()):
             result, _ = await self.execute(spec)
             reports.append({"reconciliation": name, **result, "ok": result.get("status") == "pass"})
+            if spec.get("tool") == "verify_design" and spec.get("kind") == "resource_limits":
+                record = reports[-1]
+                record.update(path=spec.get("path"), member=spec.get("member"))
+                if spec.get("path") not in self.outputs:
+                    record.update(ok=False, status="inconclusive", error="Resource check targets an undeclared output.")
+                limits = spec.get("limits")
+                resources.append((len(limits) if isinstance(limits, list) else 0, record["ok"]))
             if name in self.energy_ids:
                 reports[-1]["member"] = spec["member"]
                 passed_energy += int(reports[-1]["ok"])
         if self.energy_ids:
             self.metrics.energy_status = "pass" if passed_energy == len(self.energy_ids) else "hold"
+        if resources:
+            self.metrics.resource_limits = sum(n for n, _ in resources)
+            self.metrics.resource_status = "pass" if all(ok for _, ok in resources) else "hold"
         self.metrics.checks += len(reports)
         return reports
 
@@ -587,6 +622,10 @@ class Project:
                   "recent_tool_observations": self.observations[-12:], "author_claims": {
                       "requirements": self.requirements, "deliverables": self.deliverables,
                       "evidence": recent_entries(self.evidence, 18000), "summary": summary}}
+        if self.rank_history:
+            packet["author_supplied_options"] = self.rank_history
+            prompt += ("\nCheck that the issued choice satisfies the latest per-asset limits and matches "
+                       "the reported decision. A ranking alone cannot establish compliance.")
         messages = [{"role": "system", "content": prompt},
                     {"role": "user", "content": json.dumps(packet, ensure_ascii=False)}]
         observed_mismatches = []

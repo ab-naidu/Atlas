@@ -35,6 +35,9 @@ def _read(job, files, args):
     if job == "energy_balance":
         from energy_balance import check_balance
         return check_balance(path, args)
+    if job == "resource_limits":
+        from resource_limits import check_limits
+        return check_limits(path, args)
     raise ValueError("Unknown parser job")
 
 

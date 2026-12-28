@@ -66,6 +66,12 @@ def html(report):
         body = "".join("<tr>" + "".join(f"<td>{show(v)}</td>" for v in row) + "</tr>" for row in rows)
         return f"<div><table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>" if body else "<p>None.</p>"
 
+    def observation(event):
+        if event.get("note"):
+            source = "Model flag" if event.get("flag") else ("Selected evidence" if event.get("focus") else "Model note")
+            return f"{source} · {event['note']}"
+        return event.get("advisory", "—")
+
     totals = "".join(f"<li>{show(line)}</li>" for line in report["totals"])
     issues = "".join(f"<li>{show(issue)}</li>" for issue in report["issues"])
     parent = report.get("parent")
@@ -93,7 +99,7 @@ code{{font-size:12px}}@media print{{table{{font-size:10px}} div{{overflow:visibl
 {table(['File','Sheet','Row','Column','Before','After','Unit','Recomputed'],
        ([r[k] for k in ('file','sheet','row','column','before','after','unit','verified')] for r in report['repairs']))}
 <h2>Activity</h2>
-{table(['Role','Local result','Model observation'],([e['role'],e['detail'],e.get('note','—')] for e in report['events']))}
+{table(['Role','Local result','Model observation'],([e['role'],e['detail'],observation(e)] for e in report['events']))}
 <h2>Source evidence</h2>
 {table(['File','Inspection','SHA-256'],([f['name'],f['summary'],f['sha256']] for f in report['documents']))}
 <p>{show(report['usage']['calls'])} model requests · estimated known cost USD {show(round(report['usage']['usd'], 6))}

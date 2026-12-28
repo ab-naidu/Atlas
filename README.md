@@ -32,6 +32,16 @@ uv run --python 3.12 --with-requirements requirements.txt python Atlas.py
 
 Local checks require no keys. Use synthetic or trusted files on a private machine. Schedule verification supports CSV and XLSX plus explicit numeric limits in the brief. PDF text and DXF/IFC inventories need manual interpretation. Optional model observations require server configuration and consent per run. See [limits, model settings and privacy](deploy/workspace/README.md). A qualified engineer must review results.
 
+### Try all six roles with local AI
+
+With LM Studio, its `lms` CLI and `google/gemma-3-4b` already installed, launch from the project environment.
+
+```powershell
+python Atlas.py --lm-studio
+```
+
+Select **Gemma 3 4B · Local AI** under **Review mode**, consent to the review and click **Run review**. Open **Agents** or **Activity** to inspect accepted observations, selected findings and token counts. The first automatic example still uses Python only. This launch option uses no cloud API key. [Setup and limits](deploy/workspace/README.md#local-gemma) · [Measured synthetic comparison](qa/local-gemma.md)
+
 ![Atlas engineering workspace showing the P-02 discrepancy, checked length limit and recheck action](qa/workspace-preview.png)
 
 The original three-number calculator is available through **Workspace help** or `python -m deploy web`. The separate legacy interactive ZIP contains that calculator only. [Calculator walkthrough](deploy/ui/START-HERE.md) · [Calculator packaging](scripts/pack_web.py)

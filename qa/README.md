@@ -1,5 +1,7 @@
 # Test Atlas Caliper onboarding and the writeup offline
 
+For an optional **real local model** comparison and Chromium check see [Local Gemma integration](local-gemma.md). Those commands use the installed model and built-in pipe schedule. They are separate from the default offline regression suite.
+
 The workspace test also selects roles in **Agents**, checks 54 cm against 540 cm, switches between the workspace and PLE diagrams and confirms the selected job ID when moving between original and corrected records. Synthetic screenshots are saved to `local-runs/customer-qa/agent-map-1440.png` and `agent-map-360.png`. Use `python -m pytest -q tests/test_pack_agent_map.py` for portable HTML packaging tests.
 
 The [workspace test](workspace.test.mjs) starts `Atlas.py --no-browser` in an isolated history directory with assistance disabled. Run `node --test qa/workspace.test.mjs` for this flow alone. Chromium, Firefox and WebKit check desktop and mobile layouts, pipe findings, live job results, six roles, hashes, ZIP contents, a corrected copy and its parent review, a custom CSV, history and benchmark controls. Nonlocal browser requests and WebSockets are blocked. Chromium saves synthetic previews to `local-runs/customer-qa/workspace-1440.png` and `workspace-360.png`. The legacy calculator test now opens the workspace's `sample` route. Install the root Python requirements for both tests.

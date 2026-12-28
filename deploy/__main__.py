@@ -163,6 +163,8 @@ def main(argv=None):
     workspace = sub.add_parser("workspace", help="review engineering files on this computer")
     workspace.add_argument("--port", type=int, default=0, help="local port (default selects a free port)")
     workspace.add_argument("--no-browser", action="store_true", help="print the local address without opening it")
+    workspace.add_argument("--lm-studio", action="store_true",
+                           help="offer an installed Gemma 3 4B model through local LM Studio")
     init = sub.add_parser("init", help="copy a synthetic project and check plan to a new directory")
     init.add_argument("destination", type=Path)
     run = sub.add_parser("review", help="check a read-only project and create a new private report directory")
@@ -191,6 +193,13 @@ def main(argv=None):
         if not 0 <= args.port <= 65535:
             parser.exit(2, "Choose a local port from 0 to 65535.\n")
         try:
+            if args.command == "workspace" and args.lm_studio:
+                from deploy.workspace_lmstudio import local_gemma
+                try:
+                    with local_gemma() as model:
+                        return serve(port=args.port, open_browser=not args.no_browser, models={model.name: model})
+                except ValueError as exc:
+                    parser.exit(2, f"Local model unavailable. {exc}\n")
             return serve(port=args.port, open_browser=not args.no_browser)
         except OSError:
             parser.exit(2, "Could not start the local demo. Try a free port and check local permissions.\n")

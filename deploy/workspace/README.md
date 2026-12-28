@@ -79,6 +79,22 @@ The server holds the last 12 jobs and their proposed files in process memory. Te
 
 ## Optional model assistance
 
+### Local Gemma
+
+Use a private workstation with LM Studio open, `lms` in PATH and `google/gemma-3-4b` already installed. Check the installed model with `lms ls`. From the project Python environment, run the following command.
+
+```powershell
+python Atlas.py --lm-studio
+```
+
+Atlas looks for the installed weights. On a fresh session it loads one model with an 8,192-token context and one prediction at a time, then starts a loopback server on the configured LM Studio port. Allow time for startup. The launch option uses the alias `atlas-caliper-gemma` and ignores externally configured model profiles. It downloads no weights and requires no provider key. If a server is already active, Atlas will only reuse the matching loaded alias. It leaves existing sessions alone. If you control an existing server and want to reuse it, load the installed model there with `lms load google/gemma-3-4b --identifier atlas-caliper-gemma --context-length 8192 --parallel 1`. Ensure that server is private and accessible on loopback.
+
+The default automatic example still runs without a model. Choose **Gemma 3 4B · Local AI** under **Review mode**, authorize the selected evidence and select **Run review**. Open **Agents** to see how many calls returned accepted notes. **Activity** includes per-role input and output tokens. **Download ZIP** includes audit JSON with the selected finding IDs. Closing the browser leaves Atlas running. Press Ctrl+C in the terminal for a normal shutdown. Atlas attempts to stop only the server and model it started. If interrupted during startup or forcibly terminated, check `lms ps` and `lms server status`.
+
+Local Gemma produces short observations for Intake, Drawing and Spreadsheet. Check these against the originals. For General engineering, App and Reviewer it selects a verified finding ID, a summary, or an additional human review request. Atlas renders the quantities from the verifier. A selected finding can still omit other relevant findings, so inspect the entire report. An invalid response stops further model calls and leaves the job on hold. The Python checks continue. Local model logs may have their own retention. See the [three-case comparison](../../qa/local-gemma.md).
+
+### Other configured gateways
+
 Only the workspace operator configures a gateway. Local checks remain the default. Use a private process environment. Never put keys in the source tree or browser. Here is a zero-price example for an already running local Chat Completions compatible service. Change the model name and port to match your own server.
 
 ```powershell

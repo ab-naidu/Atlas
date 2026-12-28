@@ -59,6 +59,8 @@ function eventLabel(r, key) {
   const step = eventFor(r, key)
   if (!step) return r?.status === 'running' ? 'Waiting' : r ? 'Not reached' : 'Ready'
   if (step.state !== 'complete') return step.state === 'running' ? 'Running' : 'Stopped'
+  if (step.advisory === 'stopped') return 'AI stopped'
+  if (step.advisory === 'skipped') return 'AI skipped'
   if (key === 'drawing' && !r.documents.some(d => /\.(pdf|dxf|ifc)$/i.test(d.name))) return 'No drawings'
   if (key === 'spreadsheet' && !r.documents.some(d => /\.(csv|xlsx)$/i.test(d.name))) return 'No tables'
   if (key === 'reviewer' && r.status === 'hold') return 'On hold'
@@ -111,7 +113,9 @@ function example(r, key) {
     if (r.issues.length) box.append(text('p',r.issues[0]))
     if (mismatch) box.append(text('p','Unresolved difference · ' + mismatch.label))
   }
-  if (event.note) box.append(text('p',(event.flag ? 'Model flag · ' : 'Model note · ') + event.note,'role-note'))
+  if (event.note) box.append(text('p',(event.flag ? 'Model flag · ' :
+    event.focus ? 'Model selected verified evidence · ' : 'Model note · ') + event.note,'role-note'))
+  if (event.tokens) box.append(text('small',event.tokens.input+' input · '+event.tokens.output+' output tokens'))
   return box
 }
 
@@ -161,7 +165,8 @@ export function createAgentMap() {
     const calls = r?.usage.calls || 0
     const local = !r || r.model==='local'
     get('agentRun').textContent = r ? completed+' of 6 complete · '+(local?'Local Python':r.model)+' · '+
-      calls + (calls===1?' model call':' model calls') : 'Workflow guide · No review selected'
+      calls + (calls===1?' model call':' model calls') +
+      (local ? '' : ' · '+r.events.filter(e=>e.note).length+' notes accepted') : 'Workflow guide · No review selected'
     get('agentSource').textContent = r ? r.project + ' · ' + r.id.slice(0,8) +
       ({running:' · In progress',hold:' · On hold',checked:' · Checks passed',error:' · Incomplete'}[r.status] || '') :
       'Start a review to see which roles handled your files.'

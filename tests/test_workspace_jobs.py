@@ -92,6 +92,44 @@ def test_recheck_requires_exact_proposal_bytes_and_original_brief(tmp_path):
     assert len(session.history()) == 1
 
 
+def test_bounded_model_view_preserves_whole_entries_and_marks_omissions():
+    items = [{"label": str(i), "detail": "a" * 600} for i in range(8)]
+    view = workspace_jobs._model_view({"checks": items, "mismatches": 3})
+    assert view["partial"] and view["checks_count"] == 8 and view["mismatches"] == 3
+    assert 0 < len(view["checks"]) < len(items) and view["checks"] == items[:len(view["checks"])]
+    assert len(json.dumps(view)) <= 2800
+    assert workspace_jobs._model_view(["ok"]) == ["ok"]
+
+
+def test_stopped_model_keeps_local_calculations_and_separates_skips(tmp_path, monkeypatch):
+    model = workspace_agents.Profile("fixture", "http://127.0.0.1:1234/v1", "local", 0, 0, 0, structured=True)
+    monkeypatch.setattr(workspace_agents, "_request", lambda *args: {})
+    run, copies = review(Workspace(tmp_path, {"fixture": model}), request_data(model="fixture", consent=True))
+    assert run["usage"]["calls"] == 1 and run["status"] == "hold" and copies
+    assert [event["advisory"] for event in run["events"]] == ["stopped"] + 5 * ["skipped"]
+    assert not any("tokens" in e or "note" in e for e in run["events"])
+
+
+def test_local_comparison_checks_both_arms_with_synthetic_replies(tmp_path, monkeypatch):
+    from scripts.check_local_model import compare
+
+    def gateway(url, key, payload):
+        schema = payload["response_format"]["json_schema"]["schema"]["properties"]
+        result = ({"focus": schema["focus"]["enum"][0]} if "focus" in schema
+                  else {"note": "Synthetic reply", "flag": False})
+        return {"usage": {"prompt_tokens": 10, "completion_tokens": 3},
+                "choices": [{"finish_reason": "stop", "message": {
+                    "role": "assistant", "content": json.dumps(result)}}]}
+
+    profile = workspace_agents.Profile("fixture", "http://127.0.0.1:1234/v1", "local", 0, 0, 0, structured=True)
+    monkeypatch.setattr(workspace_agents, "_request", gateway)
+    results = compare(profile, tmp_path)
+    assert [r["assisted"] for r in results] == ["hold", "checked", "hold"]
+    assert results[0]["focus"]["app"] == "repair_0" and results[2]["focus"]["app"] == "summary"
+    assert results[0]["focus"]["general"] == "check_1" and results[2]["focus"]["general"] == "check_4"
+    assert not list(tmp_path.iterdir())
+
+
 def test_reviewer_receives_fresh_evidence_but_prior_model_flags_still_hold(tmp_path, monkeypatch):
     messages = []
 

@@ -233,7 +233,10 @@ def test_dashboard_is_read_only_and_cannot_select_server_paths(server, monkeypat
 def test_busy_and_backend_failures_do_not_publish_private_details(server, monkeypatch):
     job = sample(server)
     with ExitStack() as stack:
-        while server.slots.acquire(blocking=False):
+        # The config response can arrive before the request thread returns its
+        # slot. Wait for all four slots before asserting the busy response.
+        for _ in range(4):
+            assert server.slots.acquire(timeout=5)
             stack.callback(server.slots.release)
         post(server, job, expected=429)
         request(server, "history", expected=429)

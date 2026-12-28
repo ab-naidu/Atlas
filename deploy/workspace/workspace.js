@@ -172,6 +172,7 @@ function visual(r) {
 }
 function stats(r) {
   return `<div class="usage"><span>${esc(r.model==='local'?'Local checks':r.model)}</span><span>${r.usage.calls} model calls</span>
+    ${r.model==='local'?'':`<span>${r.events.filter(e=>e.note).length} notes accepted</span>`}
     <span>${num(r.usage.input + r.usage.output)} tokens</span><span>${money(r.usage)} est.</span>
     ${r.duration_ms!=null?`<span>${num(r.duration_ms/1000)} s</span>`:''}</div>`
 }
@@ -182,7 +183,10 @@ function activity(r) {
       return `<li class="${esc(e?.state || 'pending')}"><i>${e?.state === 'complete'?icon('check'):i+1}</i>
       <div><strong>${title}</strong>
       <small>${e?.finished ? new Date(e.finished).toLocaleTimeString() : e?.state === 'running' ? 'Running' : e?.state === 'error' ? 'Stopped' : 'Pending'}</small>
-      <p>${esc(e?.detail || '')}</p>${e?.note?`<p class="note">${e.flag?'Model flag':'Model note'} · ${esc(e.note)}</p>`:''}</div></li>`
+      <p>${esc(e?.detail || '')}</p>${e?.note?`<p class="note">${e.flag?'Model flag':e.focus?'Model selected verified evidence':'Model note'} · ${esc(e.note)}</p>`:''}
+      ${e?.advisory==='stopped'?'<p>Model review stopped. Inspect Findings for the reason.</p>':''}
+      ${e?.advisory==='skipped'?'<p>Model skipped. Local checks continued.</p>':''}
+      ${e?.tokens?`<small>${num(e.tokens.input)} input · ${num(e.tokens.output)} output tokens</small>`:''}</div></li>`
     }).join('') + '</ol>'
 }
 const list = items => `<ul>${items.map(text => `<li>${esc(text)}</li>`).join('')}</ul>`
@@ -356,7 +360,8 @@ async function start() {
   try {
     cfg = await json('config')
     for (const [key,item] of Object.entries(cfg.samples)) refs.examples.add(new Option(item.name,key))
-    for (const p of cfg.models) refs.model.add(new Option(p.id + ' · Assisted',p.id))
+    for (const p of cfg.models) refs.model.add(new Option(p.local && p.id === 'atlas-caliper-gemma'
+      ? 'Gemma 3 4B · Local AI' : p.id + ' · Assisted',p.id))
     listen()
     lock(false)
     if (window.innerWidth <= 860) {

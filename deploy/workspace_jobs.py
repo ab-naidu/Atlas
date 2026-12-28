@@ -13,7 +13,7 @@ import tempfile
 from threading import Lock, Thread
 import time
 
-from deploy.workspace_agents import Assistant, ROLES
+from deploy.workspace_agents import Assistant, ROLES, NUMERIC_ROLES, observation_choices
 from deploy.workspace_checks import evaluate
 from deploy.workspace_files import inspect_file
 from deploy.workspace_report import proposed
@@ -46,6 +46,31 @@ SAMPLES = {
 SUFFIXES = {".csv", ".xlsx", ".ifc", ".pdf", ".dxf"}
 LIMIT = 12 * MIB
 DAY = 86400
+
+
+def _model_view(evidence):
+    """Keep whole observations. A shortened view must never look like a complete record."""
+    def length(value):
+        return len(json.dumps(value, ensure_ascii=False))
+
+    if length(evidence) <= 2800:
+        return evidence
+    fields = evidence if isinstance(evidence, dict) else {"items": evidence}
+    view = {"partial": True}
+    for key, values in fields.items():
+        if isinstance(values, list):
+            view[key + "_count"] = len(values)
+        else:
+            view[key] = values
+    # Every input here is a bounded list or count. Preserve early, high-priority entries.
+    for key, values in fields.items():
+        if isinstance(values, list):
+            for item in values:
+                candidate = {**view, key: [*view.get(key, []), item]}
+                if length(candidate) > 2800:
+                    break
+                view = candidate
+    return view
 
 
 def now():
@@ -297,7 +322,9 @@ class Workspace:
                 r.update(results)
                 failed = sum(c["status"] == "mismatch" for c in r["checks"])
                 detail = f"Checks run · {len(r['checks'])}. Differences found · {failed}."
-                evidence = {k: r[k][:8] for k in ("requirements", "totals", "checks", "issues")}
+                priority = sorted(r["checks"], key=lambda c: (c["status"] == "pass", bool(c["row"])))
+                evidence = {"mismatches": failed, "checks": priority, "issues": r["issues"],
+                            "totals": r["totals"], "requirements": r["requirements"]}
             elif role == "app":
                 try:
                     copies.update(proposed(docs, r["repairs"], folder))
@@ -305,7 +332,7 @@ class Workspace:
                     r["issues"].append("Could not validate the exported proposal. Review the individual changes.")
                 detail = (f"Proposed changes · {len(r['repairs'])}. Revised CSV files · {len(copies)}. "
                           "No source files changed.")
-                evidence = r["repairs"][:12]
+                evidence = r["repairs"]
             else:
                 # Reviewer checks the evidence independently of the model's proposed narrative.
                 failed = [c for c in r["checks"] if c["status"] != "pass"]
@@ -313,13 +340,24 @@ class Workspace:
                 if not r["checks"] and not r["issues"]:
                     r["issues"].append("No checks were completed.")
                 detail = (f"Changes confirmed by recalculation · {verified}. " if r["repairs"] else "")
-                evidence = {"requirements": r["requirements"], "totals": r["totals"][:8],
-                            "failures": failed[:8], "issues": r["issues"][:8], "checks": len(r["checks"])}
+                evidence = {"failures": failed, "issues": r["issues"], "checks": len(r["checks"]),
+                            "totals": r["totals"], "requirements": r["requirements"]}
             # Bound the model view separately from the local evidence archive.
-            view = json.dumps(evidence, ensure_ascii=False)[:2800]
-            note = agent.advise(role, r["brief"], view)
+            previous_stop = agent.stop
+            before = dict(agent.usage)
+            note = None
+            if getattr(agent.profile, "structured", False) and role in NUMERIC_ROLES:
+                note = agent.advise(role, r["brief"], None, choices=observation_choices(role, r))
+            elif agent.profile:
+                note = agent.advise(role, r["brief"], _model_view(evidence))
+            if agent.profile:
+                event["advisory"] = "accepted" if note else ("skipped" if previous_stop else "stopped")
+                if agent.usage["calls"] > before["calls"] and not agent.usage["incomplete"]:
+                    event["tokens"] = {k: agent.usage[k] - before[k] for k in ("input", "output")}
             if note:
                 event.update(note=note["note"], flag=note["flag"])
+                if "focus" in note:
+                    event["focus"] = note["focus"]
                 if note["flag"]:
                     model_flags.append(f"Model flag · {role} · {note['note']}")
             if role == "reviewer":

@@ -122,8 +122,8 @@ def make_server(port=0, *, directory=None, models=None):
     return server
 
 
-def serve(port=0, open_browser=True):
-    with make_server(port) as server:
+def serve(port=0, open_browser=True, *, models=None):
+    with make_server(port, models=models) as server:
         print(server.url, flush=True)
         if open_browser:
             Thread(target=demo_server._open, args=(server.url,), daemon=True).start()

@@ -36,6 +36,47 @@ def assistant():
     return agents.Assistant(agents.profiles()[MODEL["name"]])
 
 
+def local_assistant():
+    return agents.Assistant(agents.Profile("atlas-caliper-gemma", "http://127.0.0.1:1234/v1",
+                                          "local", 0, 0, 0, structured=True))
+
+
+def test_structured_local_model_uses_a_fresh_reviewer_and_known_ids(gateway):
+    agent = local_assistant()
+    request = gateway[1]
+    request.side_effect = [response(), response(content='{"focus":"check_2"}')]
+    assert agent.advise("intake", "check units", []) == NOTE
+    assert request.call_args.args[2]["response_format"] == agents.NOTE_FORMAT
+    choices = {"check_2": "Observed 54 cm", "review": "Needs review"}
+    result = agent.advise("reviewer", "check units", None, choices=choices)
+    assert result == {"note": "Observed 54 cm", "focus": "check_2", "flag": False}
+    payload = request.call_args.args[2]
+    assert payload["temperature"] == 0
+    schema = payload["response_format"]["json_schema"]["schema"]
+    assert schema["properties"]["focus"]["enum"] == list(choices)
+    assert json.loads(payload["messages"][1]["content"]) == {"brief":"check units", "evidence": choices}
+
+
+@pytest.mark.parametrize("answer", ['{"focus":"fake"}', '{"focus":"review","note":"invented"}',
+                                    '{"note":"invented","flag":false}', '{"focus":["summary"]}'])
+def test_structured_local_model_cannot_write_its_own_calculations(gateway, answer):
+    agent = local_assistant()
+    gateway[1].return_value = response(content=answer)
+    assert agent.advise("general", "check", None, choices={"summary":"Pass", "review":"Hold"}) is None
+    assert agent.stop and not agent.notes
+    assert agent.advise("app", "check", None, choices={"review":"Hold"}) is None
+    assert gateway[1].call_count == 1
+
+
+def test_structured_local_model_rejects_missing_options_or_can_escalate(gateway):
+    agent = local_assistant()
+    assert agent.advise("app", "check", []) is None and agent.stop
+    gateway[1].assert_not_called()
+    gateway[1].return_value = response(content='{"focus":"review"}')
+    result = local_assistant().advise("app", "check", None, choices={"review":"Verify the findings."})
+    assert result["flag"] and result["focus"] == "review"
+
+
 def test_opt_in_public_settings_hide_private_configuration(gateway):
     env, request = gateway
     env["ATLAS_MODEL_BASE_URL"] += "/"

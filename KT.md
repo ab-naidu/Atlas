@@ -36,6 +36,8 @@ For example, select **General engineering** to see 54 cm versus 540 cm, then **A
 
 ### Engineering workspace
 
+For actual local inference, run `python Atlas.py --lm-studio` in the project Python environment with LM Studio, its CLI and `google/gemma-3-4b` installed. Select **Gemma 3 4B · Local AI** and consent before each run. A fresh session loads the model locally. The startup example and **Recheck copy** always use the deterministic path. See [setup and cleanup](deploy/workspace/README.md#local-gemma) and [local evidence](qa/local-gemma.md).
+
 The [workspace controller](deploy/workspace_jobs.py) executes six roles sequentially on one job. In local mode each role is deterministic Python. In assisted mode one selected model can supply one note and flag per role, at most six calls per review. These roles run in a restricted workflow separate from the competition harness. Neither an agent shell nor an external app writer is available.
 
 | Role | Activities | Context passed forward |
@@ -47,7 +49,9 @@ The [workspace controller](deploy/workspace_jobs.py) executes six roles sequenti
 | App and corrections | Record proposed changes, write eligible copies to the job folder and reread their contents | Verified change register and downloadable CSV names. The originals remain untouched |
 | Reviewer | Check the calculated outcomes, outstanding warnings and model status | Final checked, hold or error state and a requirement for human sign-off |
 
-The browser polls the job record during work. Each event records a role, state, time and activity. The private worker holds the full input tables only while checking. The model adapter passes the original brief and up to 2,800 characters of role evidence with earlier model observations. The reviewer receives a fresh view without those observations or flags. All flags still apply to the final decision. The model can only add concerns. The role ledger and usage totals are included in the audit JSON. Each run starts without cross-project memory.
+The browser polls the job record during work. Each event records a role, state, time and activity. The private worker holds the full input tables only while checking. The model adapter passes the original brief and bounded role evidence with earlier model observations. When an evidence list exceeds 2,800 characters, Atlas preserves whole entries and marks omissions. The reviewer receives a fresh view without prior model observations or flags. All flags still apply to the final decision. Each run starts without cross-project memory.
+
+In the local Gemma profile, Intake, Drawing and Spreadsheet return structured notes and flags. General engineering, App and Reviewer instead select an evidence ID, a summary or a request for human review. IDs such as `check_1` refer to the zero-based position in the audit record's `checks` array, and `repair_0` refers to its first repair. Atlas displays the recorded values. It offers up to eight checks or repairs and prioritizes mismatches. Other configured gateways use the original note-and-flag format. A model cannot overwrite a calculation or clear a hold. The audit JSON distinguishes accepted, stopped and skipped observations and tracks available token counts by role. Stopped or skipped model requests can coexist with completed Python checks.
 
 ### PLE competition harness
 
@@ -147,6 +151,14 @@ python scripts/check_kt.py --staged
 The offline test command assumes dependencies have been cached. For first-time setup see [the root instructions](README.md#run-tests) and [Playwright](qa/README.md). Check the exact committed revision in a clean Linux checkout with the official kit before running any paid evaluation.
 
 ## Activity log
+
+### 2026-12-28 Live local model validation
+
+- **Agents** One local Gemma 3 4B model assists Intake, Drawing and Spreadsheet with observations. General engineering, App and Reviewer select verified evidence or request more review. Python retains control of quantities, proposed copies and holds.
+- **Activities** Added an optional LM Studio launcher, constrained responses, per-role usage, a paired three-case check and an opt-in real-browser test. An early model response misread a valid limit and invented a row value. Limiting the numerical roles to source-backed selections addressed those errors on the test schedules.
+- **Shared context** The selected profile receives the brief, bounded evidence and earlier notes except during fresh review. Numerical roles select from recorded checks, changes and summaries. The run reports both attempted calls and accepted observations. PLE routing and task memory are unchanged.
+- **Storage and retention** The audit record now includes observation status, selected IDs and available per-role token counts. Existing session and opt-in history limits are unchanged. The comparison uses temporary jobs. Documentation and the browser screenshot contain synthetic evidence only. The local model application controls its own logs.
+- **Checks** The final controlled comparison accepted 18 local responses across three assisted runs. Both arms held a wrong row, passed its correction and held a violated cap. The Chromium check verified consent, per-role token totals and downloaded JSON. A fresh launch and shutdown released the model and server. No paid endpoint or PLE evaluation ran.
 
 ### 2026-12-28 Interactive agent map
 

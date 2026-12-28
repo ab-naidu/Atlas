@@ -17,7 +17,7 @@ from brief_intake import extract_brief, requested_table_path
 from energy_balance import derive_balance
 from energy_intake import derive_scenario, needs_energy_review
 from engineering_tools import EngineeringTools
-from model_client import BudgetReached, IncompleteReply, Metrics, Model, object_reply
+from model_client import BudgetReached, EndpointBudgetStop, IncompleteReply, Metrics, Model, object_reply
 from task_tools import NUDGE, TaskTools, clipped, path_text
 from taskbridge import Cancelled
 from work_session import WorkSession, python_block
@@ -622,14 +622,8 @@ class Project:
             raise ValueError("Review needs an accept decision or inspection requests.")
         raise ValueError("Review did not supply a verdict.")
 
-    async def finish(self, summary):
-        if not isinstance(summary, str) or not summary.strip():
-            raise ValueError("finish needs a nonempty summary.")
-        if self.metrics.variant == "baseline":
-            return summary
-        self.candidate = summary[:10000]
-        self.last_findings = []
-        self.session.final_message = self.partial("The session ended before review finished.")
+    async def inspect_for_completion(self):
+        """Count a deterministic inspection independently of the model verdict."""
         records = await self.preflight()
         issues = [clipped({"path": r.get("path"), "error": r.get("error") or r.get("reason"),
                            "detail": clipped(r, 700)}, 1300) for r in records if not r["ok"]]
@@ -640,6 +634,17 @@ class Project:
             self.metrics.first_pass = not issues
         if self.metrics.preflights > 1 and records:
             self.metrics.post_repair_pass = not issues
+        return records, issues
+
+    async def finish(self, summary):
+        if not isinstance(summary, str) or not summary.strip():
+            raise ValueError("finish needs a nonempty summary.")
+        if self.metrics.variant == "baseline":
+            return summary
+        self.candidate = summary[:10000]
+        self.last_findings = []
+        self.session.final_message = self.partial("The session ended before review finished.")
+        records, issues = await self.inspect_for_completion()
         if self.unresolved_intake():
             self.metrics.stop_reason = "unresolved_brief"
             self.candidate = ""
@@ -705,11 +710,38 @@ class Project:
             summary += " Declared files: " + clipped(self.outputs, 1500)
         return await self.finish(summary)
 
+    def token_checkpoint_due(self):
+        """Allow for a large request reservation before using the last drafting calls."""
+        m = self.metrics
+        if not self.package_path or m.preflights or not self.reserve or m.usage_calls < 4:
+            return False
+        used = m.prompt_tokens + m.completion_tokens
+        # One worker text envelope plus the measured mean for each reserved turn.
+        # This schedules an inspection only. The endpoint still enforces the actual cap.
+        return 0 < m.token_budget - used <= WORKER_TEXT_BYTES + self.reserve * used / m.usage_calls
+
+    async def endpoint_stop(self):
+        """Preserve the saved work, without retrying or implying reviewer approval."""
+        self.metrics.stop_reason = "endpoint_budget"
+        self.candidate = ""
+        reason = "Model endpoint declined the request (HTTP 402). Human review required."
+        self.session.final_message = self.partial(reason)
+        if (self.tools.verified and self.outputs and self.model.role != "reviewer"
+                and self.model.remaining() > 3):
+            try:
+                _, self.last_findings = await self.inspect_for_completion()
+            except Cancelled:
+                raise
+            except Exception:
+                self.last_findings = ["The final file inspection could not finish."]
+        return self.partial(reason)
+
     async def run(self):
         try:
             while self.metrics.calls < self.model.max_calls:
                 try:
-                    if self.metrics.calls + self.reserve >= self.model.max_calls:
+                    if (self.metrics.calls + self.reserve >= self.model.max_calls
+                            or self.token_checkpoint_due()):
                         final = await self.reserve_checkpoint()
                         if final:
                             if self.metrics.stop_reason == "error":
@@ -791,6 +823,8 @@ class Project:
                         self.metrics.stop_reason = "invalid_turns"
                         return self.partial("Stopped after three invalid turns. Human review required.")
                     self.history.append("Turn format error. Correct the action and retry: " + clipped(str(exc), 450))
+        except EndpointBudgetStop:
+            return await self.endpoint_stop()
         except BudgetReached:
             pass
         if self.metrics.stop_reason == "token_budget":

@@ -99,6 +99,23 @@ class EnergyIntakeTests(TestCase):
 
 
 class AutomaticEnergyWorkflow(IsolatedAsyncioTestCase):
+    async def test_token_pressure_schedules_one_early_archive_check(self):
+        p = project()
+        p.session.read_file.return_value = files()
+        p.metrics.token_budget = 2_200_000
+        p.metrics.calls = p.metrics.usage_calls = 36
+        p.model.max_calls = 44
+        p.metrics.prompt_tokens = 1_600_000
+        self.assertFalse(p.token_checkpoint_due())
+        p.metrics.prompt_tokens = 1_850_000
+        self.assertTrue(p.token_checkpoint_due())
+        self.assertIn("checkpoint", await p.run())
+        self.assertEqual(p.metrics.calls, 36)
+        self.assertEqual(p.metrics.reserve_checks, 1)
+        self.assertFalse(p.token_checkpoint_due())
+        self.assertEqual(p.metrics.energy_status, "pass")
+        p.review.assert_awaited_once()
+
     async def test_one_read_and_cannot_relax_before_review(self):
         p = project()
         self.assertEqual(p.metrics.energy_checks, 2)

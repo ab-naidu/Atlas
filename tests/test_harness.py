@@ -241,6 +241,26 @@ class HarnessTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(metrics["role_calls"]["reviewer"], 2)
         self.assertEqual(json.loads(self.task.paths[OUTPUT].read_text())["length_cm"], 1000)
 
+    async def test_endpoint_denial_during_review_stops_without_repeating_or_approving(self):
+        replies = [{"outputs": [OUTPUT], "actions": [save_total(1000), FINISH]}, 402]
+        final, metrics, _ = await self.simulate(replies, cap=10)
+        self.assertIn("Human review required", final)
+        self.assertNotIn(FINISH["summary"], final)
+        self.assertEqual(metrics["preflights"], 1)
+        self.assertEqual(metrics["stop_reason"], "endpoint_budget")
+        self.assertEqual(metrics["last_http_error"], 402)
+        self.assertEqual(metrics["role_calls"]["reviewer"], 1)
+
+    async def test_endpoint_declines_worker_reopens_incorrect_file_without_inference(self):
+        replies = [{"outputs": [OUTPUT], "actions": [save_total(10), compare_length()]}, 402]
+        final, metrics, _ = await self.simulate(replies, cap=10)
+        self.assertIn("Human review required", final)
+        self.assertIn("mismatch", final)
+        self.assertEqual(metrics["stop_reason"], "endpoint_budget")
+        self.assertEqual(metrics["verifier_passes"], 0)
+        self.assertEqual(metrics["preflights"], 1)
+        self.assertNotIn("reviewer", metrics["role_calls"])
+
     async def test_http_fallback_cannot_spend_the_workers_reserve(self):
         replies = [
             {"outputs": [OUTPUT], "actions": [save_total(1000)]},

@@ -13,6 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from websockets.asyncio.client import connect
+from websockets.exceptions import ConnectionClosedOK
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,7 +24,7 @@ class ScriptedChat(BaseHTTPRequestHandler):
     def do_POST(self):
         payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         self.server.requests.append((self.path, payload))
-        if self.server.deny:
+        if self.server.deny and len(self.server.requests) >= self.server.deny_at:
             if self.server.deny == "refusal":
                 body = json.dumps({"choices": [{"finish_reason": "stop", "message": {
                     "refusal": "private diagnostic should be suppressed", "content": None}}]}).encode()
@@ -78,13 +79,20 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
     async def test_provider_http_400_stops_on_first_request_and_hides_details(self):
         await self.exercise(deny=400)
 
+    async def test_http_402_before_work_finishes_for_review_without_usage(self):
+        await self.exercise(deny=402)
+
+    async def test_http_402_after_write_preserves_usage_and_reopens_saved_work(self):
+        await self.exercise(deny=402, deny_at=2)
+
     async def test_structured_refusal_is_terminal_even_on_http_200(self):
         await self.exercise(deny="refusal")
 
-    async def exercise(self, *, deny):
+    async def exercise(self, *, deny, deny_at=1):
         model = ThreadingHTTPServer(("127.0.0.1", 0), ScriptedChat)
         self.addCleanup(model.server_close)
         model.deny = deny
+        model.deny_at = deny_at
         model.requests = []
         threading.Thread(target=model.serve_forever, daemon=True).start()
         self.addAsyncCleanup(asyncio.to_thread, model.shutdown)
@@ -123,10 +131,12 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
                 while True:
                     msg = json.loads(await asyncio.wait_for(ws.recv(), 30))
                     kind = msg["type"]
+                    if deny == 402:
+                        self.assertNotIn("private diagnostic", json.dumps(msg))
                     if kind == "log":
                         continue
                     if kind == "error":
-                        if deny:
+                        if deny and deny != 402:
                             wanted = "Human review required" if deny == "refusal" else f"HTTP {deny}"
                             self.assertIn(wanted, msg["message"])
                             self.assertNotIn("private diagnostic", msg["message"])
@@ -135,6 +145,23 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
                             return
                         self.fail(msg["message"])
                     if kind == "done":
+                        if deny == 402:
+                            final = msg["final_message"]
+                            self.assertIn("HTTP 402", final)
+                            self.assertIn("Human review required", final)
+                            self.assertNotIn("Wrote result.txt.", final)
+                            self.assertNotRegex(final.lower(), r"\b(success|successful|successfully)\b")
+                            with self.assertRaises(ConnectionClosedOK):
+                                await asyncio.wait_for(ws.recv(), 5)
+                            self.assertEqual(len(model.requests), deny_at)
+                            self.assertEqual(usage, [("fixture", 31, 12, 3)] * (deny_at - 1))
+                            if deny_at == 1:
+                                self.assertFalse(artifact.exists())
+                                self.assertFalse(reads)
+                            else:
+                                self.assertEqual(artifact.read_bytes(), b"ready")
+                                self.assertIn((OUTPUT, deny_at), reads)
+                            return
                         self.assertFalse(deny)
                         self.assertIn("result.txt", msg["final_message"])
                         break
@@ -149,7 +176,7 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
                         reply["size"] = artifact.stat().st_size
                     elif kind == "read_file":
                         self.assertEqual(msg["path"], OUTPUT)
-                        reads.append(msg["path"])
+                        reads.append((msg["path"], len(model.requests)))
                         data = artifact.read_bytes()
                         reply.update(size=len(data), content_b64=base64.b64encode(data).decode(),
                                      truncated=False)
@@ -157,7 +184,7 @@ class ProtocolTest(unittest.IsolatedAsyncioTestCase):
                         self.fail(f"Unexpected evaluator message {kind}")
                     await ws.send(json.dumps(reply))
             self.assertEqual(artifact.read_bytes(), b"ready")
-        self.assertIn(OUTPUT, reads)
+        self.assertIn(OUTPUT, [path for path, _ in reads])
         self.assertEqual(usage, [("fixture", 31, 12, 3)] * 2)
         self.assertEqual([(route, body["model"]) for route, body in model.requests],
                          [("/v1/chat/completions", "fixture")] * 2)

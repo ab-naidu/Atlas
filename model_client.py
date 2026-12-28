@@ -13,6 +13,10 @@ class BudgetReached(Exception):
     pass
 
 
+class EndpointBudgetStop(Exception):
+    """The endpoint declined a request. No further inference is permitted for this task."""
+
+
 class IncompleteReply(ValueError):
     pass
 
@@ -74,6 +78,7 @@ class Model:
         self.vision = not text_only
         self.role = "intake"
         self.reserved_calls = 0
+        self.budget_stopped = False
         metrics.max_calls = max_calls
         metrics.token_budget = int(os.getenv("PLE_TOKEN_BUDGET", "1500000"))
         claude = "claude" in metrics.model.lower()
@@ -88,6 +93,8 @@ class Model:
         return 1800 if left is None else left - 8
 
     async def ask(self, messages):
+        if self.budget_stopped:
+            raise EndpointBudgetStop
         for attempt in range(4):
             remaining = self.remaining()
             if self.metrics.calls + self.reserved_calls >= self.max_calls or remaining <= 0:
@@ -144,6 +151,10 @@ class Model:
                             return content
                     raise IncompleteReply("The reply was incomplete. Split the next action into smaller steps.")
                 self.metrics.last_http_error = response.status_code
+                if response.status_code == 402:
+                    self.budget_stopped = True
+                    self.metrics.stop_reason = "endpoint_budget"
+                    raise EndpointBudgetStop
                 if (response.status_code == 400 and self.limit_field == "max_completion_tokens"
                         and self.limit_field in response.text
                         and re.search(r"unsupported|not supported|unrecognized|unknown parameter", response.text, re.I)):

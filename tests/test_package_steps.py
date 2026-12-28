@@ -121,13 +121,24 @@ def test_no_automatic_review_after_failure(options, counts):
 
 @pytest.mark.parametrize("change", [
     {"lines": []}, {"lines": ["   "]}, {"lines": ["a"] * 25}, {"lines": ["a" * 501]},
-    {"lines": ["print(1)\nprint(2)"]}, {"lines": ["\x00"]}, {"lines": [4]},
+    {"lines": ["print(1)\rprint(2)"]}, {"lines": ["\x00"]}, {"lines": [4]},
+    {"lines": ["a\n" * 24 + "b"]}, {"lines": ["short\n" + "x" * 501]},
     {"lines": ["```python"]}, {"next_role": "reviewer"}, {"summary": None},
     {"summary": "x" * 601}, {"path": "/work/altered.py"}, {"actions": []},
 ])
 def test_invalid_steps_are_never_forwarded(change):
     with pytest.raises(ValueError):
         package_step(json.dumps({**STEP, **change}))
+
+
+def test_module_preserves_grouped_source_and_string_escapes():
+    parts = ["if True:", r"    print('a\nb')", "    print(2)"]
+    groups = [parts[0], "\n".join(parts[1:])]
+    grouped = package_step(json.dumps(dict(STEP, lines=groups)))
+    assert grouped == package_step(json.dumps(dict(STEP, lines=parts)))
+    assert grouped[0] == "\n".join(parts) + "\n"
+    boundary = "\n".join(["x" * 500] * 24)
+    assert package_step(json.dumps(dict(STEP, lines=[boundary])))[0] == boundary + "\n"
 
 
 def test_rechecks_count_changed_bytes_only():

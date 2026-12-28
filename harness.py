@@ -188,13 +188,18 @@ def package_step(reply):
     step = object_reply(reply, strict=True)
     if step.keys() != {"lines", "next_role", "summary"}:
         raise ValueError("Use only lines, next_role and summary.")
-    lines, role, summary = step["lines"], step["next_role"], step["summary"]
-    if (not isinstance(lines, list) or not 1 <= len(lines) <= 24 or not isinstance(role, str)
+    chunks, role, summary = step["lines"], step["next_role"], step["summary"]
+    if (not isinstance(chunks, list) or not 1 <= len(chunks) <= 24 or not isinstance(role, str)
             or role not in SPECIALISTS or not isinstance(summary, str) or len(summary) > 600
-            or "\x00" in summary or not all(isinstance(s, str) and len(s) <= 500
-                and not any(c in s for c in ("\r", "\n", "\x00", "\x60\x60\x60")) for s in lines)):
+            or "\x00" in summary or not all(isinstance(s, str) and len(s) <= 24 * 501
+                and not any(c in s for c in ("\r", "\x00", "\x60\x60\x60")) for s in chunks)):
         raise ValueError("Supply 1 to 24 short Python lines, a specialist and a brief summary.")
-    code = "\n".join(lines) + "\n"
+    # Some endpoints group adjacent lines in one JSON string. Preserve the exact
+    # source and indentation. Never unescape a second time or split shell syntax.
+    code = "\n".join(chunks) + "\n"
+    physical = code[:-1].split("\n")
+    if len(physical) > 24 or any(len(line) > 500 for line in physical):
+        raise ValueError("Limit the module to 24 physical lines of at most 500 characters each.")
     if not code.strip():
         raise ValueError("The Python module is empty.")
     return code, role, summary.strip()

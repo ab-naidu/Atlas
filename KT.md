@@ -86,6 +86,8 @@ In the run metrics, `repairs` counts requests for corrections. `script_turns`, `
 
 The local structured worker now sees a short Python syntax example. On an unsuccessful process exit with a syntax error attributed to that module, the controller remembers its source digest for the current task. Repeating the same source consumes a model call and counts as a format error before any new write. A different module can still run. Runtime errors alone allow the same program to be retried after an input changes. See `script_syntax_errors` and `repeated_invalid_scripts`.
 
+The local worker may group multiple Python lines in one JSON string. Validation applies to the reconstructed source with a maximum of 24 physical lines and 500 characters per line. Literal backslash escapes and indentation are preserved. Only the isolated task container can run this source.
+
 | Context | Where it lives | What the next step sees |
 | --- | --- | --- |
 | Instruction and task identity | Session and `Project` in RAM | Original brief, working directory, available apps and target paths. Workers cannot replace the original brief used by the citation reader. |
@@ -166,6 +168,14 @@ python scripts/check_kt.py --staged
 The offline test command assumes dependencies have been cached. For first-time setup see [the root instructions](README.md#run-tests) and [Playwright](qa/README.md). Check the exact committed revision in a clean Linux checkout with the official kit before running any paid evaluation.
 
 ## Activity log
+
+### 2026-12-28 Validate grouped Python source by physical lines
+
+- **Agents** One agent still uses six roles. Only the structured ZIP worker parser changed. Intake and Reviewer keep their previous behavior.
+- **Activities** Accepted grouped source while enforcing the same overall line count and width limits. Kept the execution and write checks intact.
+- **Shared context** The same code reaches the task bridge whether the JSON groups adjacent lines or supplies them individually. No additional tools or context fields were introduced.
+- **Storage and retention** Context and storage are unchanged. The read-only replay used the previous directory observation locally and discarded the reply without running generated code.
+- **Checks** 108 tests and 28 subtests passed, including boundary lengths, invalid inputs, indentation and literal escape handling. A two-call replay of the previous diagnostic observed three strings with embedded newlines in two. The earlier parser rejected this reply. The replay was ungraded.
 
 ### 2026-12-28 Prevent duplicate syntax failures
 

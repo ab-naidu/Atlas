@@ -4,10 +4,10 @@ Use this guide to run the first example, follow a task through the code and unde
 
 ## First ten minutes
 
-**Recommended for a new teammate** — use the interactive sample first. Extract the standalone interactive ZIP, then run `python Atlas.py` with Python 3.11 or 3.12. It includes its dependencies and uses no credentials. For a source checkout with uv, use this command instead.
+**Start the interactive sample** by running `python Atlas.py` in the repository root or the extracted interactive ZIP. The ZIP includes its dependencies and supports Python 3.11 and 3.12. In the repository, [Atlas.py](Atlas.py) uses the current interpreter and tries the project's `.venv` if Pint or openpyxl is missing. Add `--no-browser` to print the local address without opening a tab. Neither path requires API keys. For a fresh checkout without dependencies, use uv.
 
 ```sh
-uv run --python 3.12 --with-requirements deploy/requirements.lock python -m deploy web
+uv run --python 3.12 --with-requirements deploy/requirements.lock python Atlas.py
 ```
 
 Click **Unit mismatch**, change the issued total from 10 to 1000 and click **Run check**. Open **Calculation evidence** to see the values, formula and file fingerprints. On the next try enter 3 m, two sections and 600 cm. Download the sample JSON to keep a copy. Stop the local server with Ctrl+C. The interactive sample has no customer file upload, model call or competition access.
@@ -118,6 +118,14 @@ python scripts/check_kt.py --staged
 The offline test command assumes dependencies have been cached. For first-time setup see [the root instructions](README.md#run-tests) and [Playwright](qa/README.md). Check the exact committed revision in a clean Linux checkout with the official kit before running any paid evaluation.
 
 ## Activity log
+
+### 2026-12-28 Repository launcher
+
+- **Agents** The sample runs the existing Python verifier. The six competition roles and the model advisor stay inactive.
+- **Activities** Added the missing repository entry point for `python Atlas.py` and routed the browser regression suite through it.
+- **Shared context** The launcher forwards web options to the existing demo. It adds no task context or cross-session memory.
+- **Storage and retention** The sample still uses temporary files, and user-requested downloads stay local. No credentials or dependencies are installed by the launcher.
+- **Checks** Startup passed with the project environment and a base Python missing both review dependencies. The default launch returned hold and checked over local HTTP with the browser opener intercepted. All 24 focused Python tests and 10 interactive Playwright checks passed across Chromium, Firefox and WebKit.
 
 ### 2026-12-28 Interactive onboarding
 

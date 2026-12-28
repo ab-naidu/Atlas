@@ -12,10 +12,16 @@ Atlas Caliper checks engineering deliverables against the project brief and the 
 
 ## Try the interface
 
-From the repository root with [uv](https://docs.astral.sh/uv/) available, run this command. It opens a local browser page. First use can download Python and the review dependencies.
+From the repository root, run the following to open the local browser demo. The launcher uses the active Python installation and tries the repository's `.venv` if Pint or openpyxl is missing.
 
 ```sh
-uv run --python 3.12 --with-requirements deploy/requirements.lock python -m deploy web
+python Atlas.py
+```
+
+For a fresh checkout without the review dependencies, use [uv](https://docs.astral.sh/uv/). First use can download Python and the dependencies.
+
+```sh
+uv run --python 3.12 --with-requirements deploy/requirements.lock python Atlas.py
 ```
 
 Select **Unit mismatch**. Four 2.5 m sections should add up to 1,000 cm. The verifier reads 10 cm and holds the result. Enter 1000 in **Issued total**, choose **Run check**, then expand **Calculation evidence**. Export the sample JSON if you want a record. Change the length or count to try another case.

@@ -14,7 +14,7 @@ const python = process.env.ATLAS_PYTHON || (existsSync(venv) ? venv : 'python')
 const viewports = [{ width: 1440, height: 960 }, { width: 375, height: 812 }]
 
 function startDemo(t) {
-  const server = spawn(python, ['-m', 'deploy', 'web', '--no-browser'], {
+  const server = spawn(python, ['Atlas.py', '--no-browser'], {
     cwd: root, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'],
     env: { ...process.env, ATLAS_ADVISOR_ENABLED: '0', PYTHONUNBUFFERED: '1', PYTHONDONTWRITEBYTECODE: '1' }
   })

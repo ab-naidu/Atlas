@@ -59,6 +59,8 @@ In the local Gemma profile, Intake, Drawing and Spreadsheet return structured no
 
 ### PLE competition harness
 
+The [verified workflow](research/figures/architecture.png) groups four possible specialisms between Intake and Reviewer. The role numbers identify responsibilities. The controller can repeat or skip roles. Python file checks consume no model calls. With a four-call cap the controller initially reserves two calls, and with eight it reserves three. The [memo diagnostic](research/figures/memo-diagnostic.png) shows how failed checks can leave the Reviewer with no turn. The evaluator's separate rubric judge operates outside the agent budget.
+
 **One agent uses the same language model for all six roles.** Only the roles needed for a task run. A role is a prompt and a set of responsibilities. They share the same call allowance. The deterministic verifier uses Python. Temporary development assistants and the optional customer checklist assistant are separate from this runtime.
 
 | Role | When it works | What it receives and passes on |
@@ -172,6 +174,14 @@ python scripts/check_kt.py --staged
 The offline test command assumes dependencies have been cached. For first-time setup see [the root instructions](README.md#run-tests) and [Playwright](qa/README.md). Check the exact committed revision in a clean Linux checkout with the official kit before running any paid evaluation.
 
 ## Activity log
+
+### 2026-12-28 Explain the review budget in the diagrams
+
+- **Agents** One agent still uses six roles. Intake reads the brief, Drawing and Spreadsheet handle source data, Project app checks project records, General engineering assembles the result, and Reviewer examines evidence in a fresh conversation when possible.
+- **Activities** The architecture diagram distinguishes model calls from Python checks and shows both call caps. The separate memo chart reads measured call counts from the diagnostic JSON. Its score applies to one local probe only.
+- **Shared context** Context is unchanged. Worker roles share per-task sources, units and file paths. The Reviewer receives selected evidence. The chart reads only the published aggregate record.
+- **Storage and retention** Storage is unchanged. Task memory ends with the session. Private trials remain outside Git until cleanup. The chart generator and PNG files stay in repository history.
+- **Checks** Regenerate both diagrams with `python -c "from research.illustrate import architecture, memo_diagnostic; architecture(); memo_diagnostic()"`. Review the rendered images and run `node --test qa/writeup.test.mjs` to verify the layout, captions, role counts and budget wording.
 
 ### 2026-12-28 Local evaluation and document integrity
 

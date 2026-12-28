@@ -1,5 +1,6 @@
-"""Draw the Atlas Caliper competition cover and verified-mode architecture."""
+"""Render the cover, verified workflow and measured single-task diagnostic."""
 
+import json
 from pathlib import Path
 
 import matplotlib
@@ -42,56 +43,99 @@ def arrow(ax, start, end, color=TEAL):
 
 
 def architecture():
-    fig, ax = canvas(1600, 900, PAPER)
-    label(ax, 56, 43, "Atlas Caliper", 36, bold=True)
-    label(ax, 58, 114, "The worker and reviewer share a model. Python checks saved work before review.", 19)
-    label(ax, 1540, 60, "VERIFIED MODE", 14, TEAL, bold=True, align="right")
-    ax.plot([58, 1542], [175, 175], color="#b6c9c2", lw=1)
+    """The normal verified path and its two ways to leave work unresolved."""
+    fig, ax = canvas(1600, 940, PAPER)
+    label(ax, 54, 42, "One agent, six roles", 35, bold=True)
+    label(ax, 1542, 59, "ATLAS CALIPER    /    VERIFIED MODE", 15, TEAL, bold=True, align="right")
+    label(ax, 57, 116, "One model changes roles. Python routes each turn and checks the saved files.", 20)
+    ax.plot([58, 1542], [171, 171], color="#b6c9c2", lw=1)
 
-    panel(ax, 58, 298, 270, 242)
-    label(ax, 82, 327, "Intake", 21, bold=True)
-    label(ax, 82, 381, "Read the brief.\nRecord filenames,\nrequired sheets,\nunits and criteria.", 15)
-    arrow(ax, (328, 418), (385, 418))
+    panel(ax, 56, 271, 266, 278)
+    label(ax, 81, 300, "ROLE  1", 14, TEAL, bold=True)
+    label(ax, 81, 343, "Intake", 22, bold=True)
+    label(ax, 81, 399, "Read the brief.\nList the outputs,\nconstraints and\nsources to check.", 15)
+    arrow(ax, (322, 407), (373, 407))
 
-    panel(ax, 385, 218, 352, 400)
-    label(ax, 410, 244, "Route each turn", 20, bold=True)
-    label(ax, 410, 285, "Choose a role from the files\nand available project apps.", 14)
-    for index, role in enumerate(["Spreadsheets and units", "Drawings and IFC models",
-                                  "Project apps via MCP", "General calculations"]):
-        y = 367 + index * 46
-        ax.plot([411, 711], [y - 11, y - 11], color="#cdded7", lw=1)
-        label(ax, 411, y, role, 14, TEAL, bold=True)
-    label(ax, 411, 560, "Save work in the task space.", 14)
-    arrow(ax, (737, 418), (794, 418))
+    panel(ax, 373, 207, 375, 408)
+    label(ax, 399, 234, "ROLES  2–5", 14, TEAL, bold=True)
+    label(ax, 399, 278, "Choose as needed", 20, bold=True)
+    for i, role in enumerate(["Drawing", "Spreadsheet", "Project app", "General engineering"]):
+        y = 337 + i * 45
+        ax.plot([399, 722], [y - 10, y - 10], color="#d5e4de", lw=1)
+        label(ax, 399, y, f"0{i + 2}", 14, TEAL, bold=True)
+        label(ax, 447, y, role, 15, bold=True)
+    label(ax, 399, 528, "Share sources, units and\nfile paths within this task.", 15)
+    arrow(ax, (748, 407), (799, 407))
 
-    panel(ax, 794, 266, 328, 305, "#e1f3eb", "#96c7b5")
-    label(ax, 820, 296, "File checks", 21, bold=True)
-    label(ax, 820, 350, "Reopen saved outputs.\nCheck ZIP members,\nsheets and data rows.\nRepeat registered unit\nand quantity checks.", 15)
-    label(ax, 820, 519, "Python only", 14, TEAL, bold=True)
-    arrow(ax, (1122, 418), (1211, 418))
-    label(ax, 1167, 377, "Pass", 14, TEAL, align="center")
+    panel(ax, 799, 246, 328, 322, "#e1f3eb", "#96c7b5")
+    label(ax, 826, 274, "PYTHON ONLY", 14, TEAL, bold=True)
+    label(ax, 826, 317, "File checks", 21, bold=True)
+    label(ax, 826, 376, "Reopen saved outputs.\nCheck ZIP members,\nsheets and data rows.\nRepeat registered unit\nand quantity checks.", 15)
+    arrow(ax, (1127, 407), (1210, 407))
+    label(ax, 1168, 366, "Pass", 14, TEAL, align="center")
 
-    panel(ax, 1211, 298, 331, 242)
-    label(ax, 1237, 327, "Fresh review", 21, bold=True)
-    label(ax, 1237, 381, "Compare the brief with\nobservations from files\nand apps. Request extra\nread-only checks as needed.", 14)
-    arrow(ax, (1430, 540), (1430, 747))
-    label(ax, 1410, 595, "Accept", 14, TEAL, align="right")
+    panel(ax, 1210, 271, 334, 278)
+    label(ax, 1236, 300, "ROLE  6", 14, TEAL, bold=True)
+    label(ax, 1236, 343, "Reviewer", 22, bold=True)
+    label(ax, 1236, 399, "Start a fresh conversation.\nCompare the brief with\nsaved evidence and\nfile checks.", 15)
+    arrow(ax, (1447, 549), (1447, 743))
+    label(ax, 1428, 594, "Accept", 14, TEAL, align="right")
+    ax.plot([1260, 1260, 559], [549, 686, 686], color=REPAIR, lw=2.2)
+    ax.plot([963, 963], [568, 686], color=REPAIR, lw=2.2)
+    ax.add_patch(Circle((963, 686), 5, color=REPAIR, zorder=3))
+    arrow(ax, (559, 687), (559, 615), REPAIR)
+    label(ax, 587, 642, "Repair if calls remain", 15, REPAIR, bold=True)
+    label(ax, 985, 642, "Unresolved issue", 14, REPAIR)
 
-    # Both automated failures and reviewer objections return to the same worker.
-    ax.plot([1260, 1260, 561], [540, 693, 693], color=REPAIR, lw=2.2)
-    ax.plot([948, 948], [571, 693], color=REPAIR, lw=2.2)
-    ax.add_patch(Circle((948, 693), 5, color=REPAIR, zorder=3))
-    arrow(ax, (561, 695), (561, 618), REPAIR)
-    label(ax, 604, 650, "Repair and check again", 15, REPAIR, bold=True)
-    label(ax, 968, 650, "Missing or incorrect evidence", 13, REPAIR)
-
-    panel(ax, 58, 747, 1064, 106, INK, INK)
+    panel(ax, 56, 743, 1071, 148, INK, INK)
     label(ax, 84, 768, "One shared call budget", 17, MINT, bold=True)
-    label(ax, 84, 810, "With a cap of 6 or more calls, reserve 3 for review, repair and recheck.", 16, PAPER)
-    panel(ax, 1211, 747, 331, 106, TEAL, TEAL)
-    label(ax, 1237, 768, "Return the result", 17, PAPER, bold=True)
-    label(ax, 1237, 810, "List files and limitations.", 14, PAPER)
+    label(ax, 84, 810, "Atlas initially sets aside 2 of 4 calls or 3 of 8 for review and repairs.\nIf time or calls run out, Atlas reports what remains unconfirmed.", 16, PAPER)
+    panel(ax, 1210, 743, 334, 148, TEAL, TEAL)
+    label(ax, 1236, 769, "Return the result", 17, PAPER, bold=True)
+    label(ax, 1236, 811, "List saved files and\nremaining limitations.", 15, PAPER)
     fig.savefig(HERE / "architecture.png", dpi=120)
+    plt.close(fig)
+
+
+def memo_diagnostic():
+    """Plot aggregate call counts, never a reconstruction of their order."""
+    record = json.loads((HERE.parent / "evidence/729e278-memo.json").read_text(encoding="utf-8"))
+    counts, memo = record["counts"], record["memo"]
+    roles = {"intake": "Intake", "drawing": "Drawing", "spreadsheet": "Spreadsheet"}
+    if (record["stop"] != "budget" or record["judge"] != "atlas-ple-gemma"
+            or record["model"] != "openai-compatible/" + record["judge"]
+            or record["role_calls"] != {"intake": 1, "drawing": 2, "spreadsheet": 5}
+            or sum(record["role_calls"].values()) != counts["calls"] or counts["calls"] != record["cap"]
+            or counts["verifier_passes"] != 0 or counts["changed_file_rechecks"] != 0
+            or counts["preflights"] != counts["repairs"] or counts["preflights"] != 2
+            or memo["zip_container"] or not memo["printable_utf8"] or not memo["matches_both_verifier_copies"]):
+        raise ValueError("Review the memo evidence before plotting this diagnostic.")
+    fig, ax = canvas(1600, 730, PAPER)
+    label(ax, 55, 43, "The memo used all eight calls", 33, bold=True)
+    label(ax, 1544, 58, "SINGLE TASK   /   LOCAL DIAGNOSTIC", 14, TEAL, bold=True, align="right")
+    label(ax, 58, 112, "Gemma 3 4B wrote the memo and graded it in a separate step.", 19)
+    ax.plot([58, 1542], [167, 167], color="#b6c9c2", lw=1)
+
+    label(ax, 58, 208, "Model calls by role", 20, bold=True)
+    for i, (role, caption) in enumerate(roles.items()):
+        y, n = 279 + i * 76, record["role_calls"][role]
+        label(ax, 58, y + 5, caption, 17)
+        for j in range(n):
+            ax.barh(y + 20, 80, left=303 + j * 89, height=40, color=TEAL, edgecolor="none")
+        label(ax, 312 + n * 89, y + 4, str(n), 18, bold=True)
+    label(ax, 58, 518, "No call reached the Reviewer role.", 17, TEAL, bold=True)
+    label(ax, 58, 575, "Each block represents one call. The separate\nrubric judge is outside the agent’s budget.", 16)
+    ax.plot([831, 831], [207, 646], color="#b6c9c2", lw=1)
+
+    label(ax, 884, 208, "What reached the evaluator", 20, bold=True)
+    label(ax, 884, 275, f"{memo['bytes']:,} bytes of plain text", 21, REPAIR, bold=True)
+    label(ax, 884, 328, "The file ended in .docx but lacked the ZIP\npackage required for a Word document.", 16)
+    label(ax, 884, 424, "Both checks requested a repair.", 18, bold=True)
+    label(ax, 884, 471, "Neither verified a changed file.", 16)
+    panel(ax, 884, 541, 660, 105, INK, INK)
+    label(ax, 913, 573, "Local rubric score", 19, PAPER, bold=True)
+    label(ax, 1513, 565, f"{record['score']:.3f} / 1", 25, MINT, bold=True, align="right")
+    fig.savefig(HERE / "memo-diagnostic.png", dpi=120)
     plt.close(fig)
 
 
@@ -154,4 +198,5 @@ def cover():
 if __name__ == "__main__":
     HERE.mkdir(exist_ok=True)
     architecture()
+    memo_diagnostic()
     cover()

@@ -6,7 +6,9 @@ Development SHA · `729e278351c1439a036cae7480acb125489ef599` · [Atlas reposito
 
 We ran `fire-test-validation-memo` as a separate diagnostic for Physical-Engineering’s Last Exam (PLE). Gemma 3 4B drafted the answer and also served as the local rubric judge (`JUDGE_MODEL=atlas-ple-gemma`). The evaluator recorded 0.302885. This score cannot tell us how a different judge would assess the memo or whether an engineer could use it.
 
-The trace shows how Atlas spent its eight calls. Intake used one, Drawing two and Spreadsheet five. The final message recorded the ZIP error twice. Both checks requested corrections, but the harness recorded no recheck of a changed file before running out of calls. The run used 36,940 input and 5,161 output tokens in 161 seconds. [Diagnostic evidence](https://github.com/ab-naidu/Atlas/blob/main/research/evidence/729e278-memo.json)
+![Memo diagnostic showing one Intake call, two Drawing calls, five Spreadsheet calls and no verified repair](figures/memo-diagnostic.png)
+
+The agent spent its eight calls before a reviewer could see the file. The final message recorded the ZIP error twice. Both checks requested corrections, but the harness recorded no recheck of a changed file. The run used 36,940 input and 5,161 output tokens in 161 seconds. [Diagnostic evidence](https://github.com/ab-naidu/Atlas/blob/main/research/evidence/729e278-memo.json)
 
 A previous cooling study showed the opposite failure. **The agent delivered eight files and scored 0.000 out of 1.000.** All three workbooks opened, yet the official verifier found no usable sheet data for either site. Nine of 18 worksheets contained just one populated row. We now ask three questions in order. Can the recipient open the file? Does it contain the requested evidence? Do the numbers support the decision?
 
@@ -42,9 +44,9 @@ The verifier identified missing or empty sheet data without pinpointing the resp
 
 ## How the six roles share evidence
 
-![Atlas Caliper workflow from intake to saved-file checks, review and repair](figures/architecture.png)
+![Atlas Caliper workflow with six roles, a Python file check and a shared call budget](figures/architecture.png)
 
-*Figure 1. One language model serves six roles. Python routes each turn and checks saved outputs.*
+*Figure 1. The verified workflow for a multi-step task. Python checks saved outputs before the Reviewer sees them.*
 
 **We built one agent with six roles sharing a single call budget.** Only the roles needed for a task run. A specialist can return to an earlier step when evidence changes.
 
@@ -61,7 +63,7 @@ The Python controller keeps a per-task record in memory. Each worker sees the br
 
 When the worker proposes completion, the harness reopens declared files, checks their declared structure and repeats registered numerical comparisons. For example, our scripted regression reads four 2.5-metre conduit segments from a CSV. The worker initially saves 10 centimetres in a JSON file. The checker converts the expected 10 metres into 1,000 centimetres, detects the mismatch, and reads back the corrected value after repair. This test exercises the handoff with known inputs. A mistaken transcription from a drawing could still pass arithmetic checks if every later calculation reused it. [Regression test](https://github.com/ab-naidu/Atlas/blob/main/tests/test_harness.py)
 
-At a 12-call cap the verified policy reserves three calls for the final stages. That leaves less time to explore. If the worker never saves a usable first version, the reviewer has little to improve.
+With four calls, Atlas initially holds back two for review and repairs. With eight, it holds back three. If a file fails inspection, the worker can use the remaining calls to fix it. A reserve cannot guarantee a review.
 
 ## What the cooling pilot cost
 

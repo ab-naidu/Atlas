@@ -23,8 +23,9 @@ async function checkLayout(page) {
   })
   assert.deepEqual(overflow, [], 'Content overflows the viewport or its container')
   const figures = page.getByRole('img')
-  assert.equal(await figures.count(), 2)
-  for (const [index, label] of [/Atlas Caliper/, /workflow/i].entries()) {
+  assert.equal(await figures.count(), 3)
+  const labels = [/Atlas Caliper/, /Memo diagnostic.*no verified repair/i, /workflow.*six roles.*Python/i]
+  for (const [index, label] of labels.entries()) {
     const image = figures.nth(index)
     assert.match(await image.getAttribute('alt'), label)
     assert.ok(await image.isVisible())
@@ -43,6 +44,10 @@ async function checkEvidence(page, t) {
   assert.ok(text.includes(memo.score.toFixed(6)))
   assert.ok(text.includes(memo.memo.bytes.toLocaleString('en-US') + ' bytes'))
   assert.equal(memo.memo.zip_container, false)
+  assert.deepEqual(memo.role_calls, { intake: 1, drawing: 2, spreadsheet: 5 })
+  assert.equal(memo.counts.calls, memo.cap)
+  assert.equal(memo.counts.changed_file_rechecks, 0)
+  assert.match(text, /With four calls, Atlas initially holds back two.*With eight, it holds back three/)
   assert.equal(memo.memo.matches_both_verifier_copies, true)
   assert.ok(text.includes('JUDGE_MODEL=' + memo.judge))
   assert.ok(text.includes('The memo diagnostic above is excluded.'))

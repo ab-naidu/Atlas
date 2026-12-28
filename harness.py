@@ -410,6 +410,11 @@ class Project:
 For design alternatives, identify the latest effective amendments and per-asset limits before choosing.
 Keep annual allocations separate from peaks. Check the baseline, construction delay, service period,
 price basis, dated escalation tables and replacement credits before comparing life-cycle costs.
+For a constant nominal growth rate on a base-date price, reconcile the saved present-worth factor
+using method="uniform_series_factor" in place of formula. Supply inputs first_year and last_year
+(inclusive end-of-year indexes from base, dimensionless), nominal_growth, inflation and real_discount
+(dimensionless fractions or percent). Use a dimensionless target. Escalation runs from the base date,
+even when payments start later. Use dated tables directly for nonuniform rates.
 rank_options: source, objective (metric name), direction (min or max), constraints (list of
 {name, op: <= or >=, bound: number, source}), options (list of {id, values: {metric: number}}).
 Use one unit per metric including bounds. Rank separately per asset. Resolve ties and missing values.

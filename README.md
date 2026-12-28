@@ -90,6 +90,12 @@ For a spreadsheet, include `saved` to register those same bounds before writing 
 
 In this example B meets the limit. A workbook reporting 8.5 thousand gallons per year leaves 500 gallons per year of headroom. Ranking alone is advisory. Only mapped constraints are rechecked on disk. The author and reviewer must still verify source applicability, model inputs, the chosen alternative and its objective. Use [the integration tests](tests/test_feasibility_flow.py) to reproduce rejection and repair. Inspect `rankings`, `options_rejected`, `options_incomplete`, `resource_limits` and `resource_status` in the run log. An inactive check provides no evidence of compliance.
 
+### Verify deferred operating costs
+
+For a constant annual rate, use `reconcile` with `method` set to `uniform_series_factor` in place of `formula`. Compare the saved dimensionless factor with a [year-by-year calculation](present_worth.py). The five inputs are `first_year`, `last_year`, `nominal_growth`, `inflation` and `real_discount`. Each input needs a file reference or a cited value. Use dimensionless year indexes and specify rates as dimensionless fractions or percentages. Year zero is the price base. For two years of construction followed by three service years, include payments in years 3, 4 and 5. Both escalation and discounting run from year zero.
+
+The method assumes end-of-year payments and the same annual quantity measured at base-date prices. Changing rates, dated price indices and replacement or salvage costs require separate calculations. Review the period, price basis and quantities independently.
+
 ## Run tests
 
 ```sh

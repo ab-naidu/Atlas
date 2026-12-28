@@ -183,6 +183,27 @@ def formula(expression, quantities):
     return evaluate(root.body)
 
 
+def _series_prediction(spec, values):
+    """Accept only explicit, dimensionless rates and base-date year indexes."""
+    from present_worth import uniform_series_factor
+
+    if spec["method"] != "uniform_series_factor" or "formula" in spec:
+        raise ValueError("Choose one supported calculation method or an arithmetic formula.")
+    years = {"first_year", "last_year"}
+    rates = {"nominal_growth", "inflation", "real_discount"}
+    if set(values) != years | rates or spec["target"]["unit"] != "dimensionless":
+        raise ValueError("Supply all five series inputs and a dimensionless factor target.")
+    args = {}
+    for name, ref in spec["inputs"].items():
+        if "path" not in ref and (not isinstance(ref.get("source"), str) or not ref["source"].strip()):
+            raise ValueError("Cite the basis for each series input.")
+        allowed = {"dimensionless"} if name in years else {"dimensionless", "percent", "%"}
+        if ref["unit"] not in allowed:
+            raise ValueError("Year indexes are dimensionless. Use fractions or explicit percent for rates.")
+        args[name] = values[name].to("dimensionless").magnitude
+    return units().Quantity(uniform_series_factor(**args), "dimensionless")
+
+
 def reconcile(spec, files):
     """Tolerance is absolute in the target unit plus a fraction of the prediction."""
     try:
@@ -194,7 +215,8 @@ def reconcile(spec, files):
         if not bindings or len(bindings) > 12:
             raise ValueError("Supply 1 to 12 named inputs.")
         values = {key: numeric_value(ref, files) for key, ref in bindings.items()}
-        prediction = formula(spec["formula"], values)
+        prediction = (_series_prediction(spec, values) if "method" in spec
+                      else formula(spec["formula"], values))
         expected = units().Quantity(prediction).to(actual.units).magnitude
         if not math.isfinite(expected):
             raise ValueError("The formula must produce a finite result.")
@@ -204,6 +226,8 @@ def reconcile(spec, files):
             raise ValueError("Tolerances must be finite and non-negative.")
         residual = actual.magnitude - expected
         limit = absolute + relative * abs(expected)
+        if not math.isfinite(limit) or not math.isfinite(residual):
+            raise ValueError("The calculated tolerance and residual must be finite.")
         return {"status": "pass" if abs(residual) <= limit else "mismatch",
                 "target": target, "expected": expected, "observed": actual.magnitude,
                 "residual": residual, "tolerance": limit, "units": str(actual.units)}

@@ -1,4 +1,12 @@
-# Atlas competition audit · December 27, 2026
+# Atlas competition audit
+
+## Draft status on December 28, 2026
+
+**Keep the writeup in draft.** The [current kit](https://github.com/google-research/ple/tree/40357c967e22240509792623c54ffd4a61e044d3) and the earlier `5cf736f8` kit share the same 29 public task IDs and normalized manifest digest. Both support Gemini 4 Neon. The [sponsored check](https://github.com/google-research/ple/blob/40357c967e22240509792623c54ffd4a61e044d3/kit/README.md#L114-L152) still needs `MODEL_PROXY_URL` and `MODEL_PROXY_KEY`. No passing sponsored smoke test has been recorded.
+
+The [local Gemma tests](evaluation-41836f9.md) scored zero on the same cooling task in all three conditions. Structured recovery reached two preflight checks. Both failed. The offline ZIP audit used no grader. Outstanding evidence includes accepted development artifacts, two models measured on all 29 tasks with a common judge, score versus cost across budgets and an annotated failure breakdown. Run the [offline draft check](README.md#check-the-draft-offline) and verify the release commit and gallery separately.
+
+## Historical review on December 27, 2026
 
 | Severity | Finding at the published development commit | Evidence needed to close it |
 | --- | --- | --- |

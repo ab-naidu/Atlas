@@ -36,7 +36,7 @@
 </svg>Atlas <span>Caliper</span></div>
 <nav aria-label="Workspace">
 <button id="reviewNav" aria-current="page"><svg class="icon"><use href="#review"/></svg>Review</button>
-<button id="agentsNav"><svg class="icon"><use href="#network"/></svg>Agents <span>6</span></button>
+<button id="agentsNav"><svg class="icon"><use href="#network"/></svg>Roles <span>6</span></button>
 <button id="historyNav"><svg class="icon"><use href="#past"/></svg>History</button>
 <button id="benchNav"><svg class="icon"><use href="#chart"/></svg>Benchmarks</button>
 </nav>
@@ -86,7 +86,7 @@
 </div></div>
 <div id="workspaceFlow">
 <div class="map-board">
-<div class="map-head"><h2>6 roles · 1 shared review</h2><div id="agentRun" role="status"></div></div>
+<div class="map-head"><h2>Six roles · One shared review</h2><div id="agentRun" role="status"></div></div>
 <p id="agentSource"></p>
 <div id="agentFlow" role="group" aria-label="Inspect a role"></div>
 <p class="map-caption">Select a role to see its inputs, output and next step. Arrows show the order of execution.</p>
@@ -107,12 +107,12 @@
 </div>
 <div id="pleFlow" hidden>
 <div class="map-board">
-<div class="map-head"><h2>6 available roles · 1 model</h2><span>Architecture guide</span></div>
-<p>PLE routes each task to the specialists it needs. A role may run repeatedly or be skipped.</p>
+<div class="map-head"><h2>One agent · Six roles</h2><span>Architecture guide</span></div>
+<p>One model takes on different roles as needed. Python selects the next role and passes evidence through a shared task record. A role can repeat or be skipped.</p>
 <div class="ple-route">
 <div><strong>Intake</strong><small>Brief &amp; deliverables</small></div>
 <b aria-hidden="true">→</b>
-<div><strong>Choose a worker</strong><span>General · Spreadsheet<br>Drawing · App</span></div>
+<div><strong>Choose a role</strong><span>General engineering · Spreadsheet<br>Drawing · Project app</span></div>
 <b aria-hidden="true">→</b>
 <div><strong>Python checks</strong><small>Saved files &amp; limits</small></div>
 <b aria-hidden="true">→</b>

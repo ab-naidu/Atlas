@@ -9,6 +9,7 @@ Atlas Caliper checks engineering deliverables against a project brief and the nu
 | Use my own schedules, configure an approved model or understand report retention | [Workspace guide](deploy/workspace/README.md) |
 | See all six roles and how they connect | [Agent map](qa/agent-map.png) · [Roles and handoffs](KT.md#how-many-agents-run) · [Storage](KT.md#what-survives-over-time) |
 | Try the self-hosted review tool on a sample project | [Customer onboarding](deploy/README.md) · [Deployment and risk review](research/production.md) |
+| Validate a batch deployment | [Run the Docker acceptance checks](deploy/README.md#verify-a-frozen-batch-image) · [Verify the approved input fingerprint](deploy/README.md#bind-a-batch-job-to-an-approved-snapshot) |
 | Reproduce the PLE research or evaluate the agent | [Study guide](research/README.md) · [Competition audit](research/competition-audit.md) · [Draft writeup](research/writeup.md) |
 | Run browser QA or inspect a local preview | [Playwright guide](qa/README.md) |
 
@@ -27,7 +28,7 @@ uv run --python 3.12 --with-requirements requirements.txt python Atlas.py
 ```
 
 1. Open **Findings**. Row P-02 lists 54 cm. Three 1.8 m sections require 540 cm. The entire schedule totals 23 m, within the 25 m limit.
-2. Select **Agents 6** in the top navigation. Choose **General engineering** to see the 54 cm discrepancy. Select **App & corrections**, then **Reviewer** to follow the proposed change through the shared record. Toggle **PLE competition** to see how the research harness chooses specialists and repeats checks.
+2. Select **Roles 6** in the top navigation. Choose **General engineering** to see the 54 cm discrepancy. Select **App & corrections**, then **Reviewer** to follow the proposed change through the shared record. Toggle **PLE competition** to see how the research harness chooses specialists and repeats checks.
 3. Return to **Review** and inspect **Activity** for the events and **Evidence** for rows and fingerprints. Select **Download ZIP** to keep the report, audit JSON, check table and verified proposal.
 4. Select **Recheck copy** to run all five checks on the proposed CSV. Use **View original review** to trace the correction. Try **Examples** for power and mass or **New project** for a trusted file.
 
@@ -41,7 +42,7 @@ With LM Studio, its `lms` CLI and `google/gemma-3-4b` already installed, launch 
 python Atlas.py --lm-studio
 ```
 
-Select **Gemma 3 4B · Local AI** under **Review mode**, consent to the review and click **Run review**. Open **Agents** or **Activity** to inspect accepted observations, selected findings and token counts. The first automatic example still uses Python only. This launch option uses no cloud API key. [Setup and limits](deploy/workspace/README.md#local-gemma) · [Measured synthetic comparison](qa/local-gemma.md)
+Select **Gemma 3 4B · Local AI** under **Review mode**, consent to the review and click **Run review**. Open **Roles** or **Activity** to inspect accepted observations, selected findings and token counts. The first automatic example still uses Python only. This launch option uses no cloud API key. [Setup and limits](deploy/workspace/README.md#local-gemma) · [Measured synthetic comparison](qa/local-gemma.md)
 
 ![Atlas engineering workspace showing the P-02 discrepancy, checked length limit and recheck action](qa/workspace-preview.png)
 
@@ -74,7 +75,7 @@ The [original cooling pilot](research/cooling-pilot.md) received **0.000 on one 
 
 ![Atlas Caliper architecture](research/figures/architecture.png)
 
-One model handles six roles in sequence. Intake records the brief and requested paths. Spreadsheet, drawing, app and general workers can hand off to one another. A reviewer receives a fresh conversation with source notes, observed evidence and the candidate conclusion. A deterministic Python verifier checks the declared files before review. It can reject missing columns inside a ZIP, flag stale caches in supported formulas, or compare a saved value with a separate calculation using Pint. PDF regions, text DXF inventories and IFC bounding boxes provide drawing evidence. Bounding boxes screen for possible overlaps. Detailed geometric and regulatory interpretation still requires additional work.
+**Atlas Caliper is one agent with six roles.** Python routes one model through the roles a task needs. Intake records the brief and requested paths. Spreadsheet, drawing, app and general workers can hand off to one another. A reviewer receives a fresh conversation with source notes, observed evidence and the candidate conclusion. A deterministic Python verifier checks the declared files before review. It can reject missing columns inside a ZIP, flag stale caches in supported formulas, or compare a saved value with a separate calculation using Pint. PDF regions, text DXF inventories and IFC bounding boxes provide drawing evidence. Bounding boxes screen for possible overlaps. Detailed geometric and regulatory interpretation still requires additional work.
 
 The default competition cap is 64 requests. Verified mode reserves three at caps of six or more and two at caps of four or five. Provider-reported usage above the token threshold stops subsequent requests. A provider or gateway must enforce any monetary ceiling. The reviewer uses the same model and can share its mistakes.
 

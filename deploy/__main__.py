@@ -5,10 +5,11 @@ from datetime import datetime, timezone
 from hashlib import sha256
 from html import escape
 import json
+import os
 from pathlib import Path
 import shutil
 import sys
-from tempfile import mkdtemp
+from tempfile import TemporaryDirectory, mkdtemp
 
 from deploy.history import SCHEMA, compare, decode, project_tag
 from deploy.verify import verify
@@ -36,6 +37,8 @@ def render(report):
         items.append(f'<article><h3>{show(report["stage"])} could not be verified</h3>'
                      '<p>Inspect the plan, filenames, required headings, data rows and formula caches.</p></article>')
     files = "".join(f"<li>{show(name)}<code>{digest}</code></li>" for name, digest in report["files"].items())
+    approval = (f'<li>Approved snapshot · {show(report["approved_files"])} project files'
+                f'<code>{show(report["approved_digest"])}</code></li>' if "approved_digest" in report else "")
     advice = (f'<h2>Suggested review steps</h2><p class="advice">{show(report["advice"])}</p>'
               if "advice" in report else "")
     return f"""<!doctype html>
@@ -58,7 +61,7 @@ ul{{list-style:none;padding:0}}li{{margin:12px 0}}code{{display:block;color:#426
 <header><b>Atlas Caliper</b><small>Engineering review &nbsp; / &nbsp; {report["utc"]}</small></header>
 <h1>{title}</h1><strong>Human review required</strong><p>{message}</p>
 <h2>Evidence</h2>{''.join(items)}{advice}<h2>Input fingerprints</h2>
-<ul><li>Check plan<code>{show(report.get('plan_sha256','Unavailable'))}</code></li>{files}</ul>
+<ul>{approval}<li>Check plan<code>{show(report.get('plan_sha256','Unavailable'))}</code></li>{files}</ul>
 <footer><span>Limited to the declared checks</span><span>Advisory model · {show(report['advisor'])}</span></footer>
 </main></body></html>"""
 
@@ -69,22 +72,59 @@ def read_plan(path):
     return path.read_bytes()
 
 
-def create_report(project, plan_path, output, *, request_advice=False, project_id=None):
-    output = output.resolve()
-    project = project.resolve()
-    if output == project or project in output.parents or plan_path.resolve().is_relative_to(project):
+def _publish(report, output):
+    """Prepare both files privately. The final JSON rename is the completion marker."""
+    with TemporaryDirectory(dir=output, prefix=".staging-") as staging:
+        folder = Path(staging)
+        for name, text in (("report.html", render(report)),
+                           ("report.json", json.dumps(report, indent=2, allow_nan=False) + "\n")):
+            with (folder / name).open("x", encoding="utf-8") as stream:
+                stream.write(text)
+                stream.flush()
+                os.fsync(stream.fileno())
+        os.replace(folder / "report.html", output / "report.html")
+        try:
+            os.replace(folder / "report.json", output / "report.json")
+        except BaseException:
+            (output / "report.html").unlink(missing_ok=True)
+            raise
+
+
+def _evaluate(project, plan, report):
+    report["stage"] = "Check plan"
+    report["plan_sha256"] = sha256(plan).hexdigest()
+    return verify(project, decode(plan), evidence=report)
+
+
+def create_report(project, plan_path, output, *, request_advice=False, project_id=None, approved_digest=None):
+    try:
+        output = output.resolve()
+        resolved_project = project.resolve()
+        resolved_plan = plan_path.resolve()
+    except RuntimeError as exc:
+        raise ValueError("Cannot resolve linked paths") from exc
+    if output.is_relative_to(resolved_project) or resolved_plan.is_relative_to(resolved_project):
         raise ValueError("Separate the project, plan and report")
-    if project_id is not None:
+    if project_id is not None or approved_digest is not None:
         project_id = project_tag(project_id)
+    if approved_digest is not None:
+        from deploy.approval import require_digest, snapshot
+        require_digest(approved_digest)
     output.mkdir(mode=0o700, parents=True, exist_ok=False)
     report = {"schema": SCHEMA, "project_id": project_id,
               "utc": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
               "status": "hold", "files": {}, "results": [], "stage": "Check plan",
               "human_review_required": True, "advisor": "off"}
     try:
-        plan = read_plan(plan_path)
-        report["plan_sha256"] = sha256(plan).hexdigest()
-        summary = verify(project, decode(plan), evidence=report)
+        if approved_digest is None:
+            summary = _evaluate(resolved_project, read_plan(plan_path), report)
+        else:
+            report["stage"] = "Snapshot approval"
+            with snapshot(project, plan_path, project_id) as captured:
+                if captured.digest != approved_digest:
+                    raise ValueError("Snapshot does not match approval")
+                report.update(approved_digest=captured.digest, approved_files=captured.file_count)
+                summary = _evaluate(captured.project, captured.plan, report)
         report.update(summary)
         report.pop("stage")
     except Exception as exc:
@@ -98,15 +138,13 @@ def create_report(project, plan_path, output, *, request_advice=False, project_i
             report["advisor"] = "unavailable"
             report["status"] = "hold"
             report["advice"] = "Requested advice was unavailable. Verify the gateway configuration and review manually."
-    payload = json.dumps(report, indent=2, allow_nan=False)
-    (output / "report.json").write_text(payload + "\n", encoding="utf-8")
-    (output / "report.html").write_text(render(report), encoding="utf-8")
+    _publish(report, output)
     return report
 
 
 def review(args):
     report = create_report(args.project, args.plan, args.out, request_advice=args.advise,
-                           project_id=args.project_id)
+                           project_id=args.project_id, approved_digest=args.approved_digest)
     print(json.dumps({"status": report["status"], "human_review_required": True, "advisor": report["advisor"]}))
     return 0 if report["status"] == "checked" else 1
 
@@ -167,11 +205,16 @@ def main(argv=None):
                            help="offer an installed Gemma 3 4B model through local LM Studio")
     init = sub.add_parser("init", help="copy a synthetic project and check plan to a new directory")
     init.add_argument("destination", type=Path)
+    fingerprint = sub.add_parser("fingerprint", help="hash a project ID, complete file inventory and plan offline")
+    fingerprint.add_argument("--project", type=Path, required=True)
+    fingerprint.add_argument("--plan", type=Path, required=True)
+    fingerprint.add_argument("--project-id", required=True)
     run = sub.add_parser("review", help="check a read-only project and create a new private report directory")
     run.add_argument("--project", type=Path, required=True)
     run.add_argument("--plan", type=Path, required=True)
     run.add_argument("--out", type=Path, required=True)
     run.add_argument("--project-id", help="optional stable non-secret project ID for comparing revisions")
+    run.add_argument("--approved-digest", help="require a separately approved SHA-256 fingerprint and --project-id")
     run.add_argument("--advise", action="store_true", help="request optional advice via the approved HTTPS gateway")
     diff = sub.add_parser("compare", help="compare completed report files with the same project ID and plan")
     diff.add_argument("--before", type=Path, required=True, help="earlier report.json")
@@ -217,12 +260,27 @@ def main(argv=None):
             shutil.copytree(Path(__file__).with_name("example"), args.destination)
             print("Created project/ and policy/checks.json. Use review to check the example.")
             return 0
+        if args.command == "fingerprint":
+            from deploy.approval import snapshot
+            with snapshot(args.project, args.plan, args.project_id) as captured:
+                digest = captured.digest
+            print(digest)
+            return 0
+        if args.approved_digest is not None:
+            from deploy.approval import require_digest
+            try:
+                project_tag(args.project_id)
+                require_digest(args.approved_digest)
+            except ValueError:
+                parser.exit(2, "Provide a valid project ID and a 64-character lowercase SHA-256 fingerprint.\n")
         return review(args)
     except FileExistsError:
         if args.command == "demo":
             parser.exit(2, "Choose a writable parent directory for --out. Existing files are preserved.\n")
         parser.exit(2, "Destination exists. Choose a new directory to preserve prior evidence.\n")
     except (OSError, ValueError):
+        if args.command == "fingerprint":
+            parser.exit(2, "Check the project ID, snapshot limits, regular files and separate plan.\n")
         if args.command == "demo":
             parser.exit(2, "Check the bundled examples and use --out with a writable parent directory.\n")
         parser.exit(2, "Use readable inputs and separate plan and output paths outside the project. "

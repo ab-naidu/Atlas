@@ -1,4 +1,4 @@
-Development SHA · `e915df46e5d652ae6c8c135420b65a73905b0b0a` · [Atlas repository](https://github.com/ab-naidu/Atlas)
+Development SHA · `dc46d6ff8c3af5c3f8c74e2927e55a0431dcb571` · [Atlas repository](https://github.com/ab-naidu/Atlas)
 
 # Atlas Caliper — Four reads of a cooling study, zero gradable items
 
@@ -36,17 +36,28 @@ We added a check that counts populated rows and flags a single row of text label
 
 The verifier identified missing or empty sheet data without pinpointing the responsible sheet or parser behavior. Our replay found leads for inspection. Establishing the cause requires changing the suspect output and rerunning the official grader under controlled conditions. The original score still stands. [Pilot measurements and conditions](https://github.com/ab-naidu/Atlas/blob/main/research/cooling-pilot.md)
 
-## How the revised harness handles a handoff
+## How the six roles share evidence
 
 ![Atlas Caliper workflow from intake to saved-file checks, review and repair](figures/architecture.png)
 
-*Figure 1. One model handles several roles in sequence. Python checks the declared outputs before the reviewer spends a model call.*
+*Figure 1. One language model serves six roles. Python routes each turn and checks saved outputs.*
 
-At intake, the worker records the requested paths and acceptance criteria. Where the brief specifies a table, it can also record the archive member, sheet, column names and minimum data rows. The worker routes subsequent turns to spreadsheet, drawing or project-app specialists. These roles share the brief, source notes and output list. Keeping the source next to the value helps a later turn recover the evidence when older tool responses drop out of context.
+**We built one agent with six roles sharing a single call budget.** Only the roles needed for a task run. A specialist can return to an earlier step when evidence changes.
+
+| Role | What it does and passes forward |
+| --- | --- |
+| Intake | Turns the brief into required files, acceptance criteria and a first assignment. |
+| Drawing | Locates the governing revision, page and callout. Records the value, units and source. |
+| Spreadsheet | Uses those inputs to populate required sheets and records formulas, columns and output paths. |
+| Project app | Reads the current project record, makes a requested change and reads it back for confirmation. |
+| General engineering | Resolves remaining constraints, compares options and assembles the deliverable. |
+| Reviewer | Examines reopened files and check results in a fresh conversation. Returns a verdict or a specific repair request. |
+
+The Python controller keeps a per-task record in memory. Each worker sees the brief, requirements, source notes, output paths and recent tool results. For example, Drawing can record a flow limit with its source, Spreadsheet can use it in a pump comparison, and General engineering can reject an infeasible option. The reviewer sees the original brief, selected observations, independent checks and the author’s claims without inheriting the full drafting conversation. A failed check goes back to the worker. The verifier reopens the repaired file. The next task starts with a new record.
 
 When the worker proposes completion, the harness reopens declared files, checks their declared structure and repeats registered numerical comparisons. For example, our scripted regression reads four 2.5-metre conduit segments from a CSV. The worker initially saves 10 centimetres in a JSON file. The checker converts the expected 10 metres into 1,000 centimetres, detects the mismatch, and reads back the corrected value after repair. This test exercises the handoff with known inputs. A mistaken transcription from a drawing could still pass arithmetic checks if every later calculation reused it. [Regression test](https://github.com/ab-naidu/Atlas/blob/main/tests/test_harness.py)
 
-For substantive work, a fresh conversation with the same model reviews the brief, tool observations and author’s claims. The reviewer can inspect additional evidence and request a specific correction. At a 12-call cap the revised policy reserves three requests for the final stages. The intent is to leave time for a verdict, a correction and a second look. A slow tool or an exhausted token budget can still end the session first. That leaves fewer opportunities to explore source material. If the worker has yet to produce a useful first version, reaching review earlier may reduce the score. This trade-off motivates the comparison below.
+At a 12-call cap the verified policy reserves three calls for the final stages. That leaves less time to explore. If the worker never saves a usable first version, the reviewer has little to improve.
 
 ## What the pilot cost
 
@@ -54,16 +65,23 @@ The text-only OpenAI GPT-6.1 Terra pilot took 206 seconds. The provider reported
 
 We ran the pilot at isolated revision `b3be1fc78574c4edbc1f6543ff84f76b117fa074`, with a spending guard and a local WSL networking adjustment. The official kit revision began with `5cf736f8` and the public dataset revision with `cff3e546`. The worksheet replay and revised routing policy came later. [Reproduction details](https://github.com/ab-naidu/Atlas/blob/main/research/cooling-pilot.md#budget-and-reproducibility)
 
-## Will review pay for itself across models?
+## What changed when we tested a smaller model?
 
 | Model | Condition | Tasks scored | Call limit | Score | Input + output tokens |
 | --- | --- | ---: | ---: | ---: | ---: |
 | GPT-6.1 Terra | Earlier pilot | 1 | 12 | 0.000 | 196,553 |
+| Gemma 3 4B | Baseline | 1 | 8 | 0.000 | 28,343 |
+| Gemma 3 4B | Verified | 1 | 8 | 0.000 | 40,263 |
+| Gemma 3 4B | Structured recovery | 1 | 8 | 0.000 | 97,533 |
 | Gemini 4 Neon | Planned baseline and verified | 0 | 32 | Pending | Pending |
 | GPT-OSS 120B | Planned baseline and verified | 0 | 32 | Pending | Pending |
 
-For each family we plan to compare the same 29 development tasks with the same judge, dataset and evaluator revisions. The baseline and verified versions share the worker and tools. The verified version adds automatic output checks, reserved capacity and fresh review. Their paired score difference measures the combined policy. To isolate the value of review alone, we would need a separate condition with the file checks enabled and the reviewer disabled.
+All four rows with scores concern the same cooling task. The SHA at the top identifies the public development code. The Gemma experiments used later local revisions, LM Studio, a WSL networking adjustment and the automatic grader on dataset revision `a10b6d1`. No LLM judge was used. Three startup failures were ungraded.
 
-We will examine tasks that improved, tied or regressed for each model. A useful result would show which corrections transferred across families and whether a loss came from shorter drafting time or an incorrect review. For every lost score we will record an evidence location and a primary cause when supported. Ambiguous cases will stay visible in the denominator.
+At `41836f9`, baseline and verified both stopped after three invalid actions. The verified run consumed 11,920 more tokens without reaching a file check. At `6019c72`, we constrained intake and recovery to a JSON schema, used text only and capped replies at 1,200 tokens. The agent used all eight calls in 234 seconds, reached two preflight checks and attempted two repairs. Neither check passed. **Recovering from invalid actions let us observe a later failure without improving the score.** Several settings changed together, so this test cannot isolate the effect of the schema.
 
-For Neon, our proposed competition model, the additional 16- and 64-call runs will show what each increase in effort buys. We will plot measured scores against actual usage and compare adjacent budgets on matched tasks. We would call a step flat only if cost rose and its entire paired 95% bootstrap interval fell within ±0.01 score units. That interval describes variation across tasks. Repeated runs would be needed to estimate model variability. With a single measured point, both the plateau and the remaining performance gains are unresolved. [Experiment design](https://github.com/ab-naidu/Atlas/blob/main/research/README.md)
+Separately, we tested intake on all 29 cached briefs without inference. Twelve tasks listed 16 ZIP paths. Atlas matched all listed paths on eight tasks and one of two on four. It held all 48 synthetic invalid-file cases across the 12 matched paths. These checks measure file handling. They provide no score for the remaining tasks.
+
+## What would justify more compute?
+
+Our next comparison pairs baseline and verified at 32 calls on the same 29 tasks for both planned models, holding the judge and dataset fixed. We will report gains, ties and regressions, including zero scores. For Neon, 16 and 64 calls add two points for a score-versus-cost curve. We will track where each failure occurred and whether review corrected it. A single task cannot establish cross-model transfer or a scaling plateau. [Experiment design](https://github.com/ab-naidu/Atlas/blob/main/research/README.md)

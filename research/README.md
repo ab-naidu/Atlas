@@ -1,5 +1,7 @@
 # Atlas Caliper experiments
 
+Atlas runs one PLE agent with six roles. Intake records the brief. The controller routes work among General engineering, Spreadsheet, Drawing and App. Reviewer receives a fresh view of the evidence. Python checks the actual files.
+
 The study asks whether reopening a saved deliverable and reviewing its evidence recovers more credit than spending the same call allowance on drafting. `baseline` and `verified` share the model, intake, specialist prompts and task tools. The verified condition reserves calls for checks, review and repairs. A paired score change measures this bundle. Attributing the change to any one component requires a separate ablation.
 
 ## Offline audit of the 29 briefs
@@ -97,10 +99,15 @@ uv run python -m kit artifacts "$ENTRY"
 git -C "$ENTRY" status --short
 ```
 
-For a changed harness, generate a fresh run with `uv run python eval/run.py "$ENTRY" --trials 1 --attempts 1 --env-file "$LOCAL_ENV"` from the kit directory. Recheck artifact warnings, missing tasks, secrets and file limits before staging. After review, use the following commands in the selected entry workflow. The smoke test may use model credits.
+For a local development model, import the original export first. In `submission.yaml`, switch only `model_api` to a sponsored model and remove the local `model_base_url`. Leave the exported manifest untouched. Expect a [harness change warning](https://github.com/google-research/ple/blob/40357c967e22240509792623c54ffd4a61e044d3/kit/artifacts.py#L2909-L2926). Changes to code, environment settings or the call cap require fresh measurements for this comparison.
+
+Review artifact warnings, missing tasks, secrets and file limits before staging. The sponsored smoke test uses `MODEL_PROXY_URL` and `MODEL_PROXY_KEY` from the external settings file and may consume credits.
+
+Plan the release note before measurement. Include a dated `KT.md` entry describing the configuration and checks already performed in the source commit used by the study. For publication, use a separate fresh worktree on that source commit's parent, replay the source change with `git cherry-pick --no-commit`, then copy the selected condition's reviewed manifest and exported artifacts into it. Set `ENTRY` to this worktree. This keeps the measured source, including the guide, intact while staging the guide in the release commit. Preserve the original study clone. If the staged guide fails validation or the release differs outside the permitted files, stop and reconcile the candidate before release.
 
 ```bash
-git -C "$ENTRY" add -- artifacts
+git -C "$ENTRY" add -- artifacts submission.yaml KT.md
+(cd "$ENTRY" && python scripts/check_kt.py --staged) || exit 1
 git -C "$ENTRY" commit -m "Record measured PLE development artifacts"
 uv run python -m kit artifacts "$ENTRY"
 uv run python -m kit check "$ENTRY" --env-file "$LOCAL_ENV"
@@ -108,3 +115,14 @@ git -C "$ENTRY" rev-parse HEAD
 ```
 
 The selected clone has a detached HEAD. Ensure the exact checked commit is published to the project repository before referencing its SHA. Include the repository link, judge disclosure, cover, architecture and two measured figures in the draft. [Competition requirements](https://www.kaggle.com/competitions/physical-engineerings-last-exam/overview)
+
+## Check the draft offline
+
+Run from the Atlas repository containing the candidate and measured commits. Use an environment with PyYAML and Pillow. The default draft is `research/writeup.md` and the default SHA is local HEAD. Omit `--study` to list missing evidence before a full report exists.
+
+```bash
+python research/check_release.py --sha "$(git -C "$ENTRY" rev-parse HEAD)" \
+  --study "$STUDY/report" --writeup research/writeup.md
+```
+
+The [checker](check_release.py) compares the first-line SHA, word count, model table and judge disclosure with the local report. It checks paired task coverage, scaling, failure annotations and four PNGs. Exit 1 lists gaps. Exit 0 covers local consistency only. Inspect the original traces, figure contents, published commit, official kit results and Kaggle gallery and Project Links separately. This command never submits a writeup.

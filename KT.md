@@ -30,7 +30,9 @@ uv run --python 3.12 --with-requirements deploy/requirements.lock python -m depl
 
 ## How many agents run
 
-**Open Agents 6** in the top navigation. In the [interactive view](deploy/workspace/README.md#see-how-the-six-roles-connect), select each role to see its input, actual review evidence, output and code location. The **Workspace** view reads the selected report and shows the recorded number of model calls. The **PLE competition** view explains the routing logic. It does not invoke a model or benchmark. Opening the map from History uses the displayed historical record. Returning to Review and opening the map there uses the current job.
+**Atlas Caliper is one agent with six roles.** The competition harness uses one model. The local workspace runs six Python steps and can request help from one model. The batch verifier only runs Python checks.
+
+**Open Roles 6** in the top navigation. In the [interactive view](deploy/workspace/README.md#see-how-the-six-roles-connect), select each role to see its input, actual review evidence, output and code location. The **Workspace** view reads the selected report and shows the recorded number of model calls. The **PLE competition** view explains the routing logic. It does not invoke a model or benchmark. Opening the map from History uses the displayed historical record. Returning to Review and opening the map there uses the current job.
 
 ![Six workspace roles connected through a shared review record](qa/agent-map.png)
 
@@ -57,7 +59,7 @@ In the local Gemma profile, Intake, Drawing and Spreadsheet return structured no
 
 ### PLE competition harness
 
-**One PLE harness uses one configured language model in six sequential roles.** Only the roles needed for a task run. A role is a prompt and a set of responsibilities. They share the same call allowance. The deterministic verifier uses Python. Temporary development assistants and the optional customer checklist assistant are separate from this runtime.
+**One agent uses the same language model for all six roles.** Only the roles needed for a task run. A role is a prompt and a set of responsibilities. They share the same call allowance. The deterministic verifier uses Python. Temporary development assistants and the optional customer checklist assistant are separate from this runtime.
 
 | Role | When it works | What it receives and passes on |
 | --- | --- | --- |
@@ -111,6 +113,8 @@ The verified path checks saved deliverables and may reserve calls for repair and
 
 ### Compare project revisions safely
 
+For an approved batch job, an independent operator runs [fingerprint](deploy/README.md#bind-a-batch-job-to-an-approved-snapshot) on the frozen project, project ID and plan. The supervisor supplies that protected digest to `review --approved-digest`. A mismatch stops the job before document parsing and model use. An unbound demo still runs without this option. The project copy lives in a temporary directory during the command, and the plan stays in memory. The supervisor must secure temporary storage and clean up after interrupted jobs. Atlas publishes the HTML report first and `report.json` last. Require a valid exit status and matching evidence before accepting a report. The operator sets retention for approvals, reports and source snapshots.
+
 Run a separate `review` for each immutable snapshot using the same approved plan and `--project-id site_42`. Store each output in a new authorized location. Use the command below in a source environment with customer dependencies. The two reports are the only history selected for comparison.
 
 ```sh
@@ -137,6 +141,8 @@ Use [atlas.env.example](atlas.env.example) as a template for an external private
 
 ## Evidence and next experiment
 
+- The [structured recovery test](research/evaluation-41836f9.md#follow-up-on-structured-recovery) used eight calls from one local model on the cooling task. It reached two preflight checks, passed neither and scored zero. Use the [offline draft checker](research/README.md#check-the-draft-offline) to list outstanding evidence. The [draft](research/writeup.md) describes one agent with six roles and identifies the public development commit separately from local measurements.
+
 - In **Benchmarks**, read the single-task local Gemma diagnostic separately from historical cooling runs, the offline checks and the six planned study conditions. The [evaluation record](research/evaluation-41836f9.md) pins the tested source, kit and cache. The offline audit registered 12 of 16 listed ZIP paths on 12 tasks. Four tasks had partial coverage. The verifier held all 48 invalid fixtures. Neither the other 17 briefs nor the missing four ZIP paths contributed any file probes. All six study entries passed validation. The planned 174 attempts still require model access, judge configuration and a budget.
 - The historical cooling pilot scored zero. A later single-task diagnostic at `cf45580` recorded 0.328571, failed the hard gate and ended before live review. Neither measures the current release. The earlier [draft](research/writeup.md) must be reconciled with eligible results before submission.
 - A private synthetic replay used eight fictional cases in three orders. Original direct choices were correct on 9/24. Supplying the recorded bounds to the ranker gave 21 correct and three wrong. Checking those same bounds against standardized original lines left 21 correct and held the three errors. Coverage was 87.5%. The replay supplied the relevant lines. It measures consistency, with no evidence yet of live extraction accuracy or a competition gain.
@@ -156,6 +162,14 @@ python scripts/check_kt.py --staged
 The offline test command assumes dependencies have been cached. For first-time setup see [the root instructions](README.md#run-tests) and [Playwright](qa/README.md). Check the exact committed revision in a clean Linux checkout with the official kit before running any paid evaluation.
 
 ## Activity log
+
+### 2026-12-28 Role handoffs, draft evidence and batch validation
+
+- **Agents** Atlas Caliper uses one PLE agent with six roles. Intake records the requirements. Drawing and Spreadsheet collect sources and values. Project app handles tool operations. General engineering assembles the answer. Reviewer checks selected evidence in a fresh conversation. Python coordinates the work and verifies the files.
+- **Activities** Changed the workspace navigation to Roles and documented each handoff in the private writeup. Added an offline release check, optional batch approval, safer report publication, Docker acceptance tests and workspace recovery tests.
+- **Shared context** The competition task record and call budget are unchanged. The local workspace still keeps a separate record per job. The approved batch path binds the project ID, plan and input files to one digest before processing.
+- **Storage and retention** Role context and workspace retention are unchanged. The batch command holds the plan in memory and normally removes its private project copy on exit. Operators keep approvals and completed reports under their retention policy. HTML is written first and JSON last. Local trial logs stay outside the repository.
+- **Checks** Passed 1,272 Python tests, 91 subtests, 45 browser tests and 12 synthetic Docker cases. Windows used simulated link metadata in five tests. Linux rejected a real symbolic link. The private draft retained the six-role table after reload. The local draft check counted 1,916 words including Markdown and flagged missing full-study evidence. The new single-task Gemma test scored zero. No production deployment or competition submission occurred.
 
 ### 2026-12-28 PLE action validation
 

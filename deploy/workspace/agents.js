@@ -183,7 +183,7 @@ export function createAgentMap() {
     get('modelContext').textContent = local ?
       'Local checks run in Python. With consent, one model can add up to one note per role. The reviewer’s request omits earlier notes.' :
       'One model receives the brief, limited role evidence and earlier observations. The reviewer’s request omits prior notes. Flags still count in the final decision.'
-    get('retention').textContent = portable ? 'This file contains a fixed example. Open Agents in the running workspace to inspect your own reviews.' :
+    get('retention').textContent = portable ? 'This file contains a fixed example. Open Roles in the running workspace to inspect your own reviews.' :
       !r ? 'Saving a report is optional. The next project starts with a new record.' :
       r.save ? (r.status==='running'?'Saving requested when the review finishes.':'This report was saved locally. Previews and proposed files are session-only.') :
       'This report is session-only. Download any files you want to keep before stopping the server.'

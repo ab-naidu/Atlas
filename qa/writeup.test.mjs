@@ -42,6 +42,13 @@ async function checkEvidence(page, t) {
   assert.match(text, /scored 0\.000 out of 1\.000/)
   assert.match(text, /186,431 input tokens and 10,122 output tokens/)
   assert.match(text, /zero judge calls/)
+  assert.match(text, /one agent with six roles sharing a single call budget/)
+  assert.match(text, /two preflight checks and attempted two repairs/)
+  assert.match(text, /These checks measure file handling/)
+  const handoffs = await article.locator('table:not(.models) tbody tr td:first-child').allTextContents()
+  for (const role of ['Intake', 'Drawing', 'Spreadsheet', 'Project app', 'General engineering', 'Reviewer']) {
+    assert.ok(handoffs.some(cell => cell.includes(role)), role)
+  }
   const rows = await article.locator('table.models tbody tr').evaluateAll(rows =>
     rows.map(row => [...row.cells].map(cell => {
       const copy = cell.cloneNode(true)
@@ -50,6 +57,9 @@ async function checkEvidence(page, t) {
     })))
   assert.deepEqual(rows, [
     ['GPT-6.1 Terra', 'Earlier pilot', '1', '12', '0.000', (186431 + 10122).toLocaleString('en-US')],
+    ['Gemma 3 4B', 'Baseline', '1', '8', '0.000', '28,343'],
+    ['Gemma 3 4B', 'Verified', '1', '8', '0.000', '40,263'],
+    ['Gemma 3 4B', 'Structured recovery', '1', '8', '0.000', '97,533'],
     ['Gemini 4 Neon', 'Planned baseline and verified', '0', '32', 'Pending', 'Pending'],
     ['GPT-OSS 120B', 'Planned baseline and verified', '0', '32', 'Pending', 'Pending'],
   ], 'Review pilot evidence before changing any measured or planned row')

@@ -62,6 +62,47 @@ printf '%s\n' "$WORK/reports/first/report.html"
 
 Use a non-root shell on native Linux so the owner of the two mounted directories can write reports. The image default UID is 10001. On Windows, Docker Desktop can mount a private NTFS directory with its default user.
 
+## Verify a frozen batch image
+
+Run the following in an unprivileged Linux or WSL shell in a clean checkout. The build needs registry access. The tests run the resulting image by ID on synthetic data with no model credentials, no network, a read-only root, CPU and memory limits, and a private scratch area. They check isolation, file integrity, numerical outcomes, retries, a model outage and recovery. A nonzero exit blocks promotion.
+
+```bash
+set -eu
+umask 077
+RUN=$(mktemp -d)
+docker build --iidfile "$RUN/image.id" -f deploy/Dockerfile .
+IMAGE=$(cat "$RUN/image.id")
+python3 scripts/check_batch.py "$IMAGE" > "$RUN/acceptance.json"
+cat "$RUN/acceptance.json"
+```
+
+Keep the image ID and acceptance record together. Rebuild after any code or dependency change and rerun the check. The [pull request workflow](../.github/workflows/batch.yml) repeats this test. Passing this test validates the synthetic batch cases only.
+
+## Bind a batch job to an approved snapshot
+
+An independent reviewer should verify the source revision, scope, plan and expected quantity before approving its fingerprint. In that trusted context, compute the fingerprint over the **same bytes** that will be staged for the job. Use a non-sensitive project ID.
+
+```sh
+python -m deploy fingerprint --project sample/project --plan sample/policy/checks.json --project-id Plant-11
+```
+
+Keep that lowercase SHA-256 in a separately access-controlled approval record. The record needs its own identity, authorization and audit controls. A digest alone proves no person's identity. Never calculate a fresh expected value inside the job from the files being reviewed.
+
+To run the approved example, use `IMAGE` from the verified build and `WORK` and `flags` from the first Docker review. Supply `APPROVED_DIGEST` through the trusted job configuration. The example writes to a new output directory.
+
+```bash
+docker run "${flags[@]}" --pull never \
+  --mount "type=bind,source=$WORK/sample,target=/in,readonly" \
+  --mount "type=bind,source=$WORK/reports,target=/out" "$IMAGE" \
+  review --project /in/project --plan /in/policy/checks.json \
+  --project-id Plant-11 --approved-digest "${APPROVED_DIGEST:?Missing approved fingerprint}" \
+  --out /out/bound-review
+```
+
+Bound review captures a temporary copy and checks the entire inventory before parsing project data or requesting advice. The fingerprint covers the case-sensitive ID, plan hash and file hashes keyed by relative path. The project may have 1–48 nonempty regular files, up to 16 MiB each and 64 MiB combined, eight nested directories and 128 total entries. The separate plan is limited to 64 KiB. Linked files and directories are rejected. Keep the mounts immutable and use a private output directory for each run.
+
+Exit 0 means the declared checks passed and human review is still required. Exit 1 indicates a hold, including a changed input or plan. Exit 2 indicates a setup or publication error. Treat any other exit, timeout or missing `report.json` as an incomplete job. Atlas publishes HTML first and the complete JSON last. Before accepting results, match `approved_digest`, `approved_files` and the project ID against the approval record. Recover by retrying the trusted image and original approved snapshot into a new directory. Preserve the failed run under the operator's retention policy.
+
 ## Local alternative for trusted sample files
 
 These PowerShell commands run from the repository root with Python 3.12 and uv. Use a fresh working directory for each onboarding exercise.

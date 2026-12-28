@@ -1,0 +1,25 @@
+name: Isolated batch review
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/batch.yml'
+      - 'deploy/**'
+      - 'scripts/check_batch.py'
+      - 'engineering_tools.py'
+      - 'reconciliation.py'
+      - 'present_worth.py'
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build the offline batch tool
+        run: docker build --iidfile "$RUNNER_TEMP/atlas-image" -f deploy/Dockerfile .
+      - name: Check the exact image without project data or API keys
+        run: python3 scripts/check_batch.py "$(cat "$RUNNER_TEMP/atlas-image")"

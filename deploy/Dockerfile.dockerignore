@@ -6,6 +6,7 @@
 deploy/*
 !deploy/verify.py
 !deploy/advisor.py
+!deploy/approval.py
 !deploy/__main__.py
 !deploy/demo_page.py
 !deploy/history.py

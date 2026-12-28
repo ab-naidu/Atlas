@@ -1,6 +1,21 @@
 # Atlas Caliper deployment and risk review
 
-**Decision — use synthetic data for local trials.** A customer pilot needs the controls and evidence below. This document describes a proposed operating model. It makes no certification, compliance, deployment or production readiness claim. Competition scores provide no estimate of field reliability.
+**Decision — the isolated batch image passed synthetic acceptance on one Linux host under WSL.** Real customer workloads still require independent approval and the deployment controls below. The browser workspace is scoped to one trusted operator. The competition harness has different permissions.
+
+## Validation record for 28 December 2026
+
+The [batch acceptance command](../deploy/README.md#verify-a-frozen-batch-image) exercised Docker image `sha256:71a089eeeb5e40d1d60da8b8fd161b8c0935be1a7b676d5e95f04f93fea60550`. The image ran with Python 3.12.16. The local inventory contained 15 Python distributions and 87 system packages. `pip check` passed. This checks dependency consistency only. The package inventory remains outside the repository with the local test records.
+
+| Test area | Observed result |
+| --- | --- |
+| Isolation | Non-root image user 10001, no effective capabilities, no privilege escalation, read-only root and loopback only. The batch image omitted the PLE harness and workspace server. |
+| Input integrity | An independent computation reproduced the fingerprint. The approved example passed. A different project ID, changed plan, extra file, symbolic link or changed source held before evaluation. |
+| Decision integrity | A valid fingerprint with an incorrect quantity produced a mismatch of −990 cm. Requested advice without a configured service held. Both outcomes required human review. |
+| Recovery | A repeated output path was refused. A fresh review after restoring the original bytes reproduced the evidence. Earlier evidence remained unchanged. |
+
+The 12 cases ran against synthetic inputs. Initial builds exposed a non-root startup failure with private source permissions, followed by inaccessible destination directories. The Dockerfile explicitly sets the file and directory modes. [Reproduce the checks](../scripts/check_batch.py) on the actual deployment host and validate newly built images by ID. Do not assume an identical image ID across builders.
+
+The [bound review](../deploy/README.md#bind-a-batch-job-to-an-approved-snapshot) compares an independently supplied digest before processing a private copy of the project. The JSON file is published last. The caller owns the trusted approval channel, read-only mounts, unique output directory and decision to promote completed evidence. Existing unbound reviews are still available for demonstrations. A production supervisor must require the approved digest. The tool cannot authenticate an approver, sign a release or independently establish the correctness of a plan.
 
 ## Scope and trust boundaries
 

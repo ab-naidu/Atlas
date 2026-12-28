@@ -14,7 +14,7 @@ uv run --python 3.12 --with-requirements requirements.txt python Atlas.py
 ```
 
 1. **Findings** should flag P-02. Three lengths of 1.8 m total 540 cm. The sample records 54 cm.
-2. Open **Agents**. Select the six roles to inspect inputs, evidence and handoffs. This first review runs Python checks with **0 model calls**.
+2. Open **Roles**. Select a role to inspect inputs, evidence and handoffs. The **PLE competition** view explains how one agent uses six roles. This first review runs Python checks with **0 model calls**.
 3. Choose **Recheck copy**. The corrected copy should pass all five checks. The original stays on hold. **Download ZIP** exports the selected report.
 4. Press **Ctrl+C** in the terminal before switching modes. Closing the browser leaves the server running.
 
@@ -37,7 +37,7 @@ Choose **2** in the Windows launcher or run the following command.
 uv run --python 3.12 --with-requirements requirements.txt python Atlas.py --lm-studio
 ```
 
-**The automatic example still uses Python only.** Select **Gemma 3 4B · Local AI** under **Review mode**, approve the sample evidence and click **Run review**. In **Agents**, check for six accepted observations. Check the per-role token counts in **Activity**. A completed workflow with skipped observations is only a partial model test. The P-02 discrepancy should remain on hold.
+**The automatic example still uses Python only.** Select **Gemma 3 4B · Local AI** under **Review mode**, approve the sample evidence and click **Run review**. In **Roles**, check for six accepted observations. Check the per-role token counts in **Activity**. A completed workflow with skipped observations is only a partial model test. The P-02 discrepancy should remain on hold.
 
 Intake, Drawing and Spreadsheet summarize evidence. General engineering, App and Reviewer select recorded findings or request human review. Python verifies quantities and controls the final checks. The sample contains no drawings. See the [agent map](qa/agent-map.png) and [context guide](KT.md#how-many-agents-run).
 

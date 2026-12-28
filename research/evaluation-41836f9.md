@@ -36,6 +36,14 @@ The first verified attempt timed out downloading a container dependency. The bas
 
 Both runs stopped with `invalid_turns` after three consecutive rejected actions. Neither recorded a file request, preflight, check or repair. The verified run used 11,920 additional tokens with no score change. The study reader validated both measured scores and generated the paired pilot report. The evaluator processes returned exit code 1 at artifact review. Neither run produced a submission-ready package.
 
-The first failure to address is the action format. Test whether constrained output can produce one valid inspection request and complete a file read on new synthetic tasks before evaluating another cooling trial. Increasing the call cap alone would leave the three-error stop in place. This pair never reached the stage needed to measure the benefit of independent review.
+This pair never reached the stage needed to measure the benefit of independent review. A subsequent constrained intake request read a fictional survey on its first call with zero format errors.
+
+## Follow-up on structured recovery
+
+On the same cooling task we tested source `6019c72046adc2ec2fd2f277e962d68e55465fca` in local condition `e7ca5f442da223b36aabc541e5207dbc0fdb5040`. We kept the local model, eight-call cap, cached task, WSL compatibility adjustment and checks-only grader. We enabled `--structured-turns` in verified mode, used text only and capped replies at 1,200 tokens. The controller requested structured output on four calls. One model supplied all turns.
+
+The study reader validated a score of **0.000** after 234 seconds and 92,301 input plus 5,232 output tokens. We recorded four format errors, 16 file requests, 16 checks, two preflights and two repair attempts. Neither preflight passed. A request count alone cannot establish a successful read. This time the run stopped at the call budget. Artifact review returned exit code 1 because there were no files to accept. No judge model ran.
+
+This run reached a later failure without improving the score. Several settings changed at once. Keep this result separate from the earlier pair in the workspace and the planned 29-task comparisons. The newer public kit `40357c96` retained the same development set. Its local cancellation check with the smoke task disabled reported `ready: false`.
 
 For another run, use the [study guide](README.md) and preserve every startup failure separately. Measure successful action parsing, first file access, first completed deliverable, verifier entry, score and elapsed time before scaling. Keep all scores, including zeros. A one-task comparison cannot establish cross-model generalization, a score versus cost curve or winning odds.

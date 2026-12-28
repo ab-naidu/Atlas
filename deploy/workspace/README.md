@@ -29,13 +29,13 @@ The first installation needs a connection to a package registry. Keep the termin
 
 ## See how the six roles connect
 
-Select **Agents 6** at the top of the workspace or **How the 6 roles work together** below **Run review**. In **History**, open a report and choose **Agents** or use the link in its **Activity** view. Check the project name and short review ID above the diagram. A proposal and its recheck have different IDs.
+Select **Roles 6** at the top of the workspace or **How the 6 roles work together** below **Run review**. In **History**, open a report and choose **Roles** or use the link in its **Activity** view. Check the project name and short review ID above the diagram. A proposal and its recheck have different IDs.
 
 ![Six connected roles with the selected role's calculation and shared record](../../qa/agent-map.png)
 
 Each step shows its state. For example, **No drawings** means the role found no drawing files to inspect. Select any role to see its inputs, what it did, what it passed on and which Python file handled it. **6 of 6 complete** describes workflow progress. The report can still be on hold. **0 model calls** means the local Python workflow handled this review.
 
-Use **PLE competition** to see how the harness can choose or revisit a specialist. The diagram explains the architecture without running an evaluation. Read [the handoff and context guide](../../KT.md#how-many-agents-run) for the full comparison.
+The **PLE competition** view shows one agent with six roles. Python selects the role for each turn, using one model and a shared task record. The diagram explains the architecture without running an evaluation. Read [the handoff and context guide](../../KT.md#how-many-agents-run) for the full comparison.
 
 To share a portable demonstration, generate one HTML file from the built-in pipe example. The script refuses to replace an existing file. The recipient can open the HTML directly in a browser. It contains synthetic evidence only and has no live connection to your reviews.
 
@@ -89,7 +89,7 @@ python Atlas.py --lm-studio
 
 Atlas looks for the installed weights. On a fresh session it loads one model with an 8,192-token context and one prediction at a time, then starts a loopback server on the configured LM Studio port. Allow time for startup. The launch option uses the alias `atlas-caliper-gemma` and ignores externally configured model profiles. It downloads no weights and requires no provider key. If a server is already active, Atlas will only reuse the matching loaded alias. It leaves existing sessions alone. If you control an existing server and want to reuse it, load the installed model there with `lms load google/gemma-3-4b --identifier atlas-caliper-gemma --context-length 8192 --parallel 1`. Ensure that server is private and accessible on loopback.
 
-The default automatic example still runs without a model. Choose **Gemma 3 4B · Local AI** under **Review mode**, authorize the selected evidence and select **Run review**. Open **Agents** to see how many calls returned accepted notes. **Activity** includes per-role input and output tokens. **Download ZIP** includes audit JSON with the selected finding IDs. Closing the browser leaves Atlas running. Press Ctrl+C in the terminal for a normal shutdown. Atlas attempts to stop only the server and model it started. If interrupted during startup or forcibly terminated, check `lms ps` and `lms server status`.
+The default automatic example still runs without a model. Choose **Gemma 3 4B · Local AI** under **Review mode**, authorize the selected evidence and select **Run review**. Open **Roles** to see how many calls returned accepted notes. **Activity** includes per-role input and output tokens. **Download ZIP** includes audit JSON with the selected finding IDs. Closing the browser leaves Atlas running. Press Ctrl+C in the terminal for a normal shutdown. Atlas attempts to stop only the server and model it started. If interrupted during startup or forcibly terminated, check `lms ps` and `lms server status`.
 
 Local Gemma produces short observations for Intake, Drawing and Spreadsheet. Check these against the originals. For General engineering, App and Reviewer it selects a verified finding ID, a summary, or an additional human review request. Atlas renders the quantities from the verifier. A selected finding can still omit other relevant findings, so inspect the entire report. An invalid response stops further model calls and leaves the job on hold. The Python checks continue. Local model logs may have their own retention. See the [three-case comparison](../../qa/local-gemma.md).
 

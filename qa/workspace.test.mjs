@@ -131,6 +131,7 @@ async function exercise(browser, engine, viewport, url) {
                               fullPage: viewport.width === 360, animations: 'disabled' })
     }
 
+    assert.match(await page.locator('#agentsNav').innerText(), /Roles\s*6/i)
     await page.locator('#agentsNav').click()
     const agents = page.locator('#agentsPage')
     await agents.waitFor({ state: 'visible' })
@@ -155,6 +156,8 @@ async function exercise(browser, engine, viewport, url) {
     const pleFlow = agents.locator('#pleFlow')
     await pleFlow.waitFor({ state: 'visible' })
     const roles = await pleFlow.innerText()
+    assert.match(roles, /One agent · Six roles/i)
+    assert.match(roles, /One model takes on different roles/i)
     assert.match(roles, /Intake/)
     assert.match(roles, /Reviewer/)
     await checkWidth(page)
@@ -300,6 +303,7 @@ test('Workspace consent, role handoffs and cost using an isolated loopback fixtu
     const activity = await page.locator('#activity').innerText()
     for (const text of ['6 model calls', '660 tokens', '$0.000720', 'Fixture observation 6'])
       assert.ok(activity.includes(text), text)
+    assert.match(await page.locator('#agentsNav').innerText(), /Roles\s*6/i)
     await page.locator('#agentsNav').click()
     assert.match(await page.locator('#agentRun').innerText(), /\b6 model calls\b/)
   } catch (err) {

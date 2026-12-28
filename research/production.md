@@ -4,6 +4,8 @@
 
 ## Scope and trust boundaries
 
+The optional `web` command is a local synthetic walkthrough. It accepts three numbers and uses the same deterministic calculation on temporary CSVs. It has no customer file import or account system. Keep it on loopback and outside the production image. Closing a tab does not stop the process. End it in the terminal and manage downloads and browser history under local policy. The controls below apply to the batch review job.
+
 The customer runs a batch check of a single project revision. For example, a civil engineer can reconcile survey lengths in metres against an issued quantity in centimetres using an approved conversion and tolerance. The engineer owns the plan, its assumptions, source columns, units and tolerances. A second qualified reviewer checks source revisions, recalculates quantities independently and records the final disposition in the customer's existing system. Atlas cannot authorize construction, certify a design or issue a package.
 
 | Boundary | What the repository implements | What the operator must provide |

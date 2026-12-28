@@ -45,6 +45,10 @@ class Metrics:
     max_calls: int = 0
     token_budget: int = 0
     role_calls: dict[str, int] = field(default_factory=dict)
+    role_path: list[str] = field(default_factory=list)
+    role_actions: dict[str, dict[str, int]] = field(default_factory=dict)
+    cited_checks: int = 0
+    citation_holds: int = 0
     reserve_checks: int = 0
     file_requests: int = 0
     redundant_reads: int = 0
@@ -124,6 +128,8 @@ class Model:
             self.metrics.calls += 1
             counts = self.metrics.role_calls
             counts[self.role] = counts.get(self.role, 0) + 1
+            if not self.metrics.role_path or self.metrics.role_path[-1] != self.role:
+                self.metrics.role_path.append(self.role)
             request = {"model": self.metrics.model, "messages": outgoing,
                        self.limit_field: min(self.output_limit, tokens_left)}
             try:

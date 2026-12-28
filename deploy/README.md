@@ -4,6 +4,36 @@ Use this self-hosted edition to check a declared CSV or Excel table and independ
 
 This edition is for a controlled customer pilot. Its input is an engineer-approved plan and a read-only project snapshot. It cannot author designs, interpret unlisted requirements, perform CAD review or edit project apps. The PLE agent has broader permissions and belongs in the competition sandbox. Review the [release gates and security responsibilities](../research/production.md) before processing real project data.
 
+## Interactive browser sample
+
+Start here when sharing a demo. Extract the interactive ZIP and run `python Atlas.py` using Python 3.11 or 3.12. From a source checkout, use `uv run --python 3.12 --with-requirements deploy/requirements.lock python -m deploy web`. The standalone ZIP bundles the Python dependencies. Only the source command may need to download them. See [the walkthrough](ui/START-HERE.md).
+
+The web command binds a temporary loopback address. Only synthetic length, count and issued total are accepted. No customer files or model credentials are needed. Keep the address private. Use `--no-browser` to print the local address instead of opening a browser. Ctrl+C stops the server. The optional browser download holds one synthetic example. For revision comparisons use full CLI review reports.
+
+## Static reports in the Docker bundle
+
+Extract the entire offline bundle to a private folder. Install Python 3.10 or later and start a local Docker engine with Linux amd64 support. Open a terminal in the extracted folder and run the following.
+
+```sh
+python deploy/start.py
+```
+
+The launcher verifies the bundled archive against its manifest, loads the local image if needed, and runs with networking disabled. Use a trusted distribution channel and verify the ZIP digest separately. Anyone able to replace the bundle can also replace the manifest. A source checkout omits the large image files. With uv and Python dependencies available from cache or PyPI, the equivalent from source is `uv run --python 3.12 --with-requirements deploy/requirements.lock python -m deploy demo`.
+
+Open the printed `index.html`. The two examples use four lengths of 2.5 m. The first saves the correct 1,000 cm. The second saves 10 cm and should be on hold. Follow both links and inspect the source fingerprints. The sample needs no accounts, API keys or uploaded files. Rerunning creates a fresh folder under `~/Atlas-Caliper-demo`. Use `--out PARENT` to choose another location.
+
+## Compare two reviews
+
+For a project over time, add `--project-id site_42` to each `review` command. Choose a non-secret label with 1–64 ASCII letters, digits, hyphens or underscores, starting with a letter or digit. Keep the approved plan byte-identical and store each run in a new private folder. Compare only two reports the operator is authorized to read. From the repository root with the customer dependencies installed, substitute the directory containing the demo index for RUN.
+
+```sh
+python -m deploy compare --before "RUN/bad/report.json" --after "RUN/good/report.json"
+```
+
+The order is your choice. This example illustrates a repair. Expect one changed file and calculation 1 moving from mismatch to pass. Exit 0 means the second report checked, 1 means hold, and 2 means the reports could not be compared. The comparison lists changed verdicts, so two different saved numbers can both pass without a verdict change. Inspect both JSON files for numerical differences.
+
+The command reads only the supplied files. It requires completed v1 reports, matching labels, plan digests, referenced filenames and check counts. A new plan starts a new series. There is no automatic search or expiry. The label does not grant access or prove provenance. Keep private reports in a protected project store, verify signatures separately and enforce retention there.
+
 ## First review in Docker
 
 Use Docker with Linux containers. From the Atlas repository root, run these commands in Bash or WSL. The first build needs access to the official Python image and PyPI. The review runs offline. Use a new private working directory. Choose an unprivileged UID with access to the mounted files.
@@ -48,6 +78,8 @@ Open `first/report.html` in a browser. The sample has four lengths of 2.5 metres
 3. Declare 1–24 table contracts. CSV uses named `columns` and `min_data_rows`. Workbooks use `sheets`, each with `name`, `columns` and a positive minimum. For example, `{"path":"issued.xlsx","sheets":[{"name":"Schedule","columns":["Item","Load"],"min_data_rows":3}]}`. Use unique headings in the first 50 rows, within 128 columns for Excel. Save recalculated values. The checker does not run macros or implement Excel's full formula engine.
 4. Specify 1–12 calculations per job and at most 12 named file inputs each. CSV references have a one-based data row and a column. Excel references use a sheet and cell. JSON inputs use a list of keys. Each reference has a Pint unit. Set the target to a declared table. Choose a physically meaningful tolerance. Acceptance requires an absolute difference at most `atol + rtol × abs(expected)` in target units. Defaults are zero and 0.001. Review exact row locators and check that the evidence is independent.
 5. Inspect the outputs with the engineer who owns the decision. Use a fresh output directory on every run. JSON contains sensitive filenames, hashes and calculated values. Protect and expire both outputs according to the customer's retention rules. Validate the project and policy hashes against the approved snapshot. For a frozen deployment record the Git revision and image digest in your job log.
+
+For CSV calculations, put unique headings in the first row and use integer data row numbers from 1 to 10,000. Each target column must be declared. Each input must come from a file and cannot point to the target cell. Review inputs for copies or shared upstream errors. Duplicate plan keys are rejected. The packaged `uniform_series_factor` method expects file references for first year, last year, nominal growth, inflation and real discount. See [the example test](../tests/test_deployment.py) for the exact field names.
 
 | Exit | Operator action |
 | --- | --- |

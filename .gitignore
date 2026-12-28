@@ -10,3 +10,5 @@ __pycache__/
 *.env
 local-runs/
 research/results/
+/deploy/atlas-image.tar
+/deploy/atlas-image.json

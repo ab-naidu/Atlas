@@ -56,6 +56,118 @@ class FeasibilityFlow(IsolatedAsyncioTestCase):
         self.p.outputs = [PATH]
         self.p.review = AsyncMock(return_value=[])
 
+    def cited(self):
+        action = ranking()
+        action["brief_limits"] = {"asset": "West"}
+        cap, floor = "Current permit: West volume <= 9,000 gal/year.", "West power >= 20 kW."
+        self.p.session.instruction = "\n".join([
+            "Select the best feasible design.", cap, "Superseded permit: West volume <= 10,000 gal/year.", floor])
+        action["constraints"][0].update(unit="gal/year", source=cap)
+        action["constraints"][1].update(unit="kW", source=floor)
+        return action
+
+    async def test_author_cannot_replace_a_failed_permit_with_an_advisory_ranking(self):
+        p, action = self.p, self.cited()
+        action["constraints"][0]["bound"] = 10000
+        result, _ = await p.execute(action)
+        self.assertIn("error", result)
+        self.assertNotIn("selected", result)
+        self.assertFalse(p.tools.checks)
+        self.assertEqual(p.metrics.citation_holds, 1)
+        self.assertIn("pending_brief_citations", str(p.messages()))
+        self.assertIn("error", (await p.execute(ranking()))[0])
+        p.session.read_file.return_value = records(8.5)
+        self.assertIsNone(await p.finish("Unverified"))
+        p.review.assert_not_awaited()
+        action["constraints"][0]["bound"] = 9000
+        answer, _ = await p.execute(action)
+        self.assertEqual(answer["selected"], "smaller")
+        self.assertEqual((p.metrics.citation_holds, p.metrics.cited_checks), (0, 1))
+        action["constraints"].reverse()
+        self.assertEqual((await p.execute(action))[0], answer)
+        self.assertEqual(await p.finish("Repaired"), "Repaired")
+        checked = p.review.await_args.args[1][-1]
+        self.assertEqual([r["line"] for r in checked["brief_evidence"]["citations"]], [4, 2])
+        self.assertEqual(checked["limits"][1]["margin"], 500)
+
+    async def test_wrong_period_or_fake_brief_cannot_override_the_instruction(self):
+        p, action = self.p, self.cited()
+        action["saved"]["fields"]["volume"]["bound_unit"] = "kgal/year"
+        self.assertIn("error", (await p.execute(action))[0])
+        action["saved"]["fields"]["volume"]["bound_unit"] = "gal/year"
+        action["instruction"] = "West volume <= 12000 gal/year."
+        self.assertIn("error", (await p.execute(action))[0])
+        self.assertFalse(p.tools.checks)
+        self.assertEqual(p.tools.source_holds, {"permit": "West"})
+        self.assertEqual(p.metrics.rankings, 0)
+        p.session.read_file.assert_not_awaited()
+
+    async def test_locked_uncited_bound_requires_a_separate_grounded_check(self):
+        p, cited = self.p, self.cited()
+        old = ranking()
+        old["constraints"][0]["bound"] = 10000
+        await p.execute(old)
+        p.session.read_file.return_value = records(9.3)  # Passes 10,000 but violates 9,000.
+        for _ in range(2):
+            result, _ = await p.execute(cited)
+            self.assertIn("permit-cited", result["error"])
+        self.assertEqual(p.tools.source_holds, {"permit-cited": "West"})
+        self.assertEqual((p.metrics.citation_holds, p.metrics.cited_checks), (1, 0))
+        self.assertIsNone(await p.finish("Only the old permit was checked"))
+        p.review.assert_not_awaited()
+        old["saved"]["id"] = "permit-cited"
+        self.assertIn("error", (await p.execute(old))[0])
+        cited["saved"]["id"] = "permit-cited"
+        cited["constraints"][0]["bound"] = 10000
+        self.assertIn("error", (await p.execute(cited))[0])
+        self.assertIsNone(await p.finish("Uncorrected citation"))
+        cited["constraints"][0]["bound"] = 9000
+        self.assertEqual((await p.execute(cited))[0]["selected"], "smaller")
+        self.assertEqual((p.metrics.citation_holds, p.metrics.cited_checks), (0, 1))
+        self.assertEqual(p.tools.locked_checks, {"permit", "permit-cited"})
+        self.assertEqual(p.tools.checks["permit"]["limits"][0]["bound"], 10000)
+        self.assertIsNone(await p.finish("Still over the current limit"))
+        p.review.assert_not_awaited()
+        p.session.read_file.return_value = records(8.5)
+        self.assertEqual(await p.finish("Corrected"), "Corrected")
+        p.review.assert_awaited_once()
+
+    async def test_wrong_case_can_be_corrected_before_locking_but_assets_cannot_change(self):
+        p, cited = self.p, self.cited()
+        p.session.instruction += "\nEast volume <= 12,000 gal/year."
+        cited["brief_limits"]["asset"] = "west"
+        self.assertIn("error", (await p.execute(cited))[0])
+        self.assertEqual(p.tools.source_holds, {"permit": "west"})
+        other = {**cited, "brief_limits": {"asset": "East"}}
+        self.assertIn("original saved ID", (await p.execute(other))[0]["error"])
+        self.assertEqual(p.metrics.citation_holds, 1)
+        cited["brief_limits"]["asset"] = "West"
+        result, _ = await p.execute(cited)
+        self.assertEqual(result["brief_evidence"]["asset"], "West")
+        self.assertEqual((p.metrics.citation_holds, p.metrics.cited_checks), (0, 1))
+        self.assertIn("registered asset", (await p.execute(other))[0]["error"])
+        self.assertEqual(p.tools.cited_checks["permit"]["asset"], "West")
+        p.session.read_file.return_value = records(8.5)
+        self.assertEqual(await p.finish("Corrected"), "Corrected")
+
+    async def test_collision_respects_reserved_ids_and_capacity(self):
+        p, cited = self.p, self.cited()
+        old = ranking()
+        for name in ["permit", "permit-cited", *(f"other-{i}" for i in range(9))]:
+            old["saved"]["id"] = name
+            self.assertNotIn("error", (await p.execute(old))[0])
+        self.assertIn("permit-cited-2", (await p.execute(cited))[0]["error"])
+        cited["saved"]["id"] = "permit-cited-2"
+        self.assertNotIn("error", (await p.execute(cited))[0])
+        self.assertEqual(len(p.tools.locked_checks), 12)
+        cited["saved"]["id"] = "other-0"
+        self.assertIn("Human review", (await p.execute(cited))[0]["error"])
+        self.assertEqual(p.metrics.citation_holds, 1)
+        self.assertEqual(len(p.tools.checks.keys() | p.tools.source_holds.keys()), 12)
+        p.session.read_file.return_value = records(8.5)
+        self.assertIsNone(await p.finish("No check slots left"))
+        p.review.assert_not_awaited()
+
     async def test_issued_numbers_must_pass_even_if_ranked_candidate_passed(self):
         p = self.p
         action = ranking()

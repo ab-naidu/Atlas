@@ -5,7 +5,7 @@
   "engines": { "node": ">=20" },
   "scripts": {
     "browsers": "playwright install chromium firefox webkit",
-    "test": "node --test writeup.test.mjs customer.test.mjs"
+    "test": "node --test writeup.test.mjs customer.test.mjs interactive.test.mjs"
   },
   "devDependencies": {
     "marked": "16.4.2",

@@ -1,4 +1,4 @@
-"""Self-hosted Atlas Caliper. Local review only, without a listener or agent shell."""
+"""Atlas Caliper file checks and a loopback-only synthetic web demo."""
 
 import argparse
 from datetime import datetime, timezone
@@ -8,7 +8,9 @@ import json
 from pathlib import Path
 import shutil
 import sys
+from tempfile import mkdtemp
 
+from deploy.history import SCHEMA, compare, decode, project_tag
 from deploy.verify import verify
 
 
@@ -62,29 +64,32 @@ ul{{list-style:none;padding:0}}li{{margin:12px 0}}code{{display:block;color:#426
 
 
 def read_plan(path):
-    if not path.is_file() or path.stat().st_size > 65536:
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 65536:
         raise ValueError("Invalid plan")
     return path.read_bytes()
 
 
-def review(args):
-    output = args.out.resolve()
-    project = args.project.resolve()
-    if output == project or project in output.parents:
-        raise ValueError("Use a separate report directory")
+def create_report(project, plan_path, output, *, request_advice=False, project_id=None):
+    output = output.resolve()
+    project = project.resolve()
+    if output == project or project in output.parents or plan_path.resolve().is_relative_to(project):
+        raise ValueError("Separate the project, plan and report")
+    if project_id is not None:
+        project_id = project_tag(project_id)
     output.mkdir(mode=0o700, parents=True, exist_ok=False)
-    report = {"utc": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+    report = {"schema": SCHEMA, "project_id": project_id,
+              "utc": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
               "status": "hold", "files": {}, "results": [], "stage": "Check plan",
               "human_review_required": True, "advisor": "off"}
     try:
-        plan = read_plan(args.plan)
+        plan = read_plan(plan_path)
         report["plan_sha256"] = sha256(plan).hexdigest()
-        summary = verify(project, json.loads(plan), evidence=report)
+        summary = verify(project, decode(plan), evidence=report)
         report.update(summary)
         report.pop("stage")
     except Exception as exc:
         report["error_type"] = type(exc).__name__
-    if args.advise and "error_type" not in report:
+    if request_advice and "error_type" not in report:
         from deploy.advisor import advise, AdvisorError
         try:
             report["advice"] = advise(summary)
@@ -96,31 +101,115 @@ def review(args):
     payload = json.dumps(report, indent=2, allow_nan=False)
     (output / "report.json").write_text(payload + "\n", encoding="utf-8")
     (output / "report.html").write_text(render(report), encoding="utf-8")
+    return report
+
+
+def review(args):
+    report = create_report(args.project, args.plan, args.out, request_advice=args.advise,
+                           project_id=args.project_id)
     print(json.dumps({"status": report["status"], "human_review_required": True, "advisor": report["advisor"]}))
     return 0 if report["status"] == "checked" else 1
 
 
+def demo(parent):
+    """Exercise both outcomes of the real verifier in a fresh, private run."""
+    parent = (parent if parent is not None else Path.home() / "Atlas-Caliper-demo").expanduser().resolve()
+    parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    root = Path(mkdtemp(prefix="run-", dir=parent))
+    example = Path(__file__).with_name("example")
+    plan = root / "policy" / "checks.json"
+    plan.parent.mkdir()
+    shutil.copyfile(example / "policy" / plan.name, plan)
+    print("Atlas Caliper offline demo | Four lengths of 2.5 m should total 1,000 cm.")
+    success = True
+    reports = []
+    for name, saved, expected_status, expected_calculation in (
+        ("good", 1000, "checked", "pass"),
+        ("bad", 10, "hold", "mismatch"),
+    ):
+        project = root / "projects" / name
+        project.mkdir(parents=True)
+        shutil.copyfile(example / "project" / "survey.csv", project / "survey.csv")
+        (project / "issued.csv").write_text(f"total_cm\n{saved}\n", encoding="utf-8")
+        output = root / name
+        report = create_report(project, plan, output, project_id="synthetic-lengths")
+        reports.append(report)
+        if report["status"] != expected_status or report.get("calculations") != [expected_calculation]:
+            success = False
+        residual = report["results"][0].get("residual") if report["results"] else None
+        difference = f" | Difference {residual:,g} cm" if residual is not None else ""
+        print(f"{name.capitalize()} sample | Saved {saved:,} cm | {report['status']}{difference}")
+        print(f"  {output / 'report.html'}\n  {output / 'report.json'}")
+    if not success:
+        print("Unexpected demo result. Inspect both reports before continuing.", file=sys.stderr)
+        return 1
+    from deploy.demo_page import render_demo
+    index = root / "index.html"
+    index.write_text(render_demo(*reports), encoding="utf-8")
+    print(f"Start here | {index}")
+    print("Demo passed. The deliberate error was caught. Human review is still required.")
+    return 0
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(prog="python -m deploy", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
+    demo_cmd = sub.add_parser("demo", help="run two synthetic reviews offline, without API keys")
+    demo_cmd.add_argument("--out", type=Path, metavar="PARENT",
+                          help="parent for a fresh run directory (default ~/Atlas-Caliper-demo)")
+    web = sub.add_parser("web", help="open the interactive sample on this computer only")
+    web.add_argument("--port", type=int, default=0, help="local port (default selects a free port)")
+    web.add_argument("--no-browser", action="store_true", help="print the local address without opening it")
     init = sub.add_parser("init", help="copy a synthetic project and check plan to a new directory")
     init.add_argument("destination", type=Path)
     run = sub.add_parser("review", help="check a read-only project and create a new private report directory")
     run.add_argument("--project", type=Path, required=True)
     run.add_argument("--plan", type=Path, required=True)
     run.add_argument("--out", type=Path, required=True)
+    run.add_argument("--project-id", help="optional stable non-secret project ID for comparing revisions")
     run.add_argument("--advise", action="store_true", help="request optional advice via the approved HTTPS gateway")
+    diff = sub.add_parser("compare", help="compare completed report files with the same project ID and plan")
+    diff.add_argument("--before", type=Path, required=True, help="earlier report.json")
+    diff.add_argument("--after", type=Path, required=True, help="later report.json")
     args = parser.parse_args(argv)
+    if args.command == "web":
+        try:
+            from deploy.demo_server import serve
+        except ModuleNotFoundError as exc:
+            if exc.name != "deploy.demo_server":
+                raise
+            parser.exit(2, "Use the source checkout or interactive sample ZIP for web mode. "
+                        "The isolated review image supports the static demo only.\n")
+        if not 0 <= args.port <= 65535:
+            parser.exit(2, "Choose a local port from 0 to 65535.\n")
+        try:
+            return serve(port=args.port, open_browser=not args.no_browser)
+        except OSError:
+            parser.exit(2, "Could not start the local demo. Try a free port and check local permissions.\n")
     try:
+        if args.command == "demo":
+            return demo(args.out)
+        if args.command == "compare":
+            try:
+                comparison = compare(args.before, args.after)
+            except (OSError, ValueError):
+                parser.exit(2, "Use two completed reports with the same project ID, plan and input file names.\n")
+            print(json.dumps(comparison))
+            return 0 if comparison["after"] == "checked" else 1
         if args.command == "init":
             shutil.copytree(Path(__file__).with_name("example"), args.destination)
             print("Created project/ and policy/checks.json. Use review to check the example.")
             return 0
         return review(args)
     except FileExistsError:
+        if args.command == "demo":
+            parser.exit(2, "Choose a writable parent directory for --out. Existing files are preserved.\n")
         parser.exit(2, "Destination exists. Choose a new directory to preserve prior evidence.\n")
     except (OSError, ValueError):
-        parser.exit(2, "Use readable inputs and a new writable output directory outside the project.\n")
+        if args.command == "demo":
+            parser.exit(2, "Check the bundled examples and use --out with a writable parent directory.\n")
+        parser.exit(2, "Use readable inputs and separate plan and output paths outside the project. "
+                      "Project IDs may contain 1–64 letters, digits, underscores and hyphens.\n")
 
 
 if __name__ == "__main__":

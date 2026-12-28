@@ -109,6 +109,29 @@ class HarnessTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(marker), 1)
         return final, json.loads(marker[0].split(" ", 1)[1]), received
 
+    async def test_role_trace_tracks_the_requester_without_copying_project_content(self):
+        finding = "private-survey-number"
+        replies = [
+            {"outputs": [OUTPUT], "next_role": "spreadsheet",
+             "evidence": [{"source": SOURCE, "finding": finding}],
+             "actions": [{"tool": "inspect", "path": SOURCE, "operation": "read_text"}]},
+            {"next_role": "drawing", "actions": [save_total(1000)]},
+            {"actions": [FINISH]},
+            {"accept": True, "issues": []},
+        ]
+        _, metrics, chats = await self.simulate(replies, cap=10)
+        self.assertEqual(metrics["role_path"], ["intake", "spreadsheet", "drawing", "reviewer"])
+        self.assertEqual(metrics["role_actions"], {"intake": {"inspect": 1},
+                                                  "spreadsheet": {"write": 1}, "drawing": {"finish": 1}})
+        for chat in chats[1:]:
+            self.assertIn(finding, json.dumps(chat))
+        self.assertNotIn(finding, json.dumps(metrics))
+        self.assertNotIn(SOURCE, json.dumps(metrics))
+        self.task.usage_frames.clear()
+        _, second, fresh = await self.simulate([{"actions": [FINISH]}], variant="baseline")
+        self.assertEqual(second["role_path"], ["intake"])
+        self.assertNotIn(finding, json.dumps(fresh))
+
     async def test_saved_unit_error_is_repaired_and_reviewed_from_fresh_evidence(self):
         inspect = {"tool": "inspect", "path": SOURCE, "operation": "read_text"}
         replies = [

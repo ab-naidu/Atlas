@@ -27,6 +27,8 @@ from work_session import WorkSession, python_block
 # Leave room for the request envelope. Only previous worker turns may be
 # removed. Never clip the brief, the current ledger or the latest exchange.
 WORKER_TEXT_BYTES = 244_000
+ACTION_NAMES = frozenset({"inspect", "exec", "write", "verify_design", "rank_options", "reconcile",
+                          "app_find", "app_call", "app_read", "finish"})
 
 
 WORKER = """You are delivering an engineering task in the PLE project environment.
@@ -444,6 +446,10 @@ rank_options: source, objective (metric name), direction (min or max), constrain
 Use one unit per metric including bounds. Rank separately per asset. Resolve ties and missing values.
 For a final XLSX add saved: {id, path, optional member, fields: {metric: {sheet, key or cell, unit,
 optional bound_unit}}}. Map every constraint. This locks up to 12 limits now for recheck at handoff.
+For explicit standalone instruction lines like "Current permit: West flow <= 125 gal/day." also set
+brief_limits={"asset":"West"} with saved. Give every active constraint its exact unit and complete
+verbatim line as source. A failed match holds this ID until corrected. Do not use this mode on prose,
+attachments or conditional rules. Confirm those independently and flag uncertainty to the reviewer.
 For direct verify_design kind resource_limits supply limits: [{sheet, key or cell, unit, op, bound,
 bound_unit, source}]. Use key for A/B rows. Include periods on both sides e.g. kgal/year vs gal/year.
 A ranking checks only supplied numbers. Cite governing clauses, check the issued values, and report
@@ -487,6 +493,10 @@ infeasibility or missing evidence explicitly. Never relax a bound to make a cand
                   "remaining_model_calls_including_this": budget, "reserved_for_checks_and_repairs": self.reserve}
         if self.rank_history:
             ledger["candidate_screening"] = self.rank_history
+        if self.tools.source_holds:
+            ledger["pending_brief_citations"] = self.tools.source_holds
+        if self.tools.cited_checks:
+            ledger["cited_checks"] = self.tools.cited_checks
         if self.destination:
             ledger["archive_destination"] = {**self.destination, "check": self.metrics.archive_target_status}
         if self.brief_table:
@@ -565,6 +575,13 @@ infeasibility or missing evidence explicitly. Never relax a bound to make a cand
                 {"type": "image_url", "image_url": {"url":
                     "data:" + image["mime_type"] + ";base64," + image["data"]}}]
 
+    def count_action(self, role, name):
+        # Only fixed role and tool labels enter telemetry. The active worker can
+        # set next_role before its actions execute, so count the requesting role.
+        counts = self.metrics.role_actions.setdefault(role, {})
+        label = name if name in ACTION_NAMES else "other"
+        counts[label] = counts.get(label, 0) + 1
+
     async def execute(self, action, *, reviewing=False):
         if not isinstance(action, dict):
             return {"error": "Each action must be an object."}, None
@@ -582,6 +599,9 @@ infeasibility or missing evidence explicitly. Never relax a bound to make a cand
             raise
         except Exception as exc:
             return {"error": clipped(str(exc), 700)}, None
+        finally:
+            self.metrics.cited_checks = len(self.tools.cited_checks)
+            self.metrics.citation_holds = len(self.tools.source_holds)
         image = result.pop("image", None)
         if image and (image.get("mime_type") not in {"image/png", "image/jpeg", "image/webp"} or
                       len(image.get("data", "")) > 7_000_000):
@@ -619,11 +639,16 @@ infeasibility or missing evidence explicitly. Never relax a bound to make a cand
             reports.append(record)
         if self.unresolved_intake():
             reports.append({"ok": False, "error": "Source quantities, units or conditions require human review."})
+        for key, asset in self.tools.source_holds.items():
+            reports.append({"ok": False, "reconciliation": key, "asset": asset,
+                            "error": "Original permit citations unresolved. Correct rank_options under the same ID."})
         passed_energy = 0
         resources = []
         for name, spec in list(self.tools.checks.items()):
             result, _ = await self.execute(spec)
             reports.append({"reconciliation": name, **result, "ok": result.get("status") == "pass"})
+            if name in self.tools.cited_checks:
+                reports[-1]["brief_evidence"] = self.tools.cited_checks[name]
             if spec.get("tool") == "verify_design" and spec.get("kind") == "resource_limits":
                 record = reports[-1]
                 record.update(path=spec.get("path"), member=spec.get("member"))
@@ -690,6 +715,7 @@ infeasibility or missing evidence explicitly. Never relax a bound to make a cand
                     if not isinstance(action, dict) or action.get("tool") not in {"inspect", "reconcile", "app_read", "verify_design"}:
                         responses.append("Use read-only inspect, app_read, verify_design or reconcile.")
                         continue
+                    self.count_action("reviewer", action["tool"])
                     result, image = await self.execute(action, reviewing=True)
                     if action.get("tool") in {"reconcile", "verify_design"} and result.get("status") != "pass":
                         observed_mismatches.append("Independent numerical check failed: " + clipped(result, 650))
@@ -846,11 +872,13 @@ infeasibility or missing evidence explicitly. Never relax a bound to make a cand
                     if not all(isinstance(a, dict) and isinstance(a.get("tool"), str)
                                and a["tool"].strip() for a in actions):
                         raise ValueError("Each action needs a tool name.")
+                    requester = self.role
                     self.update(turn)
                     observations = []
                     if any(isinstance(a, dict) and a.get("tool") == "exec" for a in actions):
                         self.shell_turns += 1
                     for action in actions:
+                        self.count_action(requester, action["tool"])
                         if isinstance(action, dict) and action.get("tool") == "finish":
                             final = await self.finish(action.get("summary"))
                             if final:

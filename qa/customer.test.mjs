@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromium, firefox, webkit } from 'playwright'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -20,7 +20,18 @@ function run(args, code) {
   })
   if (result.error) throw result.error
   assert.equal(result.status, code, result.stderr)
+  return result.stdout
 }
+
+const demo = join(folder, 'demo')
+run(['demo', '--out', demo], 0)
+const [first] = readdirSync(demo)
+const entry = join(demo, first)
+const diff = JSON.parse(run(['compare', '--before', join(entry, 'bad/report.json'),
+  '--after', join(entry, 'good/report.json')], 0))
+assert.deepEqual(diff.changed_checks, [{ number: 1, before: 'mismatch', after: 'pass' }])
+assert.equal(diff.changed_files, 1)
+assert.equal(diff.human_review_required, true)
 
 run(['init', sample], 0)
 run(['init', sample], 2)
@@ -46,6 +57,30 @@ for (const engine of [chromium, firefox, webkit]) {
     const browser = await engine.launch()
     t.after(() => browser.close())
     for (const width of [360, 1440]) {
+      await t.test('First review at ' + width + 'px', async () => {
+        // WebKit's offline emulation can reject even file:// navigations.
+        // Intercept all external requests before loading the actual local files.
+        const page = await browser.newPage({ viewport: { width, height: 900 }, serviceWorkers: 'block' })
+        await page.route(/^(?!file:)/i, route => route.abort())
+        const external = []
+        page.on('request', r => { if (!r.url().startsWith('file:')) external.push(r.url()) })
+        try {
+          const index = pathToFileURL(join(entry, 'index.html')).href
+          for (const [sub, heading] of [['good', 'Checks complete'], ['bad', 'Review on hold']]) {
+            await page.goto(index)
+            assert.equal(await page.locator('h1').innerText(), 'Your first Atlas review')
+            assert.equal(await page.locator('script, form, iframe').count(), 0)
+            assert.equal(await page.locator('a').count(), 2)
+            assert.match(await page.locator('main').innerText(), /-990 cm/)
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+            if (sub === 'good') await page.screenshot({path: join(entry, engine.name() + '-' + width + '.png'), fullPage: true})
+            await page.locator('a[href="' + sub + '/report.html"]').click()
+            assert.equal(await page.locator('h1').innerText(), heading)
+            assert.ok(await page.getByText('Human review required').isVisible())
+          }
+          assert.deepEqual(external, [])
+        } finally { await page.close() }
+      })
       await t.test(width + 'px', async t => {
         const page = await browser.newPage({ viewport: { width, height: 900 }, offline: true })
         t.after(() => page.close())

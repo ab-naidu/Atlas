@@ -4,11 +4,35 @@ Atlas Caliper checks engineering deliverables against the project brief and the 
 
 | I want to | Start here |
 | --- | --- |
+| Try the interface without keys or project files | [Interactive sample](#try-the-interface) |
+| Understand the six roles, their handoffs and where data stays | [Knowledge transfer and activity log](KT.md) |
 | Try the self-hosted review tool on a sample project | [Customer onboarding](deploy/README.md) · [Deployment and risk review](research/production.md) |
 | Reproduce the PLE research or evaluate the agent | [Study guide](research/README.md) · [Competition audit](research/competition-audit.md) · [Draft writeup](research/writeup.md) |
 | Run browser QA or inspect a local preview | [Playwright guide](qa/README.md) |
 
+## Try the interface
+
+From the repository root with [uv](https://docs.astral.sh/uv/) available, run this command. It opens a local browser page. First use can download Python and the review dependencies.
+
+```sh
+uv run --python 3.12 --with-requirements deploy/requirements.lock python -m deploy web
+```
+
+Select **Unit mismatch**. Four 2.5 m sections should add up to 1,000 cm. The verifier reads 10 cm and holds the result. Enter 1000 in **Issued total**, choose **Run check**, then expand **Calculation evidence**. Export the sample JSON if you want a record. Change the length or count to try another case.
+
+The local page runs the same Python check as the customer CLI on temporary synthetic files. There is no sign-in, file upload or paid model call. Use Ctrl+C in the terminal to stop. If you received the separate interactive ZIP, extract it and run `python Atlas.py` with Python 3.11 or 3.12. The ZIP includes the dependencies. [Walkthrough](deploy/ui/START-HERE.md) · [How to package it](scripts/pack_web.py)
+
+![Atlas Caliper sample showing four measured sections and the result of the issued-length check](qa/atlas-preview.png)
+
 ## Try a calculation locally
+
+For a first run, use `python deploy/start.py` in the extracted **offline customer bundle** with Python 3.10+ and a running local Docker engine for Linux containers. The source checkout has no bundled image. From source with uv, use the command below. Both paths produce a clickable local page and two reports using synthetic data. One passes and one catches a 990 cm error.
+
+```sh
+uv run --python 3.12 --with-requirements deploy/requirements.lock python -m deploy demo
+```
+
+See [customer onboarding](deploy/README.md) for isolated deployment, project setup and comparing revisions. Use synthetic data until the customer has completed the [pilot controls](research/production.md).
 
 Use Python 3.12 and uv from the repository root. These commands check the synthetic sample with no model, credentials or customer data. Dependencies download on first use. Each report needs a new directory.
 
@@ -93,6 +117,10 @@ For a spreadsheet, include `saved` to register those same bounds before writing 
 ```
 
 In this example B meets the limit. A workbook reporting 8.5 thousand gallons per year leaves 500 gallons per year of headroom. Ranking alone is advisory. Only mapped constraints are rechecked on disk. The author and reviewer must still verify source applicability, model inputs, the chosen alternative and its objective. Use [the integration tests](tests/test_feasibility_flow.py) to reproduce rejection and repair. Inspect `rankings`, `options_rejected`, `options_incomplete`, `resource_limits` and `resource_status` in the run log. An inactive check provides no evidence of compliance.
+
+#### Check permit limits against the original brief
+
+In verified mode, add `"brief_limits":{"asset":"West"}` to a saved ranking for a brief with simple standalone lines such as `Current permit: West volume <= 9,000 gal/year.` and `West power >= 20 kW.` Each constraint needs its complete original line in `source`, its exact `unit`, the correct numeric bound and direction, and a corresponding saved field. [The reader](brief_limits.py) checks the active set and records line numbers. An unresolved citation for a registered ID holds completion until corrected. Check [the working examples](tests/test_feasibility_flow.py) before using this feature. It is opt-in and limited to the supported line grammar. Attachments, conditional rules, natural language scope and the design assumptions still need review.
 
 ### Verify deferred operating costs
 

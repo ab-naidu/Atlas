@@ -13,6 +13,7 @@ from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 
 from engineering_tools import EngineeringTools, validate_deliverable, validate_discipline, check_sheet_samples
+from brief_limits import ground_ranking
 from energy_balance import validate_balance
 from feasible_options import rank_options
 from geometry_checks import validate_geometry
@@ -97,6 +98,9 @@ class TaskTools:
         self.schemas = {}
         self.checks = {}
         self.locked_checks = set()
+        self.source_holds = {}
+        self.cited_checks = {}
+        self._citation_replacements = {}
         self.manifest = {}
         self.verified = verified
         self.versions = OrderedDict()
@@ -350,7 +354,8 @@ class TaskTools:
         check_id = str(action["id"])
         if not check_id.strip() or len(check_id) > 100:
             raise ValueError("A check needs a stable nonempty ID of at most 100 characters.")
-        if check_id not in self.checks and len(self.checks) >= 12:
+        tracked = self.checks.keys() | self.source_holds.keys()
+        if check_id not in tracked and len(tracked) >= 12:
             raise ValueError("Keep the 12 highest-impact reconciliation checks.")
         if (reviewing or check_id in self.locked_checks) and check_id in self.checks:
             if self.checks[check_id] != action:
@@ -371,6 +376,70 @@ class TaskTools:
         self.checks[check_id] = deepcopy(action)
         return self.checks[check_id]
 
+    def _citation_collision(self, key, asset, tracked):
+        """Keep the old check, reserving a separate ID for the missing citation."""
+        conflict = key, asset.casefold()
+        fresh = self._citation_replacements.get(conflict)
+        if fresh is None:
+            if len(tracked) >= 12:
+                # No check can be displaced to make space. Fail closed.
+                self.source_holds.setdefault(key, asset)
+                raise ValueError("No room for a separate cited check. Human review required.")
+            fresh = key[:94] + "-cited"
+            index = 2
+            while fresh in tracked:
+                fresh = f"{key[:91]}-cited-{index}"
+                index += 1
+            self._citation_replacements[conflict] = fresh
+            self.source_holds[fresh] = asset
+        raise ValueError(f"Existing check ID. Keep the original check and use saved ID {fresh!r} "
+                         "with brief_limits for the permit.")
+
+    def screen(self, action):
+        ranking = {k: v for k, v in action.items() if k not in {"saved", "brief_limits"}}
+        saved = action.get("saved")
+        evidence = None
+        if "brief_limits" in action:
+            binding = action["brief_limits"]
+            key = saved.get("id") if isinstance(saved, dict) else None
+            if (not isinstance(binding, dict) or set(binding) != {"asset"}
+                    or not isinstance(key, str) or not 1 <= len(key) <= 100 or not key.strip()
+                    or key != key.strip() or not key.isprintable()):
+                raise ValueError("Use brief_limits with one asset and a stable saved check ID.")
+            asset = binding["asset"]
+            if not isinstance(asset, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", asset):
+                raise ValueError("Supply a single explicit asset identifier.")
+            tracked = self.source_holds.keys() | self.checks.keys()
+            if key not in tracked and len(tracked) >= 12:
+                raise ValueError("Keep the 12 highest-impact reconciliation checks.")
+            if key in self.locked_checks and key not in self.cited_checks:
+                self._citation_collision(key, asset, tracked)
+            if self.cited_checks.get(key, {}).get("asset", asset) != asset:
+                raise ValueError("Cannot change a registered asset.")
+            # A failed citation remains visible during preflight until the same
+            # check is submitted again with complete, matching original clauses.
+            # A pending asset may have the wrong capitalization. Grounding
+            # still requires the exact spelling in the original instruction.
+            if self.source_holds.setdefault(key, asset).casefold() != asset.casefold():
+                raise ValueError("Repair the cited asset under its original saved ID.")
+            ranking, evidence = ground_ranking(self.session.instruction, ranking, asset)
+        result = rank_options(ranking)
+        if "saved" in action:
+            spec = bind_limits(ranking, saved)
+            if evidence:
+                for rule, citation in zip(spec["limits"], evidence, strict=True):
+                    if rule["bound_unit"] != citation["unit"]:
+                        raise ValueError("The workbook bound unit must match the cited line exactly.")
+            elif spec["id"] in self.source_holds or spec["id"] in self.cited_checks:
+                raise ValueError("Resubmit the original brief_limits and cited constraints.")
+            self.register_check(spec)
+            result["pending_saved_check"] = spec["id"]
+            if evidence:
+                self.cited_checks[key] = {"asset": asset, "citations": evidence}
+                self.source_holds.pop(key)
+                result["brief_evidence"] = deepcopy(self.cited_checks[key])
+        return result
+
     async def run(self, action, *, reviewing=False):
         tool = action["tool"]
         if reviewing and tool not in {"inspect", "reconcile", "app_read", "verify_design"}:
@@ -378,13 +447,10 @@ class TaskTools:
         if tool == "inspect":
             return await self.inspect(action, reviewing=reviewing)
         if tool == "rank_options" and self.verified:
-            ranking = {k: v for k, v in action.items() if k != "saved"}
-            result = rank_options(ranking)
-            if "saved" in action:
-                spec = self.register_check(bind_limits(ranking, action["saved"]))
-                result["pending_saved_check"] = spec["id"]
-            return result
+            return self.screen(action)
         if tool in {"reconcile", "verify_design"}:
+            if str(action["id"]) in self.source_holds:
+                raise ValueError("Resolve the pending original brief citations before checking the workbook.")
             action = self.register_check(action, reviewing=reviewing)
             result = await self.compare(action)
             if self.verified and result.get("status") in {"pass", "mismatch"}:

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pipe length check · Atlas Caliper</title>
+<link rel="stylesheet" href="./app.css">
+<script src="./app.js" defer></script>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 0 1 5.1.6c0 2.1-2.6 2.1-2.6 4M12 17h.01"/></symbol>
+ <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+ <symbol id="hold" viewBox="0 0 24 24"><path d="M12 6v7m0 4v.1"/></symbol>
+ <symbol id="next" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+ <symbol id="measure" viewBox="0 0 24 24"><path d="m3 15 12-12 6 6L9 21zM6 12l3 3m0-6 2 2m1-5 3 3"/></symbol>
+ <symbol id="save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+ <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+ <symbol id="record" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM9 12h6m-6 4h4M13 3v5h5"/></symbol>
+</svg>
+<header><div class="wrap bar">
+ <div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
+  <path fill="#007669" d="M1 30 16 4h6L7 30zM11 30l9-15 3 5-6 10z"/><path fill="#112e3a" d="m23.5 8 12 22H22l3-5h2l-6.5-12z"/>
+ </svg>Atlas <span>Caliper</span></div>
+ <div class="tools"><span class="local"><i></i>Local demo</span><button id="guide" class="flat"><svg><use href="#help"/></svg>How it works</button></div>
+</div></header>
+<main class="wrap">
+ <div class="heading">
+  <div><h1>Pipe length check</h1><p>Compare the issued total with the measured pipe sections.</p></div>
+  <div class="modes" role="group" aria-label="Sample presets">
+   <button id="reset" aria-pressed="true">Matching total</button>
+   <button id="mismatch" aria-pressed="false">Unit mismatch</button>
+  </div>
+ </div>
+ <div class="workspace">
+  <form id="form" class="panel">
+   <div class="row"><h2><svg><use href="#measure"/></svg>Measurements</h2><button type="button" id="restore" class="text">Reset</button></div>
+   <label for="length">Section length</label>
+   <div class="field"><input id="length" type="number" inputmode="decimal" min="0.01" max="10000" step="any" value="2.5" aria-label="Section length in metres" required><span>m</span></div>
+   <label for="count">Number of sections</label>
+   <div class="field"><input id="count" type="number" inputmode="numeric" min="1" max="10000" step="1" value="4" required><span>pcs</span></div>
+   <label for="saved">Issued total</label>
+   <div class="field"><input id="saved" type="number" inputmode="decimal" min="0" max="10000000000" step="any" value="1000" aria-label="Issued total in centimetres" required><span>cm</span></div>
+   <p class="hint">Enter the length recorded in the issued file.</p>
+   <button id="run" type="submit">Run check <svg><use href="#next"/></svg></button>
+  </form>
+  <div class="panel outcome" id="outcome" data-state="pending">
+   <div id="drawing">
+    <div class="figtop"><span>Assembly view</span><span id="scale">Schematic</span></div>
+    <svg id="pipe" viewBox="0 0 760 212" role="img" aria-label="Illustrative flanged pipe sections"></svg>
+   </div>
+   <section aria-live="polite" aria-atomic="true" id="result">
+    <div class="decision"><div class="icon"><svg><use id="symbol" href="#hold"/></svg></div>
+     <div><h2 id="status">Checking sample…</h2><p id="explain">Reading the issued quantity.</p></div>
+    </div>
+    <dl>
+     <div><dt>Expected</dt><dd id="expected">—</dd></div>
+     <div><dt>Issued</dt><dd id="observed">—</dd></div>
+     <div><dt>Difference</dt><dd id="residual">—</dd></div>
+    </dl>
+   </section>
+  </div>
+ </div>
+ <div class="panel record">
+  <div class="row">
+   <button id="details" class="flat" aria-expanded="false" aria-controls="evidence"><svg><use href="#record"/></svg>Calculation evidence<svg class="caret" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+   <button class="flat" id="download" disabled><svg><use href="#save"/></svg>Export JSON</button>
+  </div>
+  <div id="evidence" hidden>
+   <p id="formula"></p><p id="tolerance"></p><h3>Source fingerprints · SHA-256</h3><div id="files"></div>
+  </div>
+ </div>
+ <footer><span>Synthetic sample only. Engineering sign-off is required.</span><span>Processed on this computer</span></footer>
+</main>
+<dialog id="info" aria-labelledby="title"><div class="row"><h2 id="title">How it works</h2><button class="flat" id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button></div>
+ <p>Atlas reads two temporary CSV files using a fixed check plan. The survey gives the length and count. The issued file contains the reported total.</p>
+ <ol><li>Multiply section length by the number of sections. Convert metres to centimetres.</li><li>Subtract that expected length from the issued total. A difference within 0.001% of the expected length passes this sample check.</li><li>Try <b>Unit mismatch</b>, correct the issued total to 1,000 cm and run the check again.</li></ol>
+ <p>Use synthetic numbers only. The Python verifier runs locally without an AI model. Exported records stay in your downloads. Stop the local server with Ctrl+C in the terminal.</p>
+</dialog>
+</body></html>

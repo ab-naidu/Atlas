@@ -1,11 +1,14 @@
 **
 !engineering_tools.py
 !reconciliation.py
+!present_worth.py
 !deploy/
 deploy/*
 !deploy/verify.py
 !deploy/advisor.py
 !deploy/__main__.py
+!deploy/demo_page.py
+!deploy/history.py
 !deploy/requirements.lock
 !deploy/example/
 deploy/example/*

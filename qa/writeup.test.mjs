@@ -43,7 +43,9 @@ async function checkEvidence(page, t) {
   assert.match(text, /186,431 input tokens and 10,122 output tokens/)
   assert.match(text, /zero judge calls/)
   assert.match(text, /one agent with six roles sharing a single call budget/)
-  assert.match(text, /two preflight checks and attempted two repairs/)
+  assert.match(text, /Both preflights requested corrections. No write followed/)
+  assert.match(text, /all seven Python modules arrived in valid JSON but failed Python syntax/)
+  assert.match(text, /It failed because the task container lacked pandas/)
   assert.match(text, /These checks measure file handling/)
   const handoffs = await article.locator('table:not(.models) tbody tr td:first-child').allTextContents()
   for (const role of ['Intake', 'Drawing', 'Spreadsheet', 'Project app', 'General engineering', 'Reviewer']) {
@@ -60,6 +62,9 @@ async function checkEvidence(page, t) {
     ['Gemma 3 4B', 'Baseline', '1', '8', '0.000', '28,343'],
     ['Gemma 3 4B', 'Verified', '1', '8', '0.000', '40,263'],
     ['Gemma 3 4B', 'Structured recovery', '1', '8', '0.000', '97,533'],
+    ['Gemma 3 4B', 'Python modules', '1', '8', '0.000', '88,877'],
+    ['Gemma 3 4B', 'Syntax guidance', '1', '8', '0.000', '40,162'],
+    ['Gemma 3 4B', 'Grouped lines', '1', '8', '0.000', '65,907'],
     ['Gemini 4 Neon', 'Planned baseline and verified', '0', '32', 'Pending', 'Pending'],
     ['GPT-OSS 120B', 'Planned baseline and verified', '0', '32', 'Pending', 'Pending'],
   ], 'Review pilot evidence before changing any measured or planned row')

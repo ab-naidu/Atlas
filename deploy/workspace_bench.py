@@ -19,6 +19,7 @@ from deploy.history import decode
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = "41836f9"
+AUTHORING = "747b74d"
 TASK_COUNT = 29
 COOLING = "heat-rejection-life-cycle-cost"
 CONDITIONS = {"a-base32", "a-verify32", "a-verify16", "a-verify64", "b-base32", "b-verify32"}
@@ -121,9 +122,15 @@ def _matrix():
 
 def _offline():
     try:
-        audit = _snapshot("audit")
+        audit = decode(_read(ROOT / "research" / "evidence" / f"{AUTHORING}-audit.json"))
     except FileNotFoundError:
-        return _legacy_offline()
+        try:
+            audit = _snapshot("audit")
+        except FileNotFoundError:
+            return _legacy_offline()
+    else:
+        _require(_sha(audit["declared_revisions"]["code"]).startswith(AUTHORING))
+        _require("positive_control" in audit)
     _require(audit["type"] == "offline synthetic ZIP guard audit" and audit["status"] == "complete")
     _require(_number(audit["tasks"], TASK_COUNT, integer=True) == TASK_COUNT)
     for field in ("model_calls", "graded_attempts", "wrong_target_tasks"):
@@ -148,9 +155,15 @@ def _offline():
         for field in ("inconclusive", "not_detected"):
             _number(row[field], 0, integer=True)
     pins = audit["declared_revisions"]
+    controls = None
+    if "positive_control" in audit:
+        controls = {k: _number(audit["positive_control"][k], paths["matched"], integer=True)
+                    for k in ("accepted", "held", "inconclusive", "accepted_with_other_holds")}
+        _require(controls["accepted"] == paths["matched"] and not controls["held"]
+                 and not controls["inconclusive"])
     return dict(tasks=TASK_COUNT, source_commit=_sha(pins["code"]), revision=_sha(pins["dataset"]),
                 kit_commit=_sha(pins["kit"]), graded_attempts=0, model_calls=0,
-                with_declared_zip=count, zip_paths=paths, holds=holds)
+                with_declared_zip=count, zip_paths=paths, holds=holds, positive=controls)
 
 
 def _legacy_offline():
@@ -342,6 +355,45 @@ def _calibration():
         return None
 
 
+def _authoring():
+    """Subsequent verified cooling runs. Never mix them into the earlier variant pair."""
+    try:
+        data = decode(_read(ROOT / "research" / "evidence" / "gemma-authoring.json"))
+        _require(data["task"] == COOLING and data["grading"] == "checks"
+                 and data["model"] == "google/gemma-3-4b" and data["environment"] == "WSL compatibility"
+                 and _number(data["cap"], 8, integer=True) == 8)
+        _require(data["turn_settings"] == {"PLE_STRUCTURED_TURNS": "1", "PLE_MAX_OUTPUT_TOKENS": "1200",
+                                          "PLE_TEXT_ONLY": "1"})
+        rows = []
+        for key, prefix in (("recovery", "6019c72"), ("modules", AUTHORING), ("guided", "724b03f"),
+                            ("grouped", "8b33884")):
+            r = data["runs"][key]
+            _require(_sha(r["source_commit"]).startswith(prefix) and r["status"] == "ok" and r["stop"] in STOPS)
+            calls = _number(r["calls"], 8, integer=True)
+            _require(0 < calls == _number(r["usage_calls"], calls, integer=True))
+            requests = r["requests"]
+            scripts = _number(r["script_turns"], calls, integer=True)
+            writes = _number(requests["write_file_requests"], 10000, integer=True)
+            preflights = _number(r["preflights"], calls + 2, integer=True)
+            rows.append(dict(variant=key, source_commit=r["source_commit"], condition_commit=_sha(r["condition_commit"]),
+                             score=_number(r["score"], 1), calls=calls, seconds=_number(r["seconds"]),
+                             tokens=sum(_number(r[k], integer=True) for k in ("prompt_tokens", "completion_tokens")),
+                             format_errors=_number(r["format_errors"], calls, integer=True), writes=writes,
+                             preflights=preflights, passes=_number(r["verifier_passes"], preflights, integer=True)))
+            if key != "recovery":
+                attempts = _number(r["script_exec_requests"], min(writes, scripts), integer=True)
+                rows[-1].update(attempts=attempts, exits=_number(r["script_exit_zero"], attempts, integer=True),
+                                changed=_number(r["changed_file_rechecks"], max(0, preflights - 1), integer=True),
+                                truncated=_number(r["truncated_replies"], calls, integer=True))
+                if key in ("guided", "grouped"):
+                    rows[-1].update(syntax=_number(r["script_syntax_errors"], attempts - rows[-1]["exits"], integer=True),
+                                    blocked=_number(r["repeated_invalid_scripts"], rows[-1]["format_errors"], integer=True))
+        _require(len({r["condition_commit"] for r in rows}) == len(rows))
+        return dict(kit_commit=_sha(data["kit_commit"]), revision=_sha(data["dataset_revision"]), rows=rows)
+    except (OSError, *INVALID):
+        return None
+
+
 def _reports():
     configured = os.environ.get("ATLAS_STUDY_REPORTS")
     if not configured:
@@ -368,6 +420,6 @@ def dashboard():
         offline = None
     pilots = _pilots()
     return dict(commit=commit, task_count=TASK_COUNT, matrix=_matrix(), pilots=pilots, reports=_reports(),
-                calibration=_calibration(),
+                calibration=_calibration(), authoring=_authoring(),
                 coverage=dict(attempted=len(pilots), measured=sum(p["measured"] for p in pilots),
                               distinct_tasks=len({p["task"] for p in pilots}), offline=offline))

@@ -186,6 +186,28 @@ function calibration(data) {
   return node;
 }
 
+function authoring(data) {
+  const node = panel("Did the agent write and run code?",
+    "Four later Gemma 3 4B runs on the same cooling task. Each used an eight-call limit, text only and " +
+    "a maximum of 1,200 tokens per reply. Each used automated grading under WSL.");
+  node.append(el("p", "bench-meta", "Kit " + rev(data.kit_commit) + " · Dataset " + rev(data.revision)));
+  const labels = {recovery: "Structured recovery", modules: "Python modules", guided: "Syntax guidance",
+    grouped: "Grouped lines"};
+  node.append(table("Local ZIP authoring comparison",
+    ["Protocol", "Source", "Calls", "Tokens", "Format errors", "Writes", "Scripts¹", "Checks²", "Score"],
+    data.rows.map(r => [labels[r.variant],
+      rev(r.source_commit), r.calls, digits(r.tokens), r.format_errors, r.writes,
+      !r.attempts ? "—" : r.exits + " of " + r.attempts,
+      r.preflights ? r.passes + " of " + r.preflights : "—", score(r)])));
+  const newer = data.rows[3];
+  node.append(el("p", "bench-note", "¹ The script column counts processes that returned exit code 0. " +
+    "Write requests include temporary scripts. ² The checks column counts preflight passes out of attempts."));
+  node.append(el("p", "bench-note", "With grouped lines, " + newer.truncated +
+    " replies reached the length limit. The script stopped at a missing pandas import. " +
+    "No file passed the final checks."));
+  return node;
+}
+
 function preparation(matrix, offline) {
   const note = matrix.status === "invalid" ? "The preparation record failed validation."
     : "No prepared study record is available in this workspace.";
@@ -214,9 +236,14 @@ function preparation(matrix, offline) {
         paths.declared + " listed ZIP paths across " + offline.with_declared_zip + " tasks. " +
         paths.all_declared_matched_tasks + " tasks matched every listed path and " + paths.partial_match_tasks +
         " matched only some. The list describes what the evaluator collects."),
-      el("p", "", "Atlas blocked all " + count + " synthetic cases across the registered paths. " +
+      el("p", "", "Atlas blocked all " + count + " invalid synthetic ZIP cases. " +
         "Each path was tested with a missing file, zero bytes, a corrupt ZIP and a ZIP with no entries. " +
         "No model calls or grading."));
+    if (offline.positive) {
+      const {accepted, accepted_with_other_holds: other} = offline.positive;
+      aside.append(el("p", "", accepted + " valid test ZIPs passed the structural checks. " +
+        "Separate checks kept " + other + " on hold. A readable ZIP alone cannot establish engineering accuracy."));
+    }
     node.append(aside);
   } else if (offline) {
     const aside = el("div", "bench-aside");
@@ -249,6 +276,7 @@ export function showBench(root, data) {
   const area = el("div", "bench");
   area.append(summary(data));
   if (data.calibration) area.append(calibration(data.calibration));
+  if (data.authoring) area.append(authoring(data.authoring));
   area.append(history(data.pilots), preparation(data.matrix, data.coverage.offline),
               exportsPanel(data.reports), el("p", "bench-note", "Workspace revision " + rev(data.commit) +
                 " · Each run lists the source revision it evaluated."));

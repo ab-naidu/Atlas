@@ -111,4 +111,6 @@ Select a model and consent before each assisted review. The gateway receives the
 
 ## Benchmarks
 
+Open **Did the agent write and run code?** to compare the four later local Gemma runs. A write request may only save a temporary Python file. Check the script exit counts, then the saved-file checks, then the task score. All rows concern one cooling task. The **Offline ZIP checks** panel reports synthetic file tests on cached briefs separately. These tests cannot produce a competition score.
+
 **Benchmarks** reads the public [pilot report](../../research/cooling-pilot.md) and recognized aggregate evidence if locally available. A clean checkout can show fewer runs than the research machine. To load exported study results, set `ATLAS_STUDY_REPORTS` to the absolute directory containing matching `conditions.csv` and `tasks.csv` before starting. See [study guide](../../research/README.md). The dashboard does not start evaluations, spend money, submit an entry or turn a single-task diagnostic into a development-set score.

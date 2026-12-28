@@ -22,13 +22,50 @@ def write(path, obj):
     path.write_text(json.dumps(obj), encoding="utf-8")
 
 
-def bundled(root, suffix):
+def bundled(root, suffix, revision=bench.EVIDENCE):
     folder = root / "research" / "evidence"
     folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"{bench.EVIDENCE}-{suffix}.json"
+    path = folder / f"{revision}-{suffix}.json"
     source = Path(__file__).resolve().parents[1] / "research" / "evidence" / path.name
     shutil.copyfile(source, path)
     return path, json.loads(path.read_bytes())
+
+
+def test_zip_controls_have_independent_provenance_and_no_score(root):
+    bundled(root, "audit")
+    path, raw = bundled(root, "audit", bench.AUTHORING)
+    raw["positive_control"]["private"] = "secret"
+    write(path, raw)
+    view = bench.dashboard()
+    evidence = view["coverage"]["offline"]
+    assert evidence["source_commit"].startswith(bench.AUTHORING)
+    assert evidence["positive"] == dict(accepted=12, accepted_with_other_holds=1, held=0, inconclusive=0)
+    assert view["coverage"]["measured"] == evidence["graded_attempts"] == 0
+    assert "secret" not in json.dumps(view)
+    raw["positive_control"]["accepted"] = 11
+    write(path, raw)
+    assert bench.dashboard()["coverage"]["offline"] is None
+
+
+@pytest.mark.parametrize("field,value", [
+    ("script_exit_zero", 8), ("script_syntax_errors", -1), ("repeated_invalid_scripts", 9),
+    ("usage_calls", 0), ("status", "private-error"), ("score", True), ("stop", "unmeasured"),
+])
+def test_authoring_evidence_is_redacted_and_separate_from_the_earlier_pair(root, field, value):
+    path, raw = bundled(root, "authoring", "gemma")
+    guided = raw["runs"]["guided"]
+    guided["private"] = "secret"
+    write(path, raw)
+    view = bench.dashboard()
+    assert view["calibration"] is None and view["coverage"]["measured"] == 0
+    before, modules, third, latest = view["authoring"]["rows"]
+    assert before["writes"] == 0 and before["tokens"] == 97533
+    assert (modules["writes"], modules["exits"], modules["attempts"]) == (7, 0, 7)
+    assert third["variant"] == "guided" and latest["variant"] == "grouped"
+    assert "secret" not in json.dumps(view)
+    guided[field] = value
+    write(path, raw)
+    assert bench.dashboard()["authoring"] is None
 
 
 def test_bundled_study_preparation_and_offline_holds_are_separate(root):

@@ -73,14 +73,19 @@ We ran the pilot at isolated revision `b3be1fc78574c4edbc1f6543ff84f76b117fa074`
 | Gemma 3 4B | Baseline | 1 | 8 | 0.000 | 28,343 |
 | Gemma 3 4B | Verified | 1 | 8 | 0.000 | 40,263 |
 | Gemma 3 4B | Structured recovery | 1 | 8 | 0.000 | 97,533 |
+| Gemma 3 4B | Python modules | 1 | 8 | 0.000 | 88,877 |
+| Gemma 3 4B | Syntax guidance | 1 | 8 | 0.000 | 40,162 |
+| Gemma 3 4B | Grouped lines | 1 | 8 | 0.000 | 65,907 |
 | Gemini 4 Neon | Planned baseline and verified | 0 | 32 | Pending | Pending |
 | GPT-OSS 120B | Planned baseline and verified | 0 | 32 | Pending | Pending |
 
-All four rows with scores concern the same cooling task. The SHA at the top identifies the public development code. The Gemma experiments used later local revisions, LM Studio, a WSL networking adjustment and the automatic grader on dataset revision `a10b6d1`. No LLM judge was used. Three startup failures were ungraded.
+Each measured row covers the same cooling task. The SHA above identifies public development code. Local Gemma runs used LM Studio, the WSL networking adjustment and automatic grading on dataset revision `a10b6d1`. No LLM judge ran. Three evaluator startup failures were ungraded.
 
-At `41836f9`, baseline and verified both stopped after three invalid actions. The verified run consumed 11,920 more tokens without reaching a file check. At `6019c72`, we constrained intake and recovery to a JSON schema, used text only and capped replies at 1,200 tokens. The agent used all eight calls in 234 seconds, reached two preflight checks and attempted two repairs. Neither check passed. **Recovering from invalid actions let us observe a later failure without improving the score.** Several settings changed together, so this test cannot isolate the effect of the schema.
+At `41836f9`, both variants stopped after three invalid actions. Verified used 11,920 extra tokens. With structured recovery at `6019c72`, the agent listed the same directory four times. Both preflights requested corrections. No write followed. **Counting requests as repairs overstated progress.**
 
-Separately, we tested intake on all 29 cached briefs without inference. Twelve tasks listed 16 ZIP paths. Atlas matched all listed paths on eight tasks and one of two on four. It held all 48 synthetic invalid-file cases across the 12 matched paths. These checks measure file handling. They provide no score for the remaining tasks.
+At `747b74d` all seven Python modules arrived in valid JSON but failed Python syntax. The model wrote English instructions inside the scripts. After adding a code example at `724b03f`, three replies failed validation before any write. At `8b33884`, accepting grouped lines let one script run. It failed because the task container lacked pandas. Three replies hit the 1,200-token limit. No local run produced a gradable package.
+
+Separately, we read all 29 cached briefs without inference. Atlas matched 12 of 16 listed ZIP paths across 12 tasks. Four tasks had partial coverage. It rejected 48 invalid fixtures and accepted 12 structurally valid ZIPs. One still failed a separate check. These checks measure file handling only.
 
 ## What would justify more compute?
 

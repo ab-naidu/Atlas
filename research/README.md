@@ -6,7 +6,7 @@ The study asks whether reopening a saved deliverable and reviewing its evidence 
 
 ## Offline audit of the 29 briefs
 
-See [the measured audit and study status](evaluation-41836f9.md). The [aggregate ZIP checks](evidence/41836f9-audit.json) and [six prepared configurations](evidence/41836f9-matrix.json) appear under **Benchmarks** even in a clean checkout.
+See [the measured audit and study status](evaluation-41836f9.md). The [ZIP controls](evidence/747b74d-audit.json) and [six prepared configurations](evidence/41836f9-matrix.json) appear under **Benchmarks** even in a clean checkout. Each lists the revision used.
 
 Use a Python 3.11 or 3.12 environment with the project requirements and PyYAML. The following example uses an existing gated dataset cache. Replace the kit and dataset locations with the local paths for your machine. Run from the checkout whose harness you intend to measure.
 
@@ -28,7 +28,15 @@ Exit 0 requires at least one listed ZIP per applicable task, no unexpected ZIP, 
 
 For a local endpoint that enforces JSON Schema, `--structured-turns` enables a text-only experiment with 1,200 tokens per reply. Verified ZIP tasks with an explicit destination and no connected apps can issue one short Python module per turn. The task container executes the code. The host never executes the returned source. Monitor `script_exec_requests`, `script_exit_zero` and `changed_file_rechecks` alongside the score. A repair request alone does not show that any file changed.
 
+An import failure prompts the next worker to try a standard library alternative. An incomplete module reply reduces the next step to eight physical lines until a valid step arrives. Partial replies cannot run. These follow-up changes came after the measured runs below and still need live evaluation.
+
 Run `python research/trajectory_counts.py FILE` on a local exported `trajectory.json` to count recorded reads, writes and shell requests. The tool emits no commands, filenames or brief text. Recorded repeats compare the command strings in the export. Inspect the truncation count before treating two commands as identical. A shell command may write files independently of the write tool.
+
+To reproduce the local [authoring comparison](evidence/gemma-authoring.json), run the following from the source root with PyYAML installed. Supply the four original study folders in chronological order. The utility checks their live results, export records, model alias, dataset revision, kit, call and token limits. The operator must independently confirm the LM Studio model and WSL networking configuration. The code cannot recover those details from an alias. The output contains only public identifiers, experiment settings and aggregate numbers.
+
+```sh
+python -m research.authoring_comparison "$RECOVERY" "$MODULES" "$SYNTAX" "$GROUPED"
+```
 
 For the mechanical pilot, Figure 1D of the PLE paper describes the engineering decision: the recommended cooling equipment must meet the load and hydraulic requirements for its life-cycle cost to be meaningful. After grading, check whether the issued package links the chosen equipment to those feasibility calculations and the 25-year comparison. Record a missing package, an unsupported engineering claim, and an evaluator startup fault separately. [PLE paper, Figure 1 and §5.3](https://arxiv.org/html/2610.30537v2#S1)
 

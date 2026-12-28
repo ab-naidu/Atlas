@@ -175,15 +175,15 @@ def turn_contract(intake, servers):
         "name": "atlas_intake" if intake else "atlas_recovery", "strict": True, "schema": _closed(**fields)}}
 
 
-def package_contract():
+def package_contract(line_limit=24):
     """One bounded module for a project that already has an explicit ZIP target."""
-    fields = _closed(lines={"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 24},
+    fields = _closed(lines={"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": line_limit},
                      next_role=_choice(SPECIALISTS), summary={"type": "string"})
     return {"type": "json_schema", "json_schema": {
         "name": "atlas_package_step", "strict": True, "schema": fields}}
 
 
-def package_step(reply):
+def package_step(reply, line_limit=24):
     """Validate data only. The task container is the only place that executes a step."""
     step = object_reply(reply, strict=True)
     if step.keys() != {"lines", "next_role", "summary"}:
@@ -198,8 +198,8 @@ def package_step(reply):
     # source and indentation. Never unescape a second time or split shell syntax.
     code = "\n".join(chunks) + "\n"
     physical = code[:-1].split("\n")
-    if len(physical) > 24 or any(len(line) > 500 for line in physical):
-        raise ValueError("Limit the module to 24 physical lines of at most 500 characters each.")
+    if len(physical) > min(line_limit, 24) or any(len(line) > 500 for line in physical):
+        raise ValueError(f"Limit the module to {min(line_limit, 24)} physical lines of at most 500 characters each.")
     if not code.strip():
         raise ValueError("The Python module is empty.")
     return code, role, summary.strip()
@@ -283,6 +283,7 @@ class Project:
         self.format_streak = 0
         self.script_prefix = "/tmp/atlas_" + secrets.token_hex(6)
         self.syntax_failures = set()
+        self.short_module = False
         self.observations = []
         self.app_observations = []
         self.catalog = {k: v for k, v in EngineeringTools.catalog().items() if k not in {"verify", "inventory"}}
@@ -663,12 +664,15 @@ infeasibility or missing evidence explicitly. Never relax a bound to make a cand
         if not contract and budget == self.reserve + 1:
             report += "\nLast drafting request. Save the files and include finish with your conclusion now."
         if contract and contract["json_schema"]["name"] == "atlas_package_step":
+            limit = contract["json_schema"]["schema"]["properties"]["lines"]["maxItems"]
             messages[0]["content"] = WORKER_CONTEXT + f"""
 
 Current role: {self.role}. {focus}
-Return one JSON object. In lines, give up to 24 short lines of executable Python, one line per
+Return one JSON object. In lines, give up to {limit} short lines of executable Python, one line per
 string including its indentation. No fences. The task container saves and runs this module now.
 Each turn starts a new Python process. Files persist. Use /tmp for your own intermediate files.
+Prefer the Python standard library. The task container has different packages from the harness.
+Never install packages or download dependencies. Check optional modules with importlib.util.find_spec.
 Use the actual project inputs. Do not invent data or repeat directory listings. Inspect only
 what is needed, then compute and save. If a command failed, repair it before relying on its result.
 Set next_role to general, drawing, spreadsheet or app. Use an empty summary for more work.
@@ -682,6 +686,14 @@ This syntax example reads the names and sizes of source files in the project fol
 {"lines":["from pathlib import Path","for p in Path('.').iterdir():","    if p.is_file():","        print(p.name, p.stat().st_size)"],"next_role":"general","summary":""}
 Use the project evidence above to write the next calculation or file operation. Save actual
 computed results with Python. A blank summary continues work. Request review only after saving."""
+            if self.metrics.script_import_errors:
+                report += ("\nAn import failed in the task container. Replace the unavailable dependency. "
+                           "For CSV use csv.DictReader and csv.DictWriter with open(..., newline=''). "
+                           "Use math, statistics, json and zipfile as needed. Preserve the requested formats "
+                           "and report any format you cannot produce.")
+            if self.short_module:
+                report += ("\nThe previous reply was incomplete. Use at most 8 physical lines and aim for "
+                           "under 250 tokens. Save one intermediate result and leave summary empty.")
             if self.syntax_failures:
                 report += ("\nThe Python interpreter rejected previous source. Replace the invalid lines. "
                            "Begin with an import. Use Python calls such as Path(...).read_text() rather "
@@ -1019,9 +1031,15 @@ deliverable or an explicit account of the shortfall. Keep earlier observations a
                         structured = getattr(self.model, "structured_turns", False)
                         if (structured and self.role != "intake" and self.tools.verified
                                 and (self.package_path or self.archive_target) and not self.session.mcp_servers):
-                            contract = package_contract()
-                            reply = await self.model.ask(self.messages(contract), response_format=contract)
-                            code, role, summary = package_step(reply)
+                            limit = 8 if self.short_module else 24
+                            contract = package_contract(limit)
+                            try:
+                                reply = await self.model.ask(self.messages(contract), response_format=contract)
+                            except IncompleteReply:
+                                self.short_module = True
+                                raise
+                            code, role, summary = package_step(reply, limit)
+                            self.short_module = False
                             turn = self.script_turn(code)
                             turn["next_role"] = role
                             if summary or self.metrics.calls == self.model.max_calls:
@@ -1081,6 +1099,8 @@ deliverable or an explicit account of the shortfall. Keep earlier observations a
                             if scripted and action["tool"] == "exec":
                                 if result.get("exit_code") != 0 or result.get("timed_out"):
                                     log = result.get("output", "")
+                                    if structured and re.search(r"(?m)^(?:ModuleNotFoundError|ImportError):", log):
+                                        self.metrics.script_import_errors += 1
                                     if (structured and not result.get("timed_out") and
                                             f'File "{actions[0]["path"]}", line ' in log and
                                             re.search(r"(?m)^(?:SyntaxError|IndentationError|TabError):", log)):

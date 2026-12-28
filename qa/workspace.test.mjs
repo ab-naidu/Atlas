@@ -223,12 +223,27 @@ async function exercise(browser, engine, viewport, url) {
     const bench = await page.locator('#bench').innerText()
     for (const label of ['Cooling pilot results', 'Prepared study', 'Study exports']) assert.ok(bench.includes(label))
     for (const label of ['0 of 174 planned attempts', '102 planned attempts require a judge',
-      '12 of 16 listed ZIP paths', '4 matched only some', 'blocked all 48 synthetic cases',
+      '12 of 16 listed ZIP paths', '4 matched only some', 'blocked all 48 invalid synthetic ZIP cases',
+      '12 valid test ZIPs passed the structural checks', 'Separate checks kept 1 on hold',
       'No model calls or grading']) assert.ok(bench.includes(label), label)
     const calibration = page.getByRole('table', { name: 'Local Gemma cooling comparison' })
     assert.equal(await calibration.locator('tbody tr').count(), 2)
     const verified = await calibration.locator('tbody tr').last().innerText()
     for (const label of ['verified', '40,263', 'invalid turns']) assert.ok(verified.includes(label), label)
+    const runs = page.getByRole('table', { name: 'Local ZIP authoring comparison' })
+    assert.equal(await runs.locator('tbody tr').count(), 4)
+    const moduleRow = await runs.locator('tbody tr').nth(1).innerText()
+    for (const label of ['Python modules', '747b74d', '88,877', '0 of 7', '0 of 2']) {
+      assert.ok(moduleRow.includes(label), label)
+    }
+    assert.match(await runs.locator('tbody tr').nth(2).innerText(), /Syntax guidance/)
+    assert.match(await runs.locator('tbody tr').last().innerText(), /Grouped lines/)
+    assert.match(bench, /3 replies reached the length limit/)
+    if (engine === 'chromium') {
+      await page.locator('.bench-panel').filter({ has: runs }).screenshot({
+        path: join(previews, 'authoring-' + viewport.width + '.png'), animations: 'disabled'
+      })
+    }
     await checkWidth(page)
     const previous = page.getByRole('button', { name: 'Previous pilot' })
     if (await previous.count()) {

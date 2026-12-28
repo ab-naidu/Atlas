@@ -141,6 +141,13 @@ def test_module_preserves_grouped_source_and_string_escapes():
     assert package_step(json.dumps(dict(STEP, lines=[boundary])))[0] == boundary + "\n"
 
 
+def test_short_retry_enforces_its_own_line_limit_even_when_grouped():
+    eight = "\n".join(["print(1)"] * 8)
+    assert package_step(json.dumps(dict(STEP, lines=[eight])), 8)[0] == eight + "\n"
+    with pytest.raises(ValueError, match="8 physical lines"):
+        package_step(json.dumps(dict(STEP, lines=[eight, "print(2)"])), 8)
+
+
 def test_rechecks_count_changed_bytes_only():
     p, _ = run_module()
     p.previous_preflight = {}

@@ -1,0 +1,72 @@
+{
+  "apps_supplied": false,
+  "coverage": {
+    "brief_missing": 0,
+    "intake_error": 0,
+    "matched": 12,
+    "not_detected": 0,
+    "unsupported_non_zip": 17
+  },
+  "declared_revisions": {
+    "code": "747b74dceaef27c65b12c6aadded0610b5fcccf4",
+    "dataset": "a10b6d1b56534e2b029615b9df903e13d0a20ad7",
+    "kit": "40357c967e22240509792623c54ffd4a61e044d3"
+  },
+  "declared_zip_tasks": 12,
+  "energy_rules": 3,
+  "graded_attempts": 0,
+  "intake_guards": {
+    "archive_layout": 1,
+    "destination_only": 11,
+    "unrecognized": 17
+  },
+  "manifest_revision": "b3857a3fea39a695e18f845d4a88f29442e96e75",
+  "manifest_sha256": "efac03413ffe2d7c4b1dc719305687b98004222f2523de85335e77cfff137885",
+  "match_basis": "One or more matching ZIPs per task. Capture lists do not establish grading requirements.",
+  "model_calls": 0,
+  "positive_control": {
+    "accepted": 12,
+    "accepted_with_other_holds": 1,
+    "held": 0,
+    "inconclusive": 0
+  },
+  "positive_scope": "Synthetic structure only. Accepted ZIPs can still have other holds.",
+  "probe_unit": "each registered ZIP path also in that task's manifest",
+  "probes": {
+    "corrupt": {
+      "held": 12,
+      "inconclusive": 0,
+      "not_detected": 0
+    },
+    "empty": {
+      "held": 12,
+      "inconclusive": 0,
+      "not_detected": 0
+    },
+    "missing": {
+      "held": 12,
+      "inconclusive": 0,
+      "not_detected": 0
+    },
+    "valid_empty_zip": {
+      "held": 12,
+      "inconclusive": 0,
+      "not_detected": 0
+    }
+  },
+  "status": "complete",
+  "tasks": 29,
+  "type": "offline synthetic ZIP guard audit",
+  "workdir": "leading explicit directory or default task root",
+  "wrong_target_tasks": 0,
+  "zip_paths": {
+    "all_declared_matched_tasks": 8,
+    "declared": 16,
+    "matched": 12,
+    "multiple_declared_tasks": 4,
+    "partial_match_tasks": 4,
+    "registered": 12,
+    "undeclared": 0,
+    "unmatched_declared": 4
+  }
+}

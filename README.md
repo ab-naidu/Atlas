@@ -71,6 +71,8 @@ The customer image includes a table and quantity verifier and an optional, tight
 
 ## Competition research
 
+Open **Benchmarks** to compare [local authoring runs](research/evidence/gemma-authoring.json) on one cooling task and the [offline ZIP controls](research/evidence/747b74d-audit.json) on 29 cached briefs. A temporary file write, a successful script and a verified deliverable are three separate milestones. The [study guide](research/README.md) explains how to reproduce the comparison.
+
 The [original cooling pilot](research/cooling-pilot.md) received **0.000 on one public task**. The ZIP had eight files and three workbooks. The verifier found no gradable sheet data. The revised policy has no measured gain yet. This repository is a development checkpoint and lacks the full official development artifacts.
 
 ![Atlas Caliper architecture](research/figures/architecture.png)

@@ -23,6 +23,12 @@ The harness read each brief without apps. The audit compared registered ZIP path
 
 For each of the 12 registered paths, four new projects exercised a missing file, zero bytes, corrupt bytes and a valid ZIP with no entries. The audit counted a hold only when it had the expected cause at the right path. It ran against the pinned harness using its Linux dependencies, with networking disabled. Earlier dry runs under Python 3.10 and a minimal environment lacking openpyxl produced unrelated errors. Those errors were excluded from the successful holds. The probes use no model, no submitted files and no grader. They do not test valid-file acceptance or engineering correctness.
 
+## Checking for false holds
+
+A [second audit](evidence/747b74d-audit.json) used source `747b74dceaef27c65b12c6aadded0610b5fcccf4` and kit `40357c967e22240509792623c54ffd4a61e044d3` with the same 29 cached briefs. It reproduced all 48 holds on invalid cases. The earlier audit could not rule out a verifier that rejected every file.
+
+All 12 structurally valid synthetic ZIPs passed their file checks. Eleven had only a registered destination and received a small JSON member. One had a full member layout. It passed that layout check and remained on hold for a separate check. This distinguishes two questions an operator needs to ask. Can the file be read, and do the numbers satisfy the brief? These controls exercise only the first question. Four listed paths remain unmatched.
+
 ## Local Gemma calibration
 
 One local `google/gemma-3-4b` model ran via LM Studio under the alias `atlas-ple-gemma` with a 32,768-token context and a single concurrent request. Both conditions used the same public cooling task, `heat-rejection-life-cycle-cost`, one trial and an eight-call cap. The checks-only grader used no judge model. There were no paid API calls.
@@ -42,8 +48,33 @@ This pair never reached the stage needed to measure the benefit of independent r
 
 On the same cooling task we tested source `6019c72046adc2ec2fd2f277e962d68e55465fca` in local condition `e7ca5f442da223b36aabc541e5207dbc0fdb5040`. We kept the local model, eight-call cap, cached task, WSL compatibility adjustment and checks-only grader. We enabled `--structured-turns` in verified mode, used text only and capped replies at 1,200 tokens. The controller requested structured output on four calls. One model supplied all turns.
 
-The study reader validated a score of **0.000** after 234 seconds and 92,301 input plus 5,232 output tokens. We recorded four format errors, 16 file requests, 16 checks, two preflights and two repair attempts. Neither preflight passed. A request count alone cannot establish a successful read. This time the run stopped at the call budget. Artifact review returned exit code 1 because there were no files to accept. No judge model ran.
+The study reader validated a score of **0.000** after 234 seconds and 92,301 input plus 5,232 output tokens. We recorded four format errors, 16 file requests, 16 checks, two preflights and two requests for corrections. Neither preflight passed. A request count alone cannot establish a successful read. This time the run stopped at the call budget. Artifact review returned exit code 1 because there were no files to accept. No judge model ran.
 
 This run reached a later failure without improving the score. Several settings changed at once. Keep this result separate from the earlier pair in the workspace and the planned 29-task comparisons. The newer public kit `40357c96` retained the same development set. Its local cancellation check with the smoke task disabled reported `ready: false`.
+
+## Did the agent turn a request into a file?
+
+The [four local runs](evidence/gemma-authoring.json) used one Gemma 3 4B model in LM Studio, one attempt each on the same cooling brief, the same WSL adjustment and the same checks-only grader. They retained the eight-call limit, 1,200-token response limit and text-only setting. Each row has its own source and generated condition commit. An early setup check without a local placeholder stopped before inference and is excluded. The [export helper](authoring_comparison.py) verified the official task scores, captured revisions and token counts. It does not establish that a single code change caused a difference.
+
+| Protocol | Source | Calls | Tokens | Seconds | Write requests | Scripts with exit code 0 | Preflights passed | Score |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Structured recovery | `6019c72` | 8 | 97,533 | 234 | 0 | — | 0 / 2 | 0.000 |
+| Python modules | `747b74d` | 8 | 88,877 | 74 | 7 | 0 / 7 | 0 / 2 | 0.000 |
+| Syntax guidance | `724b03f` | 4 | 40,162 | 85 | 0 | — | — | 0.000 |
+| Grouped lines | `8b33884` | 6 | 65,907 | 166 | 1 | 0 / 1 | 0 / 1 | 0.000 |
+
+A write request can create a temporary script. An exit code of zero means that the process finished successfully. The independent verifier reopens the actual deliverable. Only the task grader supplies the score. A dash denotes no corresponding attempts or counter.
+
+The recovery run repeated the same directory listing four times. Its two requests for corrections led to no recorded writes. The next run produced seven syntactically valid JSON messages containing invalid Python. Each script failed before producing a deliverable. A code example and a repeat guard then produced three rejected replies before any script could run. A separate read-only local replay found a formatting discrepancy. Gemma grouped adjacent Python lines inside JSON strings. The old parser rejected this representation. No replayed code was executed or scored.
+
+The final run kept the physical line bounds while accepting grouped lines. One module reached the task container and failed on a missing `pandas` import. Three calls hit the reply limit. No issued package passed preflight. All four runs earned a measured zero and the kit refused the incomplete artifact sets. None counts toward the planned matrix.
+
+Before scaling, test a small file workflow using available task-side libraries, verify the output independently, and confirm the grader can read it. The task container has its own Python environment. Adding packages to the harness environment alone cannot resolve a task-side import.
+
+In a separate packaging check we used the unmodified [PLE kit](https://github.com/google-research/ple/tree/40357c967e22240509792623c54ffd4a61e044d3) on Atlas `8b33884693b8150fb63caccd35378061421219fc`. Validation passed and the build produced a 194 MiB bundle in 569 seconds. The sponsored model check still needed `MODEL_PROXY_URL` and `MODEL_PROXY_KEY`. The artifact check found none of the 29 required task results. This build did not run inference.
+
+## Changes after the last scored trial
+
+The next local worker prompt asks for standard library tools, optional import checks and a smaller step after an incomplete response. [Scripted regression tests](../tests/test_module_recovery.py) simulated a missing import with and without a truncated reply and reached the real ZIP preflight and a mock review. Separately, an isolated non-root Docker process ran the fixed CSV example without third-party packages, wrote 10.0 metres to a ZIP and read the result back. That process ran with a read-only root, temporary storage, no host mounts and no external network. This confirms the example works. The model has yet to demonstrate it can choose that recovery on the cooling task. These changes have no PLE score.
 
 For another run, use the [study guide](README.md) and preserve every startup failure separately. Measure successful action parsing, first file access, first completed deliverable, verifier entry, score and elapsed time before scaling. Keep all scores, including zeros. A one-task comparison cannot establish cross-model generalization, a score versus cost curve or winning odds.

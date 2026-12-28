@@ -16,7 +16,8 @@ uv run --python 3.12 --with-requirements requirements.txt python Atlas.py
 1. **Findings** should flag P-02. Three lengths of 1.8 m total 540 cm. The sample records 54 cm.
 2. Open **Roles**. Select a role to inspect inputs, evidence and handoffs. The **PLE competition** view explains how one agent uses six roles. This first review runs Python checks with **0 model calls**.
 3. Choose **Recheck copy**. The corrected copy should pass all five checks. The original stays on hold. **Download ZIP** exports the selected report.
-4. Press **Ctrl+C** in the terminal before switching modes. Closing the browser leaves the server running.
+4. Open **Benchmarks** and find **Did the agent write and run code?** Compare **Python modules** with **Grouped lines**. The table shows actual local model tests. The ZIP checks farther down use synthetic data. Reading either section makes no model calls.
+5. Press **Ctrl+C** in the terminal before switching modes. Closing the browser leaves the server running.
 
 ## 2. Test all six roles with Gemma
 

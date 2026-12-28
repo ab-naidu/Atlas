@@ -1,5 +1,9 @@
 # Atlas competition audit
 
+## Local study update
+
+The [independent memo run](evidence/729e278-memo.json) earned 0.302885 with Gemma 3 4B as the local judge. The two verifier copies matched a 2,109-byte text file with a Word extension. Two preflights failed. This diagnostic does not contribute to the [four-condition local comparison](README.md#local-study-at-729e278). Check the full evidence separately before considering submission.
+
 ## Draft status on December 28, 2026
 
 **Keep the writeup in draft.** The [current kit](https://github.com/google-research/ple/tree/40357c967e22240509792623c54ffd4a61e044d3) and the earlier `5cf736f8` kit share the same 29 public task IDs and normalized manifest digest. Both support Gemini 4 Neon. The [sponsored check](https://github.com/google-research/ple/blob/40357c967e22240509792623c54ffd4a61e044d3/kit/README.md#L114-L152) still needs `MODEL_PROXY_URL` and `MODEL_PROXY_KEY`. No passing sponsored smoke test has been recorded.

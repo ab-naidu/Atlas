@@ -39,6 +39,13 @@ async function checkEvidence(page, t) {
   t.diagnostic(`${words} words including Markdown syntax`)
   assert.ok(words < 2000, 'Writeup must remain below 2,000 words')
   assert.match(text, /^Development SHA · [a-f0-9]{40} ·/)
+  const memo = JSON.parse(readFileSync(new URL('../research/evidence/729e278-memo.json', import.meta.url), 'utf8'))
+  assert.ok(text.includes(memo.score.toFixed(6)))
+  assert.ok(text.includes(memo.memo.bytes.toLocaleString('en-US') + ' bytes'))
+  assert.equal(memo.memo.zip_container, false)
+  assert.equal(memo.memo.matches_both_verifier_copies, true)
+  assert.ok(text.includes('JUDGE_MODEL=' + memo.judge))
+  assert.ok(text.includes('The memo diagnostic above is excluded.'))
   assert.match(text, /scored 0\.000 out of 1\.000/)
   assert.match(text, /186,431 input tokens and 10,122 output tokens/)
   assert.match(text, /zero judge calls/)
@@ -65,8 +72,6 @@ async function checkEvidence(page, t) {
     ['Gemma 3 4B', 'Python modules', '1', '8', '0.000', '88,877'],
     ['Gemma 3 4B', 'Syntax guidance', '1', '8', '0.000', '40,162'],
     ['Gemma 3 4B', 'Grouped lines', '1', '8', '0.000', '65,907'],
-    ['Gemini 4 Neon', 'Planned baseline and verified', '0', '32', 'Pending', 'Pending'],
-    ['GPT-OSS 120B', 'Planned baseline and verified', '0', '32', 'Pending', 'Pending'],
   ], 'Review pilot evidence before changing any measured or planned row')
 }
 
@@ -81,7 +86,7 @@ async function checkLinks(page) {
   }
   const targets = new Set(links.map(([, href]) => href))
   for (const path of ['', '/blob/main/research/cooling-pilot.md', '/blob/main/research/README.md',
-    '/blob/main/tests/test_harness.py']) {
+    '/blob/main/research/evidence/729e278-memo.json', '/blob/main/tests/test_harness.py']) {
     assert.ok(targets.has(repo + path), `Missing repository reference ${path}`)
   }
   for (const host of ['arxiv.org', 'handbook.ashrae.org', 'nvlpubs.nist.gov']) {

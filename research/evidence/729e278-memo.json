@@ -1,0 +1,40 @@
+{
+  "scope": "Separate single-task local diagnostic, excluded from the 29-task comparison",
+  "task": "fire-test-validation-memo",
+  "source_commit": "729e278351c1439a036cae7480acb125489ef599",
+  "condition_commit": "987f215c19000accd4ca89b38d76615bca136363",
+  "kit_commit": "40357c967e22240509792623c54ffd4a61e044d3",
+  "revision": "a10b6d1b56534e2b029615b9df903e13d0a20ad7",
+  "model": "openai-compatible/atlas-ple-gemma",
+  "variant": "verified",
+  "cap": 8,
+  "judge": "atlas-ple-gemma",
+  "score": 0.302885,
+  "seconds": 161,
+  "stop": "budget",
+  "role_calls": {
+    "intake": 1,
+    "drawing": 2,
+    "spreadsheet": 5
+  },
+  "counts": {
+    "calls": 8,
+    "prompt_tokens": 36940,
+    "completion_tokens": 5161,
+    "preflights": 2,
+    "verifier_passes": 0,
+    "repairs": 2,
+    "changed_file_rechecks": 0,
+    "format_errors": 2,
+    "truncated_replies": 1
+  },
+  "zip_error_mentions_in_final_message": 2,
+  "memo": {
+    "bytes": 2109,
+    "sha256": "7ef8f08ec7c4cd220c1fb001418d86544c2cd68d31fe539d3e32b73d6f99dac7",
+    "matches_both_verifier_copies": true,
+    "zip_container": false,
+    "printable_utf8": true,
+    "lines": 32
+  }
+}

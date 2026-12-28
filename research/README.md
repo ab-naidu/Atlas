@@ -4,6 +4,31 @@ Atlas runs one PLE agent with six roles. Intake records the brief. The controlle
 
 The study asks whether reopening a saved deliverable and reviewing its evidence recovers more credit than spending the same call allowance on drafting. `baseline` and `verified` share the model, intake, specialist prompts and task tools. The verified condition reserves calls for checks, review and repairs. A paired score change measures this bundle. Attributing the change to any one component requires a separate ablation.
 
+## Local study at `729e278`
+
+The [memo diagnostic](evidence/729e278-memo.json) used the eight-call Gemma configuration on one task as a separate check of the local judge. Run `python -m research.memo_diagnostic "$PROBE"` from the analysis checkout with PyYAML installed. Supply the original probe condition folder including its private kit export. The reader verifies the public task slug, verifier ID, normalized score, judge and both copies of the memo. A positive ZIP test by itself does not verify a Word document.
+
+We selected four local conditions for the laptop. All use source `729e278351c1439a036cae7480acb125489ef599`, PLE kit `40357c967e22240509792623c54ffd4a61e044d3`, the WSL networking adjustment and cached dataset `a10b6d1b56534e2b029615b9df903e13d0a20ad7`. The original six sponsored configurations remain a separate plan. The 116 local trials use a single concurrent task, a 32,768-token context, text-only structured turns and a maximum of 1,200 tokens per reply. The fixed rubric judge is Gemma 3 4B IT, Q4_K_M, alias `atlas-ple-gemma`. It shares weights with the Gemma worker. Scores may differ with another judge. The comparison does not measure a sponsored model.
+
+| Folder | Local worker alias | Policy | Maximum calls |
+| --- | --- | --- | ---: |
+| gemma-v8 | atlas-ple-gemma | Verified | 8 |
+| gemma-v4 | atlas-ple-gemma | Verified | 4 |
+| gemma-b8 | atlas-ple-gemma | Baseline | 8 |
+| qwen-v8 | atlas-ple-qwen | Verified | 8 |
+
+Use [Qwen3 4B Instruct 2507 Q4_K_M](https://huggingface.co/lmstudio-community/Qwen3-4B-Instruct-2507-GGUF/tree/4edb920b6f14e3b9284d4502a6485103d72cde05) for the second worker. With both endpoint variables supplied as in the calibration instructions, repeat the following command for each table row. Keep all 29 tasks selected. `--prepare-only` checks configuration without running the model. Check the alias and context in the model server before executing each printed command.
+
+```sh
+python research/study.py run --entry "$ENTRY" --kit "$KIT" --out "$STUDY/$NAME" \
+  --model "openai-compatible/$ALIAS" --model-base-url "$LOCAL_URL" --env-file "$LOCAL_ENV" \
+  --variant "$POLICY" --cap "$CALLS" --structured-turns --trials 1 --attempts 1 --prepare-only
+```
+
+For the local report, use `--focus gemma-v8 --cost calls` with all four folders. A missing result is unmeasured. For grading failures use the kit’s `--regrade` on the original run. For infrastructure failures, retain the first export, rerun exactly its missing tasks in a new sibling folder with the same committed condition entry, and copy the original `study.json` to that sibling with only `selected` changed to the missing IDs. Its `run/` must contain the kit's unmodified outputs. Append `--retry gemma-v8 "$STUDY/retry-1"` to the report command for that example. Supply every retry in order. The reader checks both exports and preserves every first measurement, including zero. Recovered trial paths are relative to the folders’ common parent. A combined analysis never replaces the kit's own exports.
+
+After independent loss review, populate the report's `failure-review.csv`. Render the reviewed charts with `python -m research.local_figures --study "$STUDY/report"`. They measure normalized score against mean worker and reviewer calls, excluding judge calls. Two budgets give one estimate of incremental gain. They cannot establish a plateau.
+
 ## Offline audit of the 29 briefs
 
 See [the measured audit and study status](evaluation-41836f9.md). The [ZIP controls](evidence/747b74d-audit.json) and [six prepared configurations](evidence/41836f9-matrix.json) appear under **Benchmarks** even in a clean checkout. Each lists the revision used.

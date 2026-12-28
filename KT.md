@@ -149,6 +149,8 @@ Use [atlas.env.example](atlas.env.example) as a template for an external private
 
 ## Evidence and next experiment
 
+- The [local study guide](research/README.md#local-study-at-729e278) records the four conditions, model aliases, 29-task controls and recovery rules. The [separate fire memo diagnostic](research/evidence/729e278-memo.json) demonstrates why a local rubric score cannot confirm file integrity. Check the original export, the verifier copies and the final error before classifying a loss. Use a clean analysis checkout for reporting so the measured entry stays unchanged.
+
 - The [structured recovery test](research/evaluation-41836f9.md#follow-up-on-structured-recovery) used eight calls from one local model on the cooling task. It reached two preflight checks, passed neither and scored zero. Use the [offline draft checker](research/README.md#check-the-draft-offline) to list outstanding evidence. The [draft](research/writeup.md) describes one agent with six roles and identifies the public development commit separately from local measurements.
 
 - In **Benchmarks**, read the single-task local Gemma diagnostic separately from historical cooling runs, the offline checks and the six planned study conditions. The [evaluation record](research/evaluation-41836f9.md) pins the tested source, kit and cache. The offline audit registered 12 of 16 listed ZIP paths on 12 tasks. Four tasks had partial coverage. The [expanded audit](research/evidence/747b74d-audit.json) held 48 invalid fixtures and accepted 12 structurally valid ZIPs. One remained on hold for another check. Neither the other 17 briefs nor the missing four ZIP paths contributed any file probes. All six study entries passed validation. The planned 174 attempts still require model access, judge configuration and a budget.
@@ -170,6 +172,14 @@ python scripts/check_kt.py --staged
 The offline test command assumes dependencies have been cached. For first-time setup see [the root instructions](README.md#run-tests) and [Playwright](qa/README.md). Check the exact committed revision in a clean Linux checkout with the official kit before running any paid evaluation.
 
 ## Activity log
+
+### 2026-12-28 Local evaluation and document integrity
+
+- **Agents** Atlas remains one agent with six roles. Intake assigned the fire memo, Drawing and Spreadsheet took the remaining turns. Neither General engineering nor App nor Reviewer received a call in that diagnostic. The evaluator used the same local Gemma weights for grading outside the agent.
+- **Activities** Added a reproducible memo audit, validation of retries for missing tasks only, and a four-condition renderer for measured scores and reviewed failures. The diagnostic used eight calls and earned 0.302885 despite a plain-text file with a Word extension. It is excluded from the full comparison.
+- **Shared context** Runtime context is unchanged. Worker roles see a common per-task record and Reviewer starts fresh with selected evidence. The analysis reads immutable task records, telemetry and export identifiers. It never feeds judge feedback or previous scores into a live task.
+- **Storage and retention** Storage and retention are unchanged. Task memory ends at session close. Private WSL trials, exports and logs stay outside Git until operator cleanup. Aggregate evidence stays in the repository history. No private memo, gated input or raw conversation is included.
+- **Checks** The memo audit compared the exported bytes with two verifier copies and verified the normalized score. Tests cover missing measurements, retry identity, measured zeros, evidence labels, near-tied scores and invalid documents. The Python suite passed 1,435 tests and 91 subtests. The writeup passed nine Playwright checks. Only complete measured conditions may produce the two competition charts.
 
 ### 2026-12-28 Local trial comparison and recovery from missing imports
 

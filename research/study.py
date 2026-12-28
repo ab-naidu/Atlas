@@ -459,8 +459,27 @@ def loss_labels(focus, annotation_path):
     return labels
 
 
+def report_conditions(args):
+    """Keep kit exports untouched and opt in to first-measurement recovery."""
+    batches = defaultdict(list)
+    names = {p.resolve().name for p in args.conditions}
+    for name, retry in getattr(args, "retry", None) or ():
+        if args.pilot or name not in names:
+            raise ValueError("--retry needs a named full condition, not a pilot")
+        batches[name].append(Path(retry).resolve())
+    if not batches:
+        return [read_condition(p.resolve(), args.pilot) for p in args.conditions]
+    if __package__:
+        from .study_retries import read_recovered_condition
+    else:
+        from study_retries import read_recovered_condition
+    return [read_recovered_condition(p.resolve(), batches[p.resolve().name])
+            if p.resolve().name in batches else read_condition(p.resolve(), False)
+            for p in args.conditions]
+
+
 def analyze(args):
-    conditions = [read_condition(path.resolve(), args.pilot) for path in args.conditions]
+    conditions = report_conditions(args)
     first = conditions[0]
     if not args.pilot and len(first["tasks"]) != 29:
         raise ValueError("expected 29 dev tasks for a full report; use --pilot for a subset")
@@ -604,6 +623,8 @@ def main():
     report.add_argument("--out", required=True, type=Path)
     report.add_argument("--cost", choices=("seconds", "calls", "tokens"), default="seconds")
     report.add_argument("--annotations", type=Path)
+    report.add_argument("--retry", action="append", nargs=2, metavar=("CONDITION", "FOLDER"),
+                        help="append a missing-task retry, in execution order, to a full condition")
     report.add_argument("--pilot", action="store_true", help="allow identical subsets; label plots as pilot")
     args = parser.parse_args()
     try:

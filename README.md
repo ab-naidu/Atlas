@@ -1,10 +1,11 @@
 # Atlas Caliper
 
-Atlas Caliper checks engineering deliverables against the project brief and the numbers in source files. It is written in Python. The repository contains two entry points with different permissions.
+Atlas Caliper checks engineering deliverables against a project brief and the numbers in source files. The local engineering workspace, batch verifier and PLE competition harness have different permissions.
 
 | I want to | Start here |
 | --- | --- |
-| Try the interface without keys or project files | [Interactive sample](#try-the-interface) |
+| Try a review without keys or project files | [Engineering workspace](#try-the-interface) |
+| Use my own schedules, configure an approved model or understand report retention | [Workspace guide](deploy/workspace/README.md) |
 | Understand the six roles, their handoffs and where data stays | [Knowledge transfer and activity log](KT.md) |
 | Try the self-hosted review tool on a sample project | [Customer onboarding](deploy/README.md) · [Deployment and risk review](research/production.md) |
 | Reproduce the PLE research or evaluate the agent | [Study guide](research/README.md) · [Competition audit](research/competition-audit.md) · [Draft writeup](research/writeup.md) |
@@ -12,7 +13,7 @@ Atlas Caliper checks engineering deliverables against the project brief and the 
 
 ## Try the interface
 
-From the repository root, run the following to open the local browser demo. The launcher uses the active Python installation and tries the repository's `.venv` if Pint or openpyxl is missing.
+From the repository root, start the workspace. Use the new private address each time. Keep the terminal open while reviewing files. Stop with Ctrl+C.
 
 ```sh
 python Atlas.py
@@ -21,14 +22,18 @@ python Atlas.py
 For a fresh checkout without the review dependencies, use [uv](https://docs.astral.sh/uv/). First use can download Python and the dependencies.
 
 ```sh
-uv run --python 3.12 --with-requirements deploy/requirements.lock python Atlas.py
+uv run --python 3.12 --with-requirements requirements.txt python Atlas.py
 ```
 
-Select **Unit mismatch**. Four 2.5 m sections should add up to 1,000 cm. The verifier reads 10 cm and holds the result. Enter 1000 in **Issued total**, choose **Run check**, then expand **Calculation evidence**. Export the sample JSON if you want a record. Change the length or count to try another case.
+1. Open **Findings**. Row P-02 lists 54 cm. Three 1.8 m sections require 540 cm. The entire schedule totals 23 m, within the 25 m limit.
+2. Inspect **Activity** for the six roles and **Evidence** for the actual rows and fingerprints. Select **Download ZIP** to keep the original report, JSON audit record, check table and verified proposal.
+3. Select **Recheck copy** to run all five checks on the proposed CSV. Use **View original review** to trace the correction. Try **Examples** for power and mass or **New project** for a trusted file.
 
-The local page runs the same Python check as the customer CLI on temporary synthetic files. There is no sign-in, file upload or paid model call. Use Ctrl+C in the terminal to stop. If you received the separate interactive ZIP, extract it and run `python Atlas.py` with Python 3.11 or 3.12. The ZIP includes the dependencies. [Walkthrough](deploy/ui/START-HERE.md) · [How to package it](scripts/pack_web.py)
+Local checks require no keys. Use synthetic or trusted files on a private machine. Schedule verification supports CSV and XLSX plus explicit numeric limits in the brief. PDF text and DXF/IFC inventories need manual interpretation. Optional model observations require server configuration and consent per run. See [limits, model settings and privacy](deploy/workspace/README.md). A qualified engineer must review results.
 
-![Atlas Caliper sample showing four measured sections and the result of the issued-length check](qa/atlas-preview.png)
+![Atlas engineering workspace showing the P-02 discrepancy, checked length limit and recheck action](qa/workspace-preview.png)
+
+The original three-number calculator is available through **Workspace help** or `python -m deploy web`. The separate legacy interactive ZIP contains that calculator only. [Calculator walkthrough](deploy/ui/START-HERE.md) · [Calculator packaging](scripts/pack_web.py)
 
 ## Try a calculation locally
 

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Engineering workspace · Atlas Caliper</title>
+<link rel="stylesheet" href="./workspace.css">
+<link rel="stylesheet" href="./bench.css">
+<script type="module" src="./workspace.js"></script>
+</head>
+<body>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<symbol id="review" viewBox="0 0 24 24"><path d="M8 5H5v16h14V5h-3M9 11l2 2 4-4M9 17h6"/><rect x="8" y="3" width="8" height="4" rx="1"/></symbol>
+<symbol id="past" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 2.4 6M3 5v7h6M12 7v6l3 2"/></symbol>
+<symbol id="chart" viewBox="0 0 24 24"><path d="M3 3v18h18M8 16v-5m5 5V5m5 11V8"/></symbol>
+<symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 0 1 5.1.6c0 2.1-2.6 2.1-2.6 4M12 17h.01"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+<symbol id="warn" viewBox="0 0 24 24"><path d="M10.4 4.6a1.85 1.85 0 0 1 3.2 0l8 13.4a2 2 0 0 1-1.7 3H4.1a2 2 0 0 1-1.7-3zM12 10v4m0 3v.1"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="stack" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+<symbol id="sliders" viewBox="0 0 24 24"><path d="M3 6h9m5 0h4M3 12h3m5 0h10M3 18h10m5 0h3"/><circle cx="14.5" cy="6" r="2.5"/><circle cx="8.5" cy="12" r="2.5"/><circle cx="15.5" cy="18" r="2.5"/></symbol>
+<symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+<symbol id="upload" viewBox="0 0 24 24"><path d="M5 17A5 5 0 0 1 6 7a6.3 6.3 0 0 1 12 1 4.6 4.6 0 0 1 1 9M12 21V10m-4 4 4-4 4 4"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="doc" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM9 12h6m-6 4h4M13 3v5h5"/></symbol>
+<symbol id="sheet" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 10v10"/></symbol>
+<symbol id="cycle" viewBox="0 0 24 24"><path d="M3 10A9 9 0 0 1 19 6l2 3m0-6v6h-6m6 5A9 9 0 0 1 5 18l-2-3m0 6v-6h6"/></symbol>
+</svg>
+<header class="top"><div class="wrap bar">
+<div class="brand"><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true">
+<path fill="#007669" d="M1 30 16 4h6L7 30zM11 30l9-15 3 5-6 10z"/><path fill="#112e3a" d="m23.5 8 12 22H22l3-5h2l-6.5-12z"/>
+</svg>Atlas <span>Caliper</span></div>
+<nav aria-label="Workspace">
+<button id="reviewNav" aria-current="page"><svg class="icon"><use href="#review"/></svg>Review</button>
+<button id="historyNav"><svg class="icon"><use href="#past"/></svg>History</button>
+<button id="benchNav"><svg class="icon"><use href="#chart"/></svg>Benchmarks</button>
+</nav>
+<div class="tools"><span class="local"><i></i>Local session</span><button id="guide" aria-label="Workspace help"><svg class="icon"><use href="#help"/></svg></button></div>
+</div></header>
+<main class="wrap">
+<div id="notice" role="alert" hidden></div>
+<section id="reviewPage">
+<div class="heading">
+<h1>Engineering review</h1>
+<div class="actions">
+<label class="btn picker"><svg class="icon"><use href="#stack"/></svg>Examples<svg class="icon"><use href="#down"/></svg>
+<select id="examples" aria-label="Load example"><option value="" disabled selected>Choose an example</option></select></label>
+<button class="btn" id="newProject"><svg class="icon"><use href="#plus"/></svg>New project</button>
+</div></div>
+<div class="layout">
+<form class="card" id="inputs">
+<fieldset id="fields" disabled>
+<div class="spread"><h2><svg class="icon"><use href="#sliders"/></svg>Project inputs</h2><span class="badge" id="sampleBadge">Example</span></div>
+<label for="project">Project name</label>
+<input id="project" type="text" placeholder="e.g. Plant room upgrade" required maxlength="90" autocomplete="off">
+<label for="brief">Engineering brief</label>
+<textarea id="brief" rows="4" required maxlength="1800" placeholder="Check the pipe schedule for unit errors. The total length must not exceed 25 m."></textarea>
+<label for="files">Source files</label>
+<label id="drop"><input id="files" type="file" multiple accept=".csv,.xlsx,.pdf,.dxf,.ifc">
+<svg class="icon"><use href="#upload"/></svg>
+<span><strong>Choose files</strong> or drop them here<small>CSV, XLSX, PDF, DXF or IFC</small></span></label>
+<div id="fileList"></div>
+<label for="model">Review mode</label>
+<select id="model"><option value="local">Local checks · No API cost</option></select>
+<div id="provider" hidden><p id="rates"></p>
+<label class="tick"><input type="checkbox" id="consent"><span>Send the brief, filenames, excerpts, table previews and findings to this model for this review.</span></label></div>
+<label class="tick"><input type="checkbox" id="save"><span>Save report locally for 7 days</span></label>
+<button class="primary btn" id="run" type="submit">Run review<svg class="icon"><use href="#next"/></svg></button>
+</fieldset>
+</form>
+<div class="card" id="result" aria-label="Review results"><div class="empty">Opening workspace…</div></div>
+</div>
+</section>
+<section id="historyPage" hidden>
+<div class="heading"><h1>Review history</h1><button class="btn" id="refresh"><svg class="icon"><use href="#cycle"/></svg>Refresh</button></div>
+<p class="subtle">The last 12 reviews stay in this session. Saved reports are kept locally for up to 7 days or 100 reports. Download proposal files during this session.</p>
+<div class="card" id="history"></div><div id="prior" hidden><div class="heading"><h2 id="priorTitle"></h2><button id="back" class="btn">All reviews</button></div><div id="archiveReport" class="card"></div></div>
+</section>
+<section id="benchPage" hidden><div class="heading"><h1>Benchmarks</h1></div><div id="bench"></div></section>
+<footer>Atlas Caliper <span>·</span> Engineering decision support <span>·</span> A qualified engineer must review the results.</footer>
+</main>
+<dialog id="helpDialog" aria-labelledby="helpTitle">
+<div class="spread"><h2 id="helpTitle">Working with Atlas</h2><button id="dismiss" aria-label="Close help"><svg class="icon"><use href="#close"/></svg></button></div>
+<h3>Start with an example</h3><p>Choose a pipe, power or hardware schedule. Inspect the highlighted difference, then recheck a proposed CSV. Every review keeps the source unchanged. You can also open the <a href="./sample" target="_blank" rel="noopener">original pipe calculator</a>.</p>
+<h3>Try your own data</h3>
+<p>Select New project. Use trusted files only, up to 6 files, 8 MiB each and 12 MiB combined. Keep tables within 500 data rows combined. Start with a CSV or XLSX like this one.</p>
+<pre>section,length_m,count,total_cm
+P-01,2.5,4,1000
+P-02,1.8,3,54</pre>
+<p>Try “Check the pipe schedule for unit errors. The total length must not exceed 25 m.” Use a separate sentence for each limit. Atlas flags unsupported instructions for manual review. PDFs provide limited text excerpts. DXF and IFC provide inventories. Geometry and code compliance need separate engineering review.</p>
+<h3>Privacy and model settings</h3><p>Local checks work offline. A configured model adds optional observations. Your operator must set the endpoint and prices on the server. You authorize each model run. Estimates depend on those rates and returned usage.</p>
+<p>The URL is private to this session. Unsaved reports, previews and proposed files leave memory when the server stops or the 12-review window rolls over. Saved reports include the brief, findings, filenames, hashes and model notes. Downloaded files stay on your device.</p>
+</dialog>
+</body></html>

@@ -107,7 +107,7 @@ async function checkDemo(browser, url, viewport, name, folder) {
     }
 
     const complete = 'Checks complete'
-    await verify(() => page.goto(url.href), complete, '#expected', '1000')
+    await verify(() => page.goto(new URL('sample', url).href), complete, '#expected', '1000')
     assert.deepEqual(await values(), [2.5, 4, 1000])
     await screenshot('initial')
     await page.locator('#guide').click()

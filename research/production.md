@@ -4,6 +4,14 @@
 
 ## Scope and trust boundaries
 
+### Engineering workspace
+
+`python Atlas.py` starts a local review interface for a single trusted operator. Treat its random loopback URL as a session secret. Anyone with local access and that URL can access the same history. Keep it off shared servers, tunnels and reverse proxies. The six workspace roles can inspect bounded files and propose CSV changes. They have no competition shell, app credentials or authority to release a design.
+
+Use synthetic data during onboarding. The document worker has a separate process, a reduced environment and a timeout. Native readers still run with the operator's OS permissions. Before accepting untrusted documents, isolate workers with filesystem, resource and network restrictions. Validate and scan inputs in a quarantine service. Before hosting customers, require authenticated tenant isolation, encrypted per-tenant storage, enforced expiration with backup deletion, protected audit events and a signed release step. Test restore, incident response and access revocation with the customer. SQLite history is a convenience cache.
+
+Assisted mode sends the brief and selected file evidence to an operator-selected gateway with each user's explicit consent. Require approved destinations and retention terms, provider-enforced spending limits, monitoring and a redaction policy before enabling it. Local prices estimate cost. A model can add a hold, never clear one. Document and model content remain untrusted. See the [operator guide](../deploy/workspace/README.md) for retained fields and the specific configuration. The competition harness and batch review image keep their existing trust boundaries.
+
 The optional `web` command is a local synthetic walkthrough. It accepts three numbers and uses the same deterministic calculation on temporary CSVs. It has no customer file import or account system. Keep it on loopback and outside the production image. Closing a tab does not stop the process. End it in the terminal and manage downloads and browser history under local policy. The controls below apply to the batch review job.
 
 The customer runs a batch check of a single project revision. For example, a civil engineer can reconcile survey lengths in metres against an issued quantity in centimetres using an approved conversion and tolerance. The engineer owns the plan, its assumptions, source columns, units and tolerances. A second qualified reviewer checks source revisions, recalculates quantities independently and records the final disposition in the customer's existing system. Atlas cannot authorize construction, certify a design or issue a package.

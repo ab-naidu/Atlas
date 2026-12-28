@@ -4,13 +4,15 @@ Use this guide to run the first example, follow a task through the code and unde
 
 ## First ten minutes
 
-**Start the interactive sample** by running `python Atlas.py` in the repository root or the extracted interactive ZIP. The ZIP includes its dependencies and supports Python 3.11 and 3.12. In the repository, [Atlas.py](Atlas.py) uses the current interpreter and tries the project's `.venv` if Pint or openpyxl is missing. Add `--no-browser` to print the local address without opening a tab. Neither path requires API keys. For a fresh checkout without dependencies, use uv.
+**Open the engineering workspace** by running `python Atlas.py` in the repository root or extracted source archive. [Atlas.py](Atlas.py) tries the current interpreter and falls back to the project's `.venv` when core imports are missing. Add `--no-browser` to print the private loopback URL. The first example needs no keys. For a fresh checkout without dependencies, use uv.
 
 ```sh
-uv run --python 3.12 --with-requirements deploy/requirements.lock python Atlas.py
+uv run --python 3.12 --with-requirements requirements.txt python Atlas.py
 ```
 
-Click **Unit mismatch**, change the issued total from 10 to 1000 and click **Run check**. Open **Calculation evidence** to see the values, formula and file fingerprints. On the next try enter 3 m, two sections and 600 cm. Download the sample JSON to keep a copy. Stop the local server with Ctrl+C. The interactive sample has no customer file upload, model call or competition access.
+Start on **Findings**. The synthetic pipe schedule has 54 cm in P-02, although 1.8 m × 3 = 540 cm. The recomputed 23 m satisfies the 25 m limit. Expand the row, inspect **Activity** and **Evidence**, then download the ZIP. **Recheck copy** starts a separate unsaved local job. It verifies the proposed bytes and unchanged brief against the original review before linking both records. All five checks should pass. Inspect the parent link and changed digest. Use **New project** for your own trusted files or **Examples** for two more schedules. Stop the server with Ctrl+C. See the [workspace guide](deploy/workspace/README.md) for limits and model settings.
+
+The previous interactive ZIP still opens the three-number calculator. In source, open it via **Workspace help** or `python -m deploy web`. Select **Unit mismatch**, change 10 to 1000 and click **Run check**. The standalone calculator accepts synthetic numbers only.
 
 ### Static reports and project handoff
 
@@ -25,6 +27,23 @@ uv run --python 3.12 --with-requirements deploy/requirements.lock python -m depl
 ```
 
 ## How many agents run
+
+### Engineering workspace
+
+The [workspace controller](deploy/workspace_jobs.py) executes six roles sequentially on one job. In local mode each role is deterministic Python. In assisted mode one selected model can supply one note and flag per role, at most six calls per review. These roles run in a restricted workflow separate from the competition harness. Neither an agent shell nor an external app writer is available.
+
+| Role | Activities | Context passed forward |
+| --- | --- | --- |
+| Intake | Validate files, register the original brief, hash each upload and check the parent when rechecking | Job ID, input names, sizes, fingerprints, brief and parent reference |
+| Drawing | Read selected PDF text or DXF and IFC inventories in a separate parser process | Summaries, excerpts, manual review warnings |
+| Spreadsheet | Read CSV and XLSX with bounded sizes and shapes | Headings, rows, origin and warnings for the verifier, limited samples for display |
+| General engineering | Match issued rows, convert quantities and test explicit overall limits | Applied requirements, expected and issued values, tolerances, differences and proposed changes |
+| App and corrections | Record proposed changes, write eligible copies to the job folder and reread their contents | Verified change register and downloadable CSV names. The originals remain untouched |
+| Reviewer | Check the calculated outcomes, outstanding warnings and model status | Final checked, hold or error state and a requirement for human sign-off |
+
+The browser polls the job record during work. Each event records a role, state, time and activity. The private worker holds the full input tables only while checking. The model adapter passes the original brief and up to 2,800 characters of role evidence with earlier model observations. The reviewer receives a fresh view without those observations or flags. All flags still apply to the final decision. The model can only add concerns. The role ledger and usage totals are included in the audit JSON. Each run starts without cross-project memory.
+
+### PLE competition harness
 
 **One PLE harness uses one configured language model in six sequential roles.** Only the roles needed for a task run. A role is a prompt and a set of responsibilities. They share the same call allowance. The deterministic verifier uses Python. Temporary development assistants and the optional customer checklist assistant are separate from this runtime.
 
@@ -45,7 +64,7 @@ For a brief containing `Current permit: West volume <= 9,000 gal/year.` and `Wes
 
 The optional `rank_options` field `"brief_limits":{"asset":"West"}` activates [original-brief verification](brief_limits.py) together with a `saved` mapping. The narrow reader checks complete standalone clauses for the named asset and records matching line numbers. It rejects inconsistent units, missing active clauses and stale citations. Failed tracked citations remain pending until resolved. Existing locked checks stay in force. See [test_feasibility_flow.py](tests/test_feasibility_flow.py) for exact payloads and repair paths. A skipped check supplies no evidence. Attachments, conditional terms, unsupported prose and transcribed values need independent review.
 
-## How context moves within one task
+## How context moves within one PLE task
 
 | Context | Where it lives | What the next step sees |
 | --- | --- | --- |
@@ -63,6 +82,9 @@ The verified path checks saved deliverables and may reserve calls for repair and
 
 | Data | Where to find it | Retention and recovery |
 | --- | --- | --- |
+| Engineering workspace uploads and session | [Web application](deploy/workspace/index.html), [loopback server](deploy/workspace_server.py) and OS temporary directories | Files in the page remain selected until removed, replaced or closed. The worker normally cleans temporary files on completion. A crash may leave files. Reports including limited previews and proposed CSVs stay in RAM for the last 12 jobs until shutdown or eviction. A recheck stores its parent ID, original fingerprint and proposal name. |
+| Saved workspace history | `local-runs/workspace/history.sqlite3` or a private `ATLAS_WORKSPACE_DIR` | Explicit opt-in stores up to 100 reports. Archive reads and writes purge reports aged seven days or more. No background deletion timer. The disk copy omits raw uploads, samples, excerpts and proposal files. It retains the brief, filenames, headings, findings, fingerprints, changes, activity, costs and notes. These can contain project data. Local SQLite has no built-in access control or encryption here. |
+| Workspace exports, models and benchmarks | Browser downloads, approved gateway, public pilot notes and optional study folder | Downloaded evidence may contain previews. The user manages copies. The provider has its own retention policy. The dashboard reads existing evidence, never starts a benchmark job or merges pilots into a dev-set estimate. |
 | PLE ledger and author/reviewer turns | In the live Python process | Ends with the task. No Atlas restoration file. The evaluator, service logs and inference provider may have separate retention. |
 | Browser sample | [Local Python server](deploy/demo_server.py), [browser page](deploy/ui/index.html) and OS temporary directory | The page submits three numbers to a loopback address with a fresh private URL. A temporary project, two CSVs and a report are cleaned up at the end of each normal request. The current result stays in the page until an edit, reload or close. Downloaded JSON and browser history remain under user control. A crash may leave temporary files. |
 | PLE deliverables and app edits | Evaluator working directory and task app state | The evaluator controls capture and resets. Scratch under `/tmp` is temporary. Export required artifacts before cleanup. |
@@ -89,6 +111,7 @@ The interactive JSON is an example record. Only the CLI's full v1 reports can be
 
 | Purpose | Minimum configuration |
 | --- | --- |
+| Engineering workspace | No keys for default local checks. Use trusted inputs on a private workstation. For assisted mode set `ATLAS_WORKSPACE_AI=1`, `ATLAS_MODEL_BASE_URL`, `ATLAS_WORKSPACE_MODELS`, `ATLAS_RUN_LIMIT_USD` and a private `ATLAS_MODEL_KEY` for remote use. Consent is required for every run. Use provider-side limits as well. See [configuration and evidence limits](deploy/workspace/README.md). |
 | Static sample, offline Docker demo, local review and comparison | No credentials. For customer jobs use a read-only snapshot, separate approved policy, isolated process with quotas and a fresh output directory. The CLI has no listener. |
 | Optional customer advisor | Administrator enables `ATLAS_ADVISOR_ENABLED=1` and sets `ATLAS_MODEL_BASE_URL`, `ATLAS_MODEL_NAME`, `ATLAS_MODEL_KEY` with approved egress, then requests `--advise`. The model sees structured counts and verdicts and chooses predefined checklist items. It cannot override the verdict. Requested advice that fails puts the review on hold. |
 | PLE public development tasks | Accepted Hugging Face access and a read-only `HF_TOKEN` for gated downloads. The kit uses Linux or WSL, Docker and uv. |
@@ -118,6 +141,14 @@ python scripts/check_kt.py --staged
 The offline test command assumes dependencies have been cached. For first-time setup see [the root instructions](README.md#run-tests) and [Playwright](qa/README.md). Check the exact committed revision in a clean Linux checkout with the official kit before running any paid evaluation.
 
 ## Activity log
+
+### 2026-12-28 Engineering workspace and traceable corrections
+
+- **Agents** The workspace uses six bounded roles. Intake fingerprints sources, Drawing reads documents, Spreadsheet extracts tables, General engineering verifies quantities, App records and reopens corrected copies, and Reviewer decides whether checks remain on hold. Each can receive a model observation after explicit opt-in. Competition role routing remains unchanged.
+- **Activities** Added source uploads, engineering briefs, three examples, live activity, verification, linked rechecks, HTML and JSON reports, CSV corrections, ZIP downloads, local history, model selection, cost estimates and a read-only benchmark dashboard. The original calculator remains available.
+- **Shared context** A single per-run record carries the original brief, hashes, selected excerpts, table evidence, checks, issues, change register and timed events. The reviewer omits earlier model narratives. Rechecks match the proposed bytes and brief against the identified parent. A model flag or failed call cannot turn a hold into a pass.
+- **Storage and retention** Temporary files normally clear at job completion. Up to 12 recent jobs and proposals remain in server memory. Opt-in SQLite history strips previews, excerpts and proposals, retains up to 100 reports and prunes seven-day-old rows on access. Downloaded files remain with the operator. PLE context and storage are unchanged.
+- **Checks** 1,111 Python tests and 63 subtests passed. All 45 Playwright checks passed, including desktop and mobile reviews, downloads, parent links, history and a loopback gateway simulation for consent, role handoffs and cost. Verified the sample CSV in a fresh uv environment. No paid model, new PLE evaluation, deployment or submission ran.
 
 ### 2026-12-28 Repository launcher
 

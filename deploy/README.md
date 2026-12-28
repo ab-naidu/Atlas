@@ -1,5 +1,11 @@
 # Atlas Caliper customer onboarding
 
+## Engineering workspace in the source checkout
+
+Run `python Atlas.py` from the repository root to try an example, review trusted schedules and download a corrected CSV. See the [workspace guide](workspace/README.md) for a fresh installation, accepted file formats, model consent, report history and limitations. The workspace is a local single-user trial. It is separate from the batch image and standalone calculator described below.
+
+## Batch verifier
+
 Use this self-hosted edition to check a declared CSV or Excel table and independently recalculate quantities from project files. It runs one job per project. A local HTML report shows differences, units and allowed tolerances. A JSON report supports automation. The optional model prioritizes next steps. An authorized engineer decides whether to issue the work.
 
 This edition is for a controlled customer pilot. Its input is an engineer-approved plan and a read-only project snapshot. It cannot author designs, interpret unlisted requirements, perform CAD review or edit project apps. The PLE agent has broader permissions and belongs in the competition sandbox. Review the [release gates and security responsibilities](../research/production.md) before processing real project data.

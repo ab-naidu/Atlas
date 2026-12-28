@@ -1,4 +1,4 @@
-"""Atlas Caliper file checks and a loopback-only synthetic web demo."""
+"""Atlas Caliper file checks, engineering workspace and synthetic demo."""
 
 import argparse
 from datetime import datetime, timezone
@@ -160,6 +160,9 @@ def main(argv=None):
     web = sub.add_parser("web", help="open the interactive sample on this computer only")
     web.add_argument("--port", type=int, default=0, help="local port (default selects a free port)")
     web.add_argument("--no-browser", action="store_true", help="print the local address without opening it")
+    workspace = sub.add_parser("workspace", help="review engineering files on this computer")
+    workspace.add_argument("--port", type=int, default=0, help="local port (default selects a free port)")
+    workspace.add_argument("--no-browser", action="store_true", help="print the local address without opening it")
     init = sub.add_parser("init", help="copy a synthetic project and check plan to a new directory")
     init.add_argument("destination", type=Path)
     run = sub.add_parser("review", help="check a read-only project and create a new private report directory")
@@ -172,10 +175,15 @@ def main(argv=None):
     diff.add_argument("--before", type=Path, required=True, help="earlier report.json")
     diff.add_argument("--after", type=Path, required=True, help="later report.json")
     args = parser.parse_args(argv)
-    if args.command == "web":
+    if args.command in {"web", "workspace"}:
         try:
-            from deploy.demo_server import serve
+            if args.command == "web":
+                from deploy.demo_server import serve
+            else:
+                from deploy.workspace_server import serve
         except ModuleNotFoundError as exc:
+            if args.command == "workspace":
+                parser.exit(2, "Use the full source checkout with the root requirements.txt for the workspace.\n")
             if exc.name != "deploy.demo_server":
                 raise
             parser.exit(2, "Use the source checkout or interactive sample ZIP for web mode. "

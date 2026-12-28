@@ -1,4 +1,4 @@
-"""Start the interactive Atlas Caliper demo from the repository root."""
+"""Start the Atlas Caliper engineering workspace from the repository root."""
 
 from pathlib import Path
 import subprocess
@@ -8,8 +8,9 @@ import sys
 def launch():
     try:
         from deploy.__main__ import main
+        from deploy import workspace_server  # Check workspace dependencies before choosing Python.
     except ModuleNotFoundError as exc:
-        if exc.name not in {"pint", "openpyxl"}:
+        if exc.name not in {"pint", "openpyxl", "httpx"}:
             raise
         # A Windows file association or 'py' can select the base interpreter
         # even when this checkout already has a working environment.
@@ -20,11 +21,11 @@ def launch():
             return subprocess.call([str(python), str(script), *sys.argv[1:]])
         print(
             f"Missing {exc.name}. From the Atlas folder run:\n"
-            "uv run --python 3.12 --with-requirements deploy/requirements.lock python Atlas.py",
+            "uv run --python 3.12 --with-requirements requirements.txt python Atlas.py",
             file=sys.stderr,
         )
         return 2
-    return main(["web", *sys.argv[1:]])
+    return main(["workspace", *sys.argv[1:]])
 
 
 if __name__ == "__main__":

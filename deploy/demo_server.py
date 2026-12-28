@@ -58,10 +58,12 @@ class _Handler(BaseHTTPRequestHandler):
         # The request path contains the private session token.
         pass
 
-    def _reply(self, status, body, mime="application/json"):
+    def _reply(self, status, body, mime="application/json", *, filename=None):
         self.close_connection = True
         self.send_response(status)
-        self.send_header("Content-Type", mime + "; charset=utf-8")
+        self.send_header("Content-Type", mime if mime == "application/zip" else mime + "; charset=utf-8")
+        if filename is not None:
+            self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Content-Security-Policy", _CSP)
         self.send_header("Referrer-Policy", "no-referrer")
@@ -110,23 +112,12 @@ class _Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self._route() != "check":
             return self.send_error(403)
-        types = self.headers.get_all("Content-Type", [])
-        sizes = self.headers.get_all("Content-Length", [])
-        if (len(types) != 1 or not re.fullmatch(r'application/json(?:\s*;\s*charset=(?:utf-8|"utf-8"))?',
-                                               types[0], re.I) or "Content-Encoding" in self.headers):
-            return self.send_error(415)
-        if ("Transfer-Encoding" in self.headers or len(sizes) != 1
-                or not re.fullmatch(r"[0-9]{1,8}", sizes[0])):
-            return self.send_error(400)
-        size = int(sizes[0])
-        if not 1 <= size <= 1024:
-            return self.send_error(413)
+        raw = self._read_json(1024)
+        if raw is None:
+            return
         try:
-            raw = self.rfile.read(size)
-            if len(raw) != size:
-                raise ValueError
             numbers = _numbers(raw)
-        except (ValueError, RecursionError, OSError):
+        except (ValueError, RecursionError):
             return self.send_error(400)
         if not self.server.slots.acquire(blocking=False):
             return self.send_error(429)
@@ -138,11 +129,31 @@ class _Handler(BaseHTTPRequestHandler):
             self.server.slots.release()
         self._reply(200, body)
 
+    def _read_json(self, limit):
+        types = self.headers.get_all("Content-Type", [])
+        sizes = self.headers.get_all("Content-Length", [])
+        if (len(types) != 1 or not re.fullmatch(r'application/json(?:\s*;\s*charset=(?:utf-8|"utf-8"))?',
+                                               types[0], re.I) or "Content-Encoding" in self.headers):
+            return self.send_error(415)
+        if ("Transfer-Encoding" in self.headers or len(sizes) != 1
+                or not re.fullmatch(r"[0-9]{1,8}", sizes[0])):
+            return self.send_error(400)
+        size = int(sizes[0])
+        if not 1 <= size <= limit:
+            return self.send_error(413)
+        try:
+            raw = self.rfile.read(size)
+            if len(raw) != size:
+                raise ValueError
+            return raw
+        except (ValueError, RecursionError, OSError):
+            return self.send_error(400)
 
-def make_server(port=0):
+
+def make_server(port=0, *, handler=_Handler):
     if type(port) is not int or not 0 <= port <= 65535:
         raise ValueError("Choose a port from 0 through 65535")
-    server = ThreadingHTTPServer((_HOST, port), _Handler)
+    server = ThreadingHTTPServer((_HOST, port), handler)
     server.daemon_threads = False  # Allow active temporary projects to clean up on shutdown.
     server.slots = BoundedSemaphore(4)
     server.host_header = f"{_HOST}:{server.server_port}"

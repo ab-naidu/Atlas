@@ -1,5 +1,9 @@
 # Test Atlas Caliper onboarding and the writeup offline
 
+The [workspace test](workspace.test.mjs) starts `Atlas.py --no-browser` in an isolated history directory with assistance disabled. Run `node --test qa/workspace.test.mjs` for this flow alone. Chromium, Firefox and WebKit check desktop and mobile layouts, pipe findings, live job results, six roles, hashes, ZIP contents, a corrected copy and its parent review, a custom CSV, history and benchmark controls. Nonlocal browser requests and WebSockets are blocked. Chromium saves synthetic previews to `local-runs/customer-qa/workspace-1440.png` and `workspace-360.png`. The legacy calculator test now opens the workspace's `sample` route. Install the root Python requirements for both tests.
+
+An additional Chromium test starts a temporary loopback gateway with synthetic replies and usage counts. It verifies that model requests require consent, the six notes appear in the review, the reviewer omits prior notes and the cost agrees with the fixture rates. No real credentials are used.
+
 Run this command from the repository root to rebuild the preview and check the interactive sample, static reports and writeup in six browser and viewport combinations per flow. The customer tests use the repository's Python environment or `ATLAS_PYTHON` with the [review dependencies](../deploy/README.md).
 
 ```sh

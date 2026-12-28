@@ -1,0 +1,116 @@
+.bench {
+  --b-ink: #112d3c;
+  --b-body: #516777;
+  --b-line: #dce4e9;
+  --b-teal: #006d62;
+  --b-amber: #985007;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  container-type: inline-size;
+  min-width: 0;
+  gap: 20px;
+  color: var(--b-ink);
+  font-variant-numeric: tabular-nums;
+}
+.bench .bench-panel,.bench .bench-totals {
+  background: #fff;
+  border: 1px solid var(--b-line);
+  border-radius: 16px;
+  min-width: 0;
+  box-shadow: 0 2px 5px #122d3a04;
+}
+.bench .bench-panel {padding: 24px}
+.bench h2 {font-size: 19px; font-weight: 680; letter-spacing: -.03em}
+.bench h3 {font-size: 17px; letter-spacing: -.025em; margin: 14px 0}
+.bench .bench-note,.bench .bench-hint,.bench .bench-meta,.bench .bench-axis {
+  color: var(--b-body);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.bench h2 + .bench-note {margin-top: 5px}
+.bench .bench-totals {display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); margin: 0}
+.bench .bench-totals div {padding: 20px 22px}
+.bench .bench-totals div + div {border-left: 1px solid var(--b-line)}
+.bench .bench-totals dt {font-size: 13px; font-weight: 600}
+.bench dd {margin: 0}
+.bench .bench-totals dd:first-of-type {margin: 6px 0 2px; font-size: 27px; font-weight: 680; letter-spacing: -.035em}
+.bench .bench-hint {font-size: 12px}
+.bench .bench-split {display: grid; grid-template-columns: minmax(0,1fr) minmax(282px,32%); align-items: center; gap: 28px; margin: 22px 0 15px}
+.bench .bench-chart {min-width: 0}
+.bench .bench-legend,.bench .bench-nav {display: flex; align-items: center; gap: 15px}
+.bench .bench-legend,.bench .bench-axis {font-size: 12px}
+.bench .bench-legend strong,.bench .bench-nav strong {margin-right: auto}
+.bench .bench-legend span {display: inline-flex; align-items: center; gap: 7px}
+.bench .bench-legend span::before {content: ""; width: 9px; height: 9px; background: currentColor; border-radius: 50%}
+.bench .bench-legend .bench-warning::before {border-radius: 1px; transform: rotate(45deg)}
+.bench .bench-plot {width: 100%; display: block; overflow: visible; margin: 6px auto}
+.bench .bench-plot text {font: inherit; fill: var(--b-body); font-size: 14px; pointer-events: none}
+.bench .bench-plot .bench-value {font-size: 17px; font-weight: 700; text-anchor: middle; fill: var(--b-teal)}
+.bench .bench-plot .bench-value.bench-warning {fill: var(--b-amber)}
+.bench .bench-guide {stroke: var(--b-line); stroke-width: 1; vector-effect: non-scaling-stroke}
+.bench .bench-plot .bench-point {cursor: pointer; color: var(--b-teal); fill: currentColor}
+.bench .bench-plot .bench-point.bench-warning {color: #b45a03}
+.bench .bench-hit {fill: transparent; stroke: transparent; stroke-width: 2}
+.bench .bench-point:hover .bench-hit,.bench .bench-point[aria-pressed=true] .bench-hit {fill: currentColor; fill-opacity: .13; stroke: currentColor}
+.bench .bench-point:focus-visible .bench-hit {stroke: #246aa4; stroke-width: 4}
+.bench .bench-axis {text-align: center; font-weight: 600}
+.bench .bench-detail {padding: 16px 18px; background: #f6f9fa; border-radius: 12px; border: 1px solid #e4eaed}
+.bench .bench-nav {gap: 6px; color: var(--b-body); font-size: 13px}
+.bench .bench-button {
+  font: inherit; font-weight: 600; color: var(--b-teal); cursor: pointer;
+  background: transparent; border: 0; padding: 4px 7px; border-radius: 6px;
+}
+.bench .bench-nav .bench-button {border: 1px solid var(--b-line); width: 32px; height: 32px; font: 21px/1 system-ui; padding: 0; background: white}
+.bench .bench-button:hover,.bench .bench-button[aria-pressed=true] {background: #e0f3ef}
+.bench .bench-button:focus-visible {outline: 3px solid #267fc2; outline-offset: 2px}
+.bench .bench-info {display: grid; grid-template-columns: 1fr auto; gap: 8px; font-size: 13px}
+.bench .bench-info dt {color: var(--b-body)}
+.bench .bench-info dd {text-align: right; font-weight: 550}
+.bench .bench-caution,.bench .bench-good {margin-top: 14px; font-size: 12px; line-height: 1.5; border-radius: 6px; padding: 7px 9px}
+.bench .bench-caution {background: #fff1d9; color: var(--b-amber)}
+.bench .bench-good {background: #e4f4f0; color: var(--b-teal)}
+.bench .bench-meta {margin-top: 12px}
+.bench .bench-aside {margin-top: 16px; background: #f4f8fa; padding: 14px 16px; border-radius: 10px; line-height: 1.6; font-size: 13px}
+.bench .bench-aside p {margin-top: 3px; color: var(--b-body)}
+.bench .bench-gridbox {overflow-x: auto; margin-top: 18px}
+.bench .bench-table {width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; line-height: 1.45}
+.bench .bench-table th {background: #f3f7f9; font-size: 12px; font-weight: 600; color: var(--b-body)}
+.bench .bench-table th,.bench .bench-table td {white-space: nowrap; padding: 10px 12px; text-align: left}
+.bench .bench-table th:first-child {border-radius: 8px 0 0 8px}
+.bench .bench-table th:last-child {border-radius: 0 8px 8px 0}
+.bench .bench-table td:first-child {font-weight: 600}
+.bench .bench-table td .bench-button {margin-left: -7px}
+.bench .bench-table tbody tr + tr {border-top: 1px solid #e8eef1}
+.bench .bench-table tbody tr:hover {background: #fbfcfd}
+.bench .bench-ok {color: var(--b-teal); font-weight: 600}
+.bench .bench-warning {color: var(--b-amber); font-weight: 600}
+.bench .bench-sr {position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)}
+@container (max-width: 845px) {
+  .bench .bench-panel {padding: 18px}
+  .bench .bench-split {grid-template-columns: minmax(0,1fr); gap: 16px}
+  .bench .bench-totals {grid-template-columns: repeat(2,minmax(0,1fr))}
+  .bench .bench-totals div {padding: 16px}
+  .bench .bench-totals div:nth-child(3) {border-left: 0}
+  .bench .bench-totals div:nth-child(n+3) {border-top: 1px solid var(--b-line)}
+  .bench .bench-info {margin: 12px 0}
+  .bench .bench-table td,.bench .bench-table th {padding: 10px 7px}
+}
+@container (max-width: 740px) {
+  .bench .bench-table,.bench .bench-table tbody {display: block}
+  .bench .bench-table thead {position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)}
+  .bench .bench-table tr {display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px 12px; padding: 13px 0}
+  .bench .bench-table td {display: block; padding: 0; white-space: normal; overflow-wrap: anywhere}
+  .bench .bench-table td::before {display: block; content: attr(data-label); color: var(--b-body); font-size: 11px; font-weight: 500}
+  .bench .bench-table td .bench-button {padding: 0 4px; margin-left: -4px}
+  .bench .bench-gridbox {margin-top: 10px}
+}
+@container (max-width: 460px) {
+  .bench .bench-panel {padding: 16px 14px}
+  .bench .bench-table tr {grid-template-columns: repeat(2,minmax(0,1fr))}
+  .bench .bench-totals div,.bench .bench-detail {padding: 13px}
+  .bench .bench-totals dd:first-of-type {font-size: 24px}
+  .bench .bench-plot text {font-size: 23px}
+  .bench .bench-plot .bench-value {font-size: 24px}
+  .bench .bench-info {font-size: 12px; column-gap: 5px}
+  .bench .bench-nav .bench-button {width: 40px; height: 40px}
+}

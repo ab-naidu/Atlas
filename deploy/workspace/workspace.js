@@ -1,5 +1,6 @@
 import { showBench } from './bench.js'
 import { pipeline } from './diagram.js'
+import { roles, createAgentMap } from './agents.js'
 
 const byId = id => document.getElementById(id)
 const icon = id => `<svg class="icon" aria-hidden="true"><use href="#${id}"/></svg>`
@@ -11,7 +12,9 @@ const plural = (n, word, many = word + 's') => n + ' ' + (n === 1 ? word : many)
 const size = n => n < 1024 ? n + ' B' : n < 1048576 ? (n/1024).toFixed(1) + ' KB' : (n/1048576).toFixed(1) + ' MB'
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
 const refs = Object.fromEntries(['project','brief','model','consent','save','fields','examples','newProject','files','result'].map(k => [k,byId(k)]))
-const roles = {intake:'Intake',drawing:'Drawing',spreadsheet:'Spreadsheet',general:'General engineering',app:'App & corrections',reviewer:'Reviewer'}
+const agentMap = createAgentMap()
+const views = ['review','agents','history','bench']
+let followCurrent = true
 const tabs = {findings:'Findings', activity:'Activity', evidence:'Evidence', downloads:'Downloads'}
 let cfg, sample, files = [], busy = false, current, selected = 'findings', past, previousTab
 const empty = (title, message) => `<div class="empty">${icon('review')}<h2>${esc(title)}</h2><p>${esc(message)}</p></div>`
@@ -125,6 +128,7 @@ async function follow(id) {
     current = await json('jobs/' + id)
     selected = current.status === 'running' ? 'activity' : 'findings'
     display(refs.result, current, selected)
+    if (followCurrent && !byId('agentsPage').hidden) agentMap.show(current, false)
     if (current.status !== 'running') break
     await pause(200)
   } while (true)
@@ -172,7 +176,7 @@ function stats(r) {
     ${r.duration_ms!=null?`<span>${num(r.duration_ms/1000)} s</span>`:''}</div>`
 }
 function activity(r) {
-  return stats(r) + `<p class="subtle">Each role contributes to one review record. The reviewer checks the brief against the collected evidence.</p><ol class="timeline">` +
+  return stats(r) + `<button class="map-link" data-agents>${icon('network')}Explore the six roles and their handoffs →</button><ol class="timeline">` +
     Object.entries(roles).map(([id,title],i) => {
       const e = r.events.find(event => event.role === id)
       return `<li class="${esc(e?.state || 'pending')}"><i>${e?.state === 'complete'?icon('check'):i+1}</i>
@@ -285,13 +289,18 @@ async function historyList() {
 function titleForSummary(row) {
   return {hold:'On hold',checked:'Checked',running:'Running',error:'Incomplete'}[row.status]
 }
-function navigate(view) {
+function navigate(view, archived = false) {
   notice()
-  for (const key of ['review','history','bench']) {
+  for (const key of views) {
     byId(key+'Page').hidden = key !== view
     if (key===view) byId(key+'Nav').setAttribute('aria-current','page')
     else byId(key+'Nav').removeAttribute('aria-current')
   }
+  if (view === 'agents') {
+    followCurrent = !archived
+    agentMap.show(archived ? past : current)
+  }
+  window.scrollTo(0,0)
   if (view === 'history') historyList()
   if (view === 'bench') {
     const root = byId('bench')
@@ -300,7 +309,11 @@ function navigate(view) {
   }
 }
 function listen() {
-  for (const key of ['review','history','bench']) byId(key+'Nav').onclick = () => navigate(key)
+  for (const key of views) byId(key+'Nav').onclick = () => {
+    const fromHistory = !byId('historyPage').hidden && !byId('prior').hidden
+    navigate(key, key==='agents' && fromHistory)
+  }
+  byId('exploreAgents').onclick = () => navigate('agents')
   byId('refresh').onclick = byId('back').onclick = historyList
   byId('guide').onclick = () => byId('helpDialog').showModal()
   byId('dismiss').onclick = () => byId('helpDialog').close()
@@ -326,6 +339,7 @@ function listen() {
   drop.ondragleave = () => drop.classList.remove('over')
   drop.ondrop = e => {e.preventDefault(); drop.classList.remove('over'); refs.consent.checked = false; addFiles(e.dataTransfer.files)}
   for (const root of [refs.result,byId('archiveReport')]) root.onclick = e => {
+    if (e.target.closest('[data-agents]')) return navigate('agents', root !== refs.result)
     if (e.target.closest('[data-original]')) {
       const id = (root === refs.result ? current : past).parent.id
       navigate('history')

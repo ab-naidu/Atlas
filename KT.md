@@ -28,6 +28,12 @@ uv run --python 3.12 --with-requirements deploy/requirements.lock python -m depl
 
 ## How many agents run
 
+**Open Agents 6** in the top navigation. In the [interactive view](deploy/workspace/README.md#see-how-the-six-roles-connect), select each role to see its input, actual review evidence, output and code location. The **Workspace** view reads the selected report and shows the recorded number of model calls. The **PLE competition** view explains the routing logic. It does not invoke a model or benchmark. Opening the map from History uses the displayed historical record. Returning to Review and opening the map there uses the current job.
+
+![Six workspace roles connected through a shared review record](qa/agent-map.png)
+
+For example, select **General engineering** to see 54 cm versus 540 cm, then **App & corrections** to see the proposed copy. **Reviewer** still holds the original. The separately rechecked copy has its own ID. All six roles can complete while a discrepancy remains open. The controller passes data through a shared record. The roles do not need separate accounts, API keys or messaging services.
+
 ### Engineering workspace
 
 The [workspace controller](deploy/workspace_jobs.py) executes six roles sequentially on one job. In local mode each role is deterministic Python. In assisted mode one selected model can supply one note and flag per role, at most six calls per review. These roles run in a restricted workflow separate from the competition harness. Neither an agent shell nor an external app writer is available.
@@ -141,6 +147,14 @@ python scripts/check_kt.py --staged
 The offline test command assumes dependencies have been cached. For first-time setup see [the root instructions](README.md#run-tests) and [Playwright](qa/README.md). Check the exact committed revision in a clean Linux checkout with the official kit before running any paid evaluation.
 
 ## Activity log
+
+### 2026-12-28 Interactive agent map
+
+- **Agents** The workspace shows Intake registering sources, Drawing inventorying documents, Spreadsheet extracting rows, General engineering checking values, App preparing copies and Reviewer assessing the remaining findings. The separate PLE diagram explains specialist selection and repair loops.
+- **Activities** Added the Agents tab, role details, actual model-call counts, shortcuts from current and historical reports, a storage explanation and a portable synthetic HTML walkthrough.
+- **Shared context** The view reads the selected review ID, role events, evidence, proposals, warnings and usage. It adds no model requests or handoffs. Workspace and competition runtime context remain unchanged.
+- **Storage and retention** The existing 12-job memory window and opt-in SQLite history with a 100-report limit and seven-day pruning on access are unchanged. The portable HTML and screenshots contain a synthetic example only and stay wherever the operator saves them.
+- **Checks** Verified the role diagram, local versus simulated model usage, original and corrected values, mobile layout, PLE view and standalone HTML with external requests blocked. No paid model calls or competition runs were made.
 
 ### 2026-12-28 Engineering workspace and traceable corrections
 

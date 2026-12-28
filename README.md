@@ -6,7 +6,7 @@ Atlas Caliper checks engineering deliverables against a project brief and the nu
 | --- | --- |
 | Try a review without keys or project files | [Engineering workspace](#try-the-interface) |
 | Use my own schedules, configure an approved model or understand report retention | [Workspace guide](deploy/workspace/README.md) |
-| Understand the six roles, their handoffs and where data stays | [Knowledge transfer and activity log](KT.md) |
+| See all six roles and how they connect | [Agent map](qa/agent-map.png) · [Roles and handoffs](KT.md#how-many-agents-run) · [Storage](KT.md#what-survives-over-time) |
 | Try the self-hosted review tool on a sample project | [Customer onboarding](deploy/README.md) · [Deployment and risk review](research/production.md) |
 | Reproduce the PLE research or evaluate the agent | [Study guide](research/README.md) · [Competition audit](research/competition-audit.md) · [Draft writeup](research/writeup.md) |
 | Run browser QA or inspect a local preview | [Playwright guide](qa/README.md) |
@@ -26,8 +26,9 @@ uv run --python 3.12 --with-requirements requirements.txt python Atlas.py
 ```
 
 1. Open **Findings**. Row P-02 lists 54 cm. Three 1.8 m sections require 540 cm. The entire schedule totals 23 m, within the 25 m limit.
-2. Inspect **Activity** for the six roles and **Evidence** for the actual rows and fingerprints. Select **Download ZIP** to keep the original report, JSON audit record, check table and verified proposal.
-3. Select **Recheck copy** to run all five checks on the proposed CSV. Use **View original review** to trace the correction. Try **Examples** for power and mass or **New project** for a trusted file.
+2. Select **Agents 6** in the top navigation. Choose **General engineering** to see the 54 cm discrepancy. Select **App & corrections**, then **Reviewer** to follow the proposed change through the shared record. Toggle **PLE competition** to see how the research harness chooses specialists and repeats checks.
+3. Return to **Review** and inspect **Activity** for the events and **Evidence** for rows and fingerprints. Select **Download ZIP** to keep the report, audit JSON, check table and verified proposal.
+4. Select **Recheck copy** to run all five checks on the proposed CSV. Use **View original review** to trace the correction. Try **Examples** for power and mass or **New project** for a trusted file.
 
 Local checks require no keys. Use synthetic or trusted files on a private machine. Schedule verification supports CSV and XLSX plus explicit numeric limits in the brief. PDF text and DXF/IFC inventories need manual interpretation. Optional model observations require server configuration and consent per run. See [limits, model settings and privacy](deploy/workspace/README.md). A qualified engineer must review results.
 

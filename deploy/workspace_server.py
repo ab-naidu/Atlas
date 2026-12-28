@@ -14,6 +14,7 @@ from deploy.workspace_jobs import Workspace, SAMPLES, LIMIT
 
 ROOT = Path(__file__).resolve().parent
 ASSETS = {"": ("index.html", "text/html"), "workspace.css": ("workspace.css", "text/css"),
+          "agents.js": ("agents.js", "text/javascript"), "agents.css": ("agents.css", "text/css"),
           "workspace.js": ("workspace.js", "text/javascript"), "diagram.js": ("diagram.js", "text/javascript"),
           "bench.js": ("bench.js", "text/javascript"), "bench.css": ("bench.css", "text/css")}
 ROUTE = re.compile(r"jobs/([0-9a-f]{24})(?:/(review\.json|review\.html|package\.zip|proposal-\d+-\d+\.csv))?")

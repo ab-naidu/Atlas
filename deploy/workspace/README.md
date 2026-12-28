@@ -27,6 +27,22 @@ The first installation needs a connection to a package registry. Keep the termin
 3. **Recheck copy** reruns an eligible single-table proposal through local checks in a separate unsaved review. It compares the proposed bytes and original brief before linking the reports. Use **View original review** while the parent is available. Proposals never overwrite sources. A corrected numeric total cannot solve a violated design limit.
 4. Try **Examples** for other schedules. Select **New project**, enter a name and brief, then choose files. The first file you add to an example replaces its sample attachment. Select **Run review**. Check the model and retention settings before each run.
 
+## See how the six roles connect
+
+Select **Agents 6** at the top of the workspace or **How the 6 roles work together** below **Run review**. In **History**, open a report and choose **Agents** or use the link in its **Activity** view. Check the project name and short review ID above the diagram. A proposal and its recheck have different IDs.
+
+![Six connected roles with the selected role's calculation and shared record](../../qa/agent-map.png)
+
+Each step shows its state. For example, **No drawings** means the role found no drawing files to inspect. Select any role to see its inputs, what it did, what it passed on and which Python file handled it. **6 of 6 complete** describes workflow progress. The report can still be on hold. **0 model calls** means the local Python workflow handled this review.
+
+Use **PLE competition** to see how the harness can choose or revisit a specialist. The diagram explains the architecture without running an evaluation. Read [the handoff and context guide](../../KT.md#how-many-agents-run) for the full comparison.
+
+To share a portable demonstration, generate one HTML file from the built-in pipe example. The script refuses to replace an existing file. The recipient can open the HTML directly in a browser. It contains synthetic evidence only and has no live connection to your reviews.
+
+```sh
+python scripts/pack_agent_map.py local-runs/Atlas-Agent-Map-Offline.html
+```
+
 ## Supported evidence
 
 Choose one to six unique filenames, up to 8 MiB per file and 12 MiB combined. Use simple names starting with a letter, digit or underscore. Maximum 500 combined data rows, 64 columns and eight sheets per workbook. Include a single header row. Use a trusted, values-only export when working with spreadsheet formulas.

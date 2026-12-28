@@ -98,7 +98,9 @@ def test_workspace_configuration_and_original_demo(server, tmp_path):
     assert config == {"samples": workspace_jobs.SAMPLES, "models": []}
     assert get(server, "history") == [] and not (tmp_path / "history").exists()
     for route, mime in [("", "text/html"), ("bench.js", "text/javascript"), ("bench.css", "text/css"),
-                        ("diagram.js", "text/javascript"),
+                        ("diagram.js", "text/javascript"), ("agents.css", "text/css"),
+                        ("agents.js", "text/javascript"), ("workspace.js", "text/javascript"),
+                        ("workspace.css", "text/css"),
                         ("sample", "text/html"), ("app.js", "text/javascript"), ("app.css", "text/css")]:
         data, headers = request(server, route)
         assert data and headers.get_content_type() == mime

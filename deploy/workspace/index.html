@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Engineering workspace · Atlas Caliper</title>
 <link rel="stylesheet" href="./workspace.css">
+<link rel="stylesheet" href="./agents.css">
 <link rel="stylesheet" href="./bench.css">
 <script type="module" src="./workspace.js"></script>
 </head>
@@ -13,6 +14,7 @@
 <symbol id="review" viewBox="0 0 24 24"><path d="M8 5H5v16h14V5h-3M9 11l2 2 4-4M9 17h6"/><rect x="8" y="3" width="8" height="4" rx="1"/></symbol>
 <symbol id="past" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 2.4 6M3 5v7h6M12 7v6l3 2"/></symbol>
 <symbol id="chart" viewBox="0 0 24 24"><path d="M3 3v18h18M8 16v-5m5 5V5m5 11V8"/></symbol>
+<symbol id="network" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="6" rx="1.4"/><rect x="2" y="16" width="6" height="6" rx="1.4"/><rect x="16" y="16" width="6" height="6" rx="1.4"/><path d="M12 8v4m-7 4v-4h14v4"/></symbol>
 <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 0 1 5.1.6c0 2.1-2.6 2.1-2.6 4M12 17h.01"/></symbol>
 <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
 <symbol id="warn" viewBox="0 0 24 24"><path d="M10.4 4.6a1.85 1.85 0 0 1 3.2 0l8 13.4a2 2 0 0 1-1.7 3H4.1a2 2 0 0 1-1.7-3zM12 10v4m0 3v.1"/></symbol>
@@ -34,6 +36,7 @@
 </svg>Atlas <span>Caliper</span></div>
 <nav aria-label="Workspace">
 <button id="reviewNav" aria-current="page"><svg class="icon"><use href="#review"/></svg>Review</button>
+<button id="agentsNav"><svg class="icon"><use href="#network"/></svg>Agents <span>6</span></button>
 <button id="historyNav"><svg class="icon"><use href="#past"/></svg>History</button>
 <button id="benchNav"><svg class="icon"><use href="#chart"/></svg>Benchmarks</button>
 </nav>
@@ -69,10 +72,70 @@
 <label class="tick"><input type="checkbox" id="save"><span>Save report locally for 7 days</span></label>
 <button class="primary btn" id="run" type="submit">Run review<svg class="icon"><use href="#next"/></svg></button>
 </fieldset>
+<button id="exploreAgents" type="button"><svg class="icon"><use href="#network"/></svg>How the 6 roles work together <span aria-hidden="true">→</span></button>
 </form>
 <div class="card" id="result" aria-label="Review results"><div class="empty">Opening workspace…</div></div>
 </div>
 </section>
+<!-- agent-map-start -->
+<section id="agentsPage" hidden>
+<div class="heading"><h1>Agent workflow</h1>
+<div class="map-switch" role="group" aria-label="Compare workflows">
+<button id="workspaceMode" aria-pressed="true">Workspace</button>
+<button id="pleMode" aria-pressed="false">PLE competition</button>
+</div></div>
+<div id="workspaceFlow">
+<div class="map-board">
+<div class="map-head"><h2>6 roles · 1 shared review</h2><div id="agentRun" role="status"></div></div>
+<p id="agentSource"></p>
+<div id="agentFlow" role="group" aria-label="Inspect a role"></div>
+<p class="map-caption">Select a role to see its inputs, output and next step. Arrows show the order of execution.</p>
+</div>
+<div class="map-grid">
+<div class="card" id="roleDetail" aria-live="polite"></div>
+<aside class="card context-card">
+<h2>Shared context</h2>
+<p>The Python controller keeps one record per review. Each role reads the fields it needs and adds evidence. Roles never message one another directly.</p>
+<dl><dt>During a review</dt><dd id="contextRecord"></dd>
+<dt>Model access</dt><dd id="modelContext"></dd>
+<dt>After the review</dt><dd id="retention"></dd></dl>
+<details><summary>Where is the data stored?</summary>
+<p>The server keeps the last 12 reviews and revised files in memory until shutdown or eviction. It normally removes temporary uploads after processing.</p>
+<p>Saving a report writes to <code>local-runs/workspace/history.sqlite3</code> by default. The archive stores up to 100 reports and removes entries aged seven days on its next use.</p>
+<p>Saved reports retain the brief, names, hashes, calculations, findings and notes. They omit uploaded files, preview samples, excerpts and proposed files. Downloads stay on your device.</p></details>
+</aside></div>
+</div>
+<div id="pleFlow" hidden>
+<div class="map-board">
+<div class="map-head"><h2>6 available roles · 1 model</h2><span>Architecture guide</span></div>
+<p>PLE routes each task to the specialists it needs. A role may run repeatedly or be skipped.</p>
+<div class="ple-route">
+<div><strong>Intake</strong><small>Brief &amp; deliverables</small></div>
+<b aria-hidden="true">→</b>
+<div><strong>Choose a worker</strong><span>General · Spreadsheet<br>Drawing · App</span></div>
+<b aria-hidden="true">→</b>
+<div><strong>Python checks</strong><small>Saved files &amp; limits</small></div>
+<b aria-hidden="true">→</b>
+<div><strong>Reviewer</strong><small>When eligible</small></div>
+</div>
+<p class="ple-loop">↶ &nbsp; Unresolved findings return to a worker for repair and another check while budget remains.</p>
+</div>
+<div class="map-grid">
+<section class="card"><h2>How work moves</h2>
+<dl>
+<dt>Intake identifies the required deliverables.</dt><dd>The task arrives over WebSocket. The controller creates a fresh project and records the brief, required outputs and initial evidence.</dd>
+<dt>The controller chooses a specialist.</dt><dd>General coordinates calculations and files. Spreadsheet maps cells to source quantities. Drawing inspects plans and measurements. App uses the competition's task tools. A worker may request a specific next role.</dd>
+<dt>Python checks saved evidence.</dt><dd>Checks can reopen files and compare values, units and constraints. This step is software, outside the six model roles.</dd>
+<dt>Reviewer can return work for repair.</dt><dd>When eligible, the same model gets a fresh conversation with the brief, machine findings and author claims. Review depends on the configuration, task and remaining budget. The baseline bypasses it.</dd>
+</dl></section>
+<aside class="card context-card"><h2>Competition context</h2>
+<p>The harness shares a project record in memory. This diagram explains the competition code. It does not start a benchmark run.</p>
+<dl><dt>What workers share</dt><dd>Brief, available tools, requirements, output paths, evidence, file versions, check results and the remaining budget.</dd>
+<dt>When the task ends</dt><dd>The live project record ends with the task. The evaluator controls task artifacts and logs. Workspace history stays separate.</dd>
+<dt>Where to read the code</dt><dd><code>serve.py</code> receives the task. <code>harness.py</code> routes work. <code>task_tools.py</code> checks saved outputs.</dd></dl></aside>
+</div></div>
+</section>
+<!-- agent-map-end -->
 <section id="historyPage" hidden>
 <div class="heading"><h1>Review history</h1><button class="btn" id="refresh"><svg class="icon"><use href="#cycle"/></svg>Refresh</button></div>
 <p class="subtle">The last 12 reviews stay in this session. Saved reports are kept locally for up to 7 days or 100 reports. Download proposal files during this session.</p>

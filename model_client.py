@@ -74,6 +74,10 @@ class Metrics:
     repeated_shell_results: int = 0
     repeated_output_chars: int = 0
     script_turns: int = 0
+    script_exec_requests: int = 0
+    script_exit_zero: int = 0
+    truncated_replies: int = 0
+    changed_file_rechecks: int = 0
     format_errors: int = 0
     structured_calls: int = 0
     brief_table_rows: int = 0
@@ -185,6 +189,8 @@ class Model:
                         content = choices[0]["message"].get("content")
                         if isinstance(content, str) and content.strip():
                             return content
+                    if choices and choices[0].get("finish_reason") == "length":
+                        self.metrics.truncated_replies += 1
                     raise IncompleteReply("The reply was incomplete. Split the next action into smaller steps.")
                 self.metrics.last_http_error = response.status_code
                 if response.status_code == 402:

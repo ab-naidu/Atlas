@@ -1,9 +1,11 @@
 """Exercise the audit using only generated manifests, briefs and responses."""
 
 import json
+from io import BytesIO
 from pathlib import Path
 import stat
 from types import SimpleNamespace
+from zipfile import ZipFile
 
 import pytest
 import yaml
@@ -16,6 +18,21 @@ BRIEF = "You are working in \x60/fiction\x60. Write the final deliverable to \x6
 LAYOUT = """Produce \x60sub/plan.zip\x60 containing, for each location X in {North, South}:
 1. \x60measure_X.csv\x60 - columns \x60name, value\x60
 """
+WORKBOOK = LAYOUT + """2. \x60load_X.xlsx\x60 - the operating table, at least 2 rows, every column numeric.
+3. \x60drawing_X.dxf\x60 - location
+4. \x60summary.md\x60 - notes
+
+### \x60load_X.xlsx\x60
+\x60Report\x60 is a two-column key/value sheet, the key in column A and a number in column B.
+\x60Data\x60 is a table with a header row.
+
+| sheet | required keys / columns |
+|---|---|
+| \x60Report\x60 | \x60Annual_kWh\x60 |
+| \x60Data\x60 | \x60Hours\x60, \x60Lights_kW\x60, \x60Drive_kW\x60, \x60Total_kW\x60 |
+
+Total_kW must equal the sum of the 2 motor readings. Report exactly 900 h.
+Save the sum of Hours times Total_kW in Report B2. Use exact values throughout."""
 
 
 def put(cache, key, text):
@@ -83,7 +100,76 @@ def test_real_preflight_and_no_external_metadata_in_session(inputs, capsys, monk
     assert report["intake_guards"] == {"archive_layout": 1, "destination_only": 1, "unrecognized": 27}
     assert set(report["probes"]) == {"missing", "empty", "corrupt", "valid_empty_zip"}
     assert all(r == {"held": 2, "not_detected": 0, "inconclusive": 0} for r in report["probes"].values())
-    assert len(sessions) == 8 and all(p.metrics.calls == 0 for p in sessions)
+    assert report["positive_control"] == dict(accepted=2, held=0, inconclusive=0, accepted_with_other_holds=0)
+    assert len(sessions) == 10 and all(p.metrics.calls == 0 for p in sessions)
+
+
+def test_positive_structure_can_pass_with_failed_energy_checks(inputs, capsys):
+    argv, _, cache = inputs
+    put(cache, "fictional-project-1", WORKBOOK)
+    report = run(capsys, argv, 0)
+    assert report["energy_rules"] == 2
+    assert report["positive_control"] == dict(accepted=2, held=0, inconclusive=0, accepted_with_other_holds=1)
+
+
+def test_positive_fixture_writes_literal_labels_and_allowed_tokens():
+    from openpyxl import load_workbook
+
+    contracts = [{"member": "meter.xlsx", "sheets": [
+        {"name": "Keys", "required_keys": ["=1+2", "state"], "token_choices": {"state": ["A", "B"]}},
+        {"name": "Data", "columns": ["=a", "b"], "min_data_rows": 3}]}]
+    data = audit._positive_zip(contracts)
+    with ZipFile(BytesIO(data)) as z:
+        book = load_workbook(BytesIO(z.read("meter.xlsx")))
+    try:
+        assert book["Keys"]["A2"].data_type == book["Data"]["A1"].data_type == "s"
+        assert book["Keys"]["A2"].value == "=1+2"
+        assert book["Keys"]["B3"].value == "A"
+        assert book["Data"].max_row == 4
+    finally:
+        book.close()
+    contracts[0]["sheets"][1]["min_data_rows"] = 1_000_000
+    with pytest.raises(ValueError):
+        audit._positive_zip(contracts)
+
+
+def test_unsupported_layout_is_inconclusive(inputs, capsys):
+    argv, _, cache = inputs
+    put(cache, "fictional-project-1", LAYOUT.replace(".csv", ".pdf"))
+    report = run(capsys, argv, 1)
+    assert report["positive_control"] == dict(accepted=1, held=0, inconclusive=1, accepted_with_other_holds=0)
+
+
+@pytest.mark.parametrize("fault", ["hold", "missing", "duplicate", "wrong_bytes", "wrong_hash", "no_members",
+                                   "unverified_member"])
+def test_positive_probe_requires_identifiable_matching_verification(inputs, capsys, monkeypatch, fault):
+    preflight = audit.Project.preflight
+
+    async def tamper(project):
+        records = await preflight(project)
+        if project.package_path and records[0]["ok"]:
+            record = records[0]
+            if fault == "hold":
+                record.update(ok=False, error="personal diagnostic")
+            elif fault == "missing":
+                return [{"ok": True, "path": project.package_path, "reconciliation": "extra"}]
+            elif fault == "duplicate":
+                return records * 2
+            elif fault == "wrong_bytes":
+                record["bytes"] += 1
+            elif fault == "wrong_hash":
+                record["version"]["sha256"] = "0" * 64
+            elif fault == "no_members":
+                del record["member_count"]
+            else:
+                record["checks"] = []
+        return records
+
+    monkeypatch.setattr(audit.Project, "preflight", tamper)
+    report = run(capsys, inputs[0], 1)
+    assert all(r["held"] == 2 for r in report["probes"].values())
+    assert report["positive_control"] == dict(accepted=1, held=int(fault == "hold"),
+                                              inconclusive=int(fault != "hold"), accepted_with_other_holds=0)
 
 
 def test_abstention_wrong_path_and_false_positive_are_separate(inputs, capsys):
@@ -96,6 +182,7 @@ def test_abstention_wrong_path_and_false_positive_are_separate(inputs, capsys):
     assert report["wrong_target_tasks"] == 2
     assert report["zip_paths"]["undeclared"] == 2
     assert all(not any(r.values()) for r in report["probes"].values())
+    assert not any(report["positive_control"].values())
 
 
 def test_partial_capture_list_is_not_a_missed_task_or_full_path_coverage(inputs, capsys):
@@ -139,6 +226,7 @@ def test_multiple_outputs_score_each_registered_zip_independently(inputs, capsys
     assert report["zip_paths"]["matched"] == 3
     assert report["zip_paths"]["all_declared_matched_tasks"] == 2
     assert all(row == {"held": 2, "not_detected": 1, "inconclusive": 0} for row in report["probes"].values())
+    assert report["positive_control"] == dict(accepted=3, held=0, inconclusive=0, accepted_with_other_holds=2)
 
 
 def test_cli_requires_python_311_before_reading_files(capsys, monkeypatch):
@@ -204,3 +292,4 @@ def test_unrelated_hold_cannot_masquerade_as_zip_guard(inputs, capsys, monkeypat
     monkeypatch.setattr(audit.Project, "preflight", untrusted)
     report = run(capsys, inputs[0], 1)
     assert all(r == {"held": 0, "not_detected": 1, "inconclusive": 1} for r in report["probes"].values())
+    assert report["positive_control"]["inconclusive"] == 2

@@ -80,7 +80,9 @@ The optional `rank_options` field `"brief_limits":{"asset":"West"}` activates [o
 
 ## How context moves within one PLE task
 
-For an OpenAI-compatible local development model that supports JSON Schema, `research/study.py run --structured-turns` requests a single read-only action at intake and a compact action after a format error. This diagnostic caps each reply at 1,200 tokens and uses text only. The study records these controls and rejects comparisons with different settings. A normal worker can still use the full action set. The three-error stop, reserved calls and independent reviewer apply. The sponsored configuration leaves this option off. All model replies must have unambiguous keys and finite numbers.
+For a local OpenAI-compatible model with JSON Schema, `research/study.py run --structured-turns` requests one read-only intake action. In verified mode, when Python has identified a ZIP destination directly from the brief and no app is connected, each subsequent worker turn supplies one Python module of up to 24 lines, the next role and an optional completion summary. The controller writes the module under a unique name in the task container. It requires a complete write before execution. A nonzero exit or timeout prevents the requested completion. The reserved checkpoint still inspects saved work. Other tasks use the ordinary worker protocol with a compact retry after a format error. Every reply is capped at 1,200 tokens and uses text only. The three-error stop, budget and fresh reviewer still apply. The sponsored configuration leaves this local diagnostic off.
+
+In the run metrics, `repairs` counts requests for corrections. `script_turns`, `script_exec_requests` and `script_exit_zero` distinguish proposed modules, execution requests and successful process exits. `truncated_replies` counts explicit length stops. `changed_file_rechecks` counts consecutive preflight comparisons where the digest of at least one previously observed output changed. A first observation is excluded. Only the saved-file checks and grader can establish whether the change helped.
 
 | Context | Where it lives | What the next step sees |
 | --- | --- | --- |
@@ -162,6 +164,14 @@ python scripts/check_kt.py --staged
 The offline test command assumes dependencies have been cached. For first-time setup see [the root instructions](README.md#run-tests) and [Playwright](qa/README.md). Check the exact committed revision in a clean Linux checkout with the official kit before running any paid evaluation.
 
 ## Activity log
+
+### 2026-12-28 Test ZIP acceptance and track actual authoring
+
+- **Agents** One PLE agent still serves six roles. Intake identifies the destination. Drawing, Spreadsheet, Project app and General engineering share evidence. Reviewer checks the saved result. Only verified local ZIP tasks without apps use the new module format.
+- **Activities** Added compact authoring to the local structured mode, checks for complete script writes, separate execution counters, a read-only trajectory counter and positive ZIP controls alongside the four invalid cases.
+- **Shared context** The handoff includes the next role, prior module, task tool results and any failed checks. The controller compares output fingerprints between adjacent preflights. It keeps the existing call allowance and isolated reviewer context.
+- **Storage and retention** Task scripts live under the task container's temporary directory. Only previous fingerprints remain in memory for comparison. Existing trajectory and metric retention is unchanged. The new audit and counter expose aggregate counts only. Neither uploads data.
+- **Checks** 103 focused tests and 28 subtests passed, including a simulated intake, module, preflight and reviewer sequence. An offline dry run accepted 12 structurally valid synthetic ZIPs and held 48 invalid ones. The old cooling trace recorded four shell requests including three repeats, 16 file read requests and no file write requests. These counts cannot establish a task score.
 
 ### 2026-12-28 Role handoffs, draft evidence and batch validation
 

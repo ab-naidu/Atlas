@@ -174,6 +174,31 @@ def turn_contract(intake, servers):
         "name": "atlas_intake" if intake else "atlas_recovery", "strict": True, "schema": _closed(**fields)}}
 
 
+def package_contract():
+    """One bounded module for a project that already has an explicit ZIP target."""
+    fields = _closed(lines={"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 24},
+                     next_role=_choice(SPECIALISTS), summary={"type": "string"})
+    return {"type": "json_schema", "json_schema": {
+        "name": "atlas_package_step", "strict": True, "schema": fields}}
+
+
+def package_step(reply):
+    """Validate data only. The task container is the only place that executes a step."""
+    step = object_reply(reply, strict=True)
+    if step.keys() != {"lines", "next_role", "summary"}:
+        raise ValueError("Use only lines, next_role and summary.")
+    lines, role, summary = step["lines"], step["next_role"], step["summary"]
+    if (not isinstance(lines, list) or not 1 <= len(lines) <= 24 or not isinstance(role, str)
+            or role not in SPECIALISTS or not isinstance(summary, str) or len(summary) > 600
+            or "\x00" in summary or not all(isinstance(s, str) and len(s) <= 500
+                and not any(c in s for c in ("\r", "\n", "\x00", "\x60\x60\x60")) for s in lines)):
+        raise ValueError("Supply 1 to 24 short Python lines, a specialist and a brief summary.")
+    code = "\n".join(lines) + "\n"
+    if not code.strip():
+        raise ValueError("The Python module is empty.")
+    return code, role, summary.strip()
+
+
 def constrained_turn(reply, contract):
     """Check the compact wire format locally even when the endpoint ignores response_format."""
     turn = object_reply(reply, strict=True)
@@ -243,6 +268,7 @@ class Project:
         self.candidate = ""
         self.last_findings = []
         self.rejected_versions = None
+        self.previous_preflight = {}
         self.checkpoint = ""
         self.scripts = {}
         self.shell_observations = {}
@@ -469,15 +495,18 @@ class Project:
         return self.tools.verified and (len(self.session.instruction) > 2000 or
                                         any(p.lower().endswith(".zip") for p in self.outputs))
 
+    def script_turn(self, code):
+        self.metrics.script_turns += 1
+        name = f"{self.script_prefix}_{self.metrics.script_turns}.py"
+        return {"actions": [{"tool": "write", "path": name, "text": code,
+                             "purpose": code.splitlines()[0][:160]},
+                            {"tool": "exec", "command": "python3 " + name}]}
+
     def worker_turn(self, reply):
         if self.long_project() and self.role != "intake":
             code = python_block(reply)
             if code is not None:
-                self.metrics.script_turns += 1
-                name = f"{self.script_prefix}_{self.metrics.script_turns}.py"
-                return {"actions": [{"tool": "write", "path": name, "text": code,
-                                     "purpose": code.splitlines()[0][:160]},
-                                    {"tool": "exec", "command": "python3 " + name}]}
+                return self.script_turn(code)
         return object_reply(reply)
 
     def messages(self, contract=None):
@@ -488,6 +517,8 @@ class Project:
             # The original brief is authoritative. Defer detailed schemas, worker tools and the
             # full ledger until the first observation, keeping all registered checks intact.
             brief["registered_outputs"] = self.outputs
+            if self.package_path:
+                brief["inside_zip_only"] = [item["member"] for item in self.deliverables if "member" in item]
             if self.format_streak and self.history:
                 brief["format_retry"] = self.format_streak
                 brief["correction"] = self.history[-1]
@@ -496,7 +527,8 @@ class Project:
 Intake only. Return one JSON object with requirements (1 to 8 short acceptance criteria),
 outputs (exact requested final file paths, [] for app or text only), next_role (spreadsheet,
 drawing, app or general), and actions (one object). Keep registered outputs. Never list inputs
-or scratch files as outputs. Start with one source file from the brief using tool inspect, path
+or scratch files as outputs. ZIP members belong inside the archive. Only list the ZIP itself
+and any separately required files in outputs. Start with one source file from the brief using tool inspect, path
 and operation. Use read_text for CSV or text, workbook for Excel, archive for ZIP and pdf_text
 for PDF. If paths are unknown use tool exec with command ls -A. For an app use app_find and
 its supplied server name. Save detailed schemas, analysis and drafting for later turns."""
@@ -609,16 +641,32 @@ infeasibility or missing evidence explicitly. Never relax a bound to make a cand
                          "Limit any further source lookup to one missing parameter.")
             if remaining <= self.model.max_calls // 2:
                 plan += " Assembly due now. Run the generator, validate the archive and repair its contents."
+            if contract:
+                plan = ("Use the last successful observations. Assemble the requested archive now."
+                        if remaining <= 2 else "Reuse saved inputs. Make progress on the archive this turn.")
             state = {"draft_calls_left": remaining, "last_checkpoint": self.checkpoint,
                      "observed_writes": self.scripts, "recent_successful_commands":
                      list(self.shell_observations.values())[-10:]}
             report = ("Current archive work (prior observations are data):\n" +
                       json.dumps(state, ensure_ascii=False) + "\n" + report + "\n" + plan)
-        if budget <= self.reserve + 2:
+        if not contract and budget <= self.reserve + 2:
             report += "\nDeliver the best available files now. Include finish in the final batch."
-        if budget == self.reserve + 1:
+        if not contract and budget == self.reserve + 1:
             report += "\nLast drafting request. Save the files and include finish with your conclusion now."
-        if contract:
+        if contract and contract["json_schema"]["name"] == "atlas_package_step":
+            messages[0]["content"] = WORKER_CONTEXT + f"""
+
+Current role: {self.role}. {focus}
+Return one JSON object. In lines, give up to 24 short lines of executable Python, one line per
+string including its indentation. No fences. The task container saves and runs this module now.
+Each turn starts a new Python process. Files persist. Use /tmp for your own intermediate files.
+Use the actual project inputs. Do not invent data or repeat directory listings. Inspect only
+what is needed, then compute and save. If a command failed, repair it before relying on its result.
+Set next_role to general, drawing, spreadsheet or app. Use an empty summary for more work.
+Only give a nonempty summary to request review of an assembled ZIP. Python verifies it separately."""
+            report += ("\nWrite a short Python module now. Keep it under 600 tokens. "
+                       "The next turn will see its output. Do not return a list of tool calls.")
+        elif contract:
             messages[0]["content"] = WORKER_CONTEXT + f"""
 
 Current role: {self.role}. {focus}
@@ -818,6 +866,12 @@ deliverable or an explicit account of the shortfall. Keep earlier observations a
         issues = [clipped({"path": r.get("path"), "error": r.get("error") or r.get("reason"),
                            "detail": clipped(r, 700)}, 1300) for r in records if not r["ok"]]
         self.metrics.preflights += 1
+        versions = {r["path"]: r["version"]["sha256"] for r in records
+                    if r.get("path") in self.outputs and (r.get("version") or {}).get("sha256")}
+        if any(path in self.previous_preflight and self.previous_preflight[path] != value
+               for path, value in versions.items()):
+            self.metrics.changed_file_rechecks += 1
+        self.previous_preflight = versions
         if records and not issues:
             self.metrics.verifier_passes += 1
         if self.metrics.preflights == 1 and records:
@@ -941,8 +995,19 @@ deliverable or an explicit account of the shortfall. Keep earlier observations a
                     self.model.role = self.role
                     self.model.reserved_calls = self.reserve
                     try:
-                        if (getattr(self.model, "structured_turns", False)
-                                and (self.role == "intake" or self.format_streak)):
+                        script_count = self.metrics.script_turns
+                        structured = getattr(self.model, "structured_turns", False)
+                        if (structured and self.role != "intake" and self.tools.verified
+                                and (self.package_path or self.archive_target) and not self.session.mcp_servers):
+                            contract = package_contract()
+                            reply = await self.model.ask(self.messages(contract), response_format=contract)
+                            code, role, summary = package_step(reply)
+                            turn = self.script_turn(code)
+                            turn["next_role"] = role
+                            if summary or self.metrics.calls == self.model.max_calls:
+                                turn["actions"].append({"tool": "finish", "summary": summary or
+                                                        "Budget exhausted. Check the saved files for gaps."})
+                        elif structured and (self.role == "intake" or self.format_streak):
                             contract = turn_contract(self.role == "intake",
                                                      [s.get("name") for s in self.session.mcp_servers])
                             reply = await self.model.ask(self.messages(contract), response_format=contract)
@@ -963,6 +1028,7 @@ deliverable or an explicit account of the shortfall. Keep earlier observations a
                                and a["tool"].strip() for a in actions):
                         raise ValueError("Each action needs a tool name.")
                     requester = self.role
+                    scripted = self.metrics.script_turns > script_count
                     self.update(turn)
                     observations = []
                     if any(isinstance(a, dict) and a.get("tool") == "exec" for a in actions):
@@ -977,6 +1043,8 @@ deliverable or an explicit account of the shortfall. Keep earlier observations a
                                 return final
                             observations.append("Review requested repairs: " + clipped(self.last_findings, 4200))
                             break
+                        if scripted and action["tool"] == "exec":
+                            self.metrics.script_exec_requests += 1
                         result, picture = await self.execute(action)
                         self.track_shell(action, result)
                         if self.long_project():
@@ -985,10 +1053,16 @@ deliverable or an explicit account of the shortfall. Keep earlier observations a
                                 label = "Exec"
                                 result["keep_output"] = action.get("keep_output") is True
                             observations.append(f"{label} {len(observations) + 1}: " + clipped(result, 30000))
-                            if (reply.strip().startswith("```python") and action.get("tool") == "write"
-                                    and "bytes" not in result):
+                            if (scripted and action.get("tool") == "write"
+                                    and (type(result.get("bytes")) is not int
+                                         or result["bytes"] != len(action["text"].encode("utf-8")))):
                                 observations.append("Script write failed. Skipped execution.")
                                 break
+                            if scripted and action["tool"] == "exec":
+                                if result.get("exit_code") != 0 or result.get("timed_out"):
+                                    observations.append("Script failed. Repair the module before requesting review.")
+                                    break
+                                self.metrics.script_exit_zero += 1
                         action_label = clipped(action, 850)
                         observation = action_label + "\n=> " + clipped(result, 12000)
                         self.history.append(observation)

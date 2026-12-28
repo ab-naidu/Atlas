@@ -8,8 +8,9 @@ revision can differ. The helper has no download or task execution path.
 import argparse
 import asyncio
 from collections import Counter
+import csv
 from hashlib import sha256
-from io import BytesIO
+from io import BytesIO, StringIO
 import json
 import os
 from pathlib import Path
@@ -89,6 +90,8 @@ def _project(text, payload=None):
     async def read_file(path):
         if payload is None or not str(path).lower().endswith(".zip"):
             raise FileNotFoundError("Synthetic file absent")
+        if isinstance(payload, dict):
+            return payload[str(path)]
         return payload
 
     session = SimpleNamespace(instruction=text, workdir=declared[1] if declared else "/app",
@@ -123,6 +126,101 @@ def _fixtures():
     }
 
 
+def _workbook(sheets):
+    """Populate declared shapes with inert labels and arbitrary numbers."""
+    from openpyxl import Workbook
+
+    data = BytesIO()
+    book = Workbook()
+    try:
+        book.remove(book.active)
+        for spec in sheets:
+            sheet = book.create_sheet(spec["name"])
+            if "required_keys" in spec:
+                choices = spec.get("token_choices", {})
+                rows = [["Key", "Value"], *[[key, choices.get(key, [1])[0]] for key in spec["required_keys"]]]
+            else:
+                rows = [spec["columns"]]
+            for row in rows:
+                sheet.append(row)
+                # Even formula-like labels from a brief are literal strings.
+                for cell in sheet[sheet.max_row]:
+                    if isinstance(cell.value, str):
+                        cell.data_type = "s"
+            if "columns" in spec:
+                for _ in range(max(1, spec.get("min_data_rows", 1))):
+                    sheet.append([1] * len(spec["columns"]))
+        book.save(data)
+    finally:
+        book.close()
+    return data.getvalue()
+
+
+def _member(spec):
+    ext = Path(spec["member"]).suffix.lower()
+    if ext == ".xlsx":
+        return _workbook(spec["sheets"])
+    if ext == ".csv":
+        columns = spec.get("columns", ["sample"])
+        text = StringIO(newline="")
+        csv.writer(text).writerows([columns, [1] * len(columns)])
+        return text.getvalue().encode()
+    if ext == ".dxf":
+        return b"0\nSECTION\n2\nENTITIES\n0\nPOINT\n8\n0\n10\n0\n20\n0\n30\n0\n0\nENDSEC\n0\nEOF\n"
+    if ext == ".json":
+        return b'{"sample": 1}'
+    _require(ext in {".md", ".txt"})
+    return b"Synthetic structural control only.\n"
+
+
+def _positive_zip(contracts):
+    # Bound generation independently of the verifier's limits on input files.
+    cells = sum((1 + max(1, s.get("min_data_rows", 1))) * len(s.get("columns", []))
+                + 2 * (1 + len(s.get("required_keys", [])))
+                for item in contracts for s in item.get("sheets", []))
+    _require(cells <= 200_000)
+    data = BytesIO()
+    with ZipFile(data, "w") as archive:
+        for spec in contracts or [{"member": "sample.json"}]:
+            archive.writestr(spec["member"], _member(spec))
+            _require(data.tell() <= 8_000_000)
+    return data.getvalue()
+
+
+def _positive_outcome(records, path, payload, contracts):
+    matches = [r for r in records if r.get("path") == path and "reconciliation" not in r]
+    if len(matches) != 1:
+        return "inconclusive"
+    record = matches[0]
+    if (record.get("bytes") != len(payload)
+            or record.get("version", {}).get("sha256") != sha256(payload).hexdigest()):
+        return "inconclusive"
+    if record.get("ok") is False:
+        return "held"
+    if (record.get("ok") is not True or record.get("member_count") != (len(contracts) or 1)
+            or any(c["member"] + ": present" not in record.get("checks", []) for c in contracts)
+            or (not contracts and record.get("inspected_members") != ["sample.json"])):
+        return "inconclusive"
+    return "accepted"
+
+
+async def _positive(text):
+    """Build from intake contracts alone. Reconciliations can still hold the project."""
+    payloads = {}
+    project = _project(text, payloads)
+    for path in project.outputs:
+        if path.lower().endswith(".zip"):
+            try:
+                payloads[path] = _positive_zip(project.tools.manifest.get(path, []))
+            except (ValueError, KeyError, ImportError):
+                continue  # Unsupported fixture. Missing outcomes count as inconclusive.
+    records = await project.preflight()
+    _require(project.metrics.calls == 0)
+    results = {p: _positive_outcome(records, p, data, project.tools.manifest.get(p, []))
+               for p, data in payloads.items()}
+    return results, any(r.get("ok") is False for r in records)
+
+
 def _outcome(records, output, payload, reason):
     matches = [r for r in records if r.get("path") == output and "reconciliation" not in r]
     if len(matches) != 1 or matches[0].get("ok") is not False:
@@ -155,6 +253,7 @@ async def audit(kit, cache, dataset_revision, code_revision, kit_revision):
     guards = Counter()
     fixtures = _fixtures()
     probes = {name: Counter(held=0, not_detected=0, inconclusive=0) for name in fixtures}
+    positive = Counter(accepted=0, held=0, inconclusive=0, accepted_with_other_holds=0)
     energy_rules = wrong_targets = 0
     for key, expected in cohort.items():
         text = _brief(cache, dataset_revision, key)
@@ -189,17 +288,29 @@ async def audit(kit, cache, dataset_revision, code_revision, kit_revision):
             except Exception:
                 results = {}
             probes[name].update(results.get(path, "inconclusive") for path in matched)
+        try:
+            results, other_holds = await _positive(text)
+        except Exception:
+            results, other_holds = {}, False
+        for path in matched:
+            outcome = results.get(path, "inconclusive")
+            positive[outcome] += 1
+            if outcome == "accepted" and other_holds:
+                positive["accepted_with_other_holds"] += 1
     paths["unmatched_declared"] = paths["declared"] - paths["matched"]
     complete = (not wrong_targets and not coverage["brief_missing"] and not coverage["intake_error"]
                 and not coverage["not_detected"] and coverage["matched"] > 0
-                and all(row["held"] == paths["matched"] for row in probes.values()))
+                and all(row["held"] == paths["matched"] for row in probes.values())
+                and positive["accepted"] == paths["matched"])
     return dict(type="offline synthetic ZIP guard audit", status="complete" if complete else "incomplete",
                 declared_revisions=provenance, manifest_revision=export, manifest_sha256=sha256(raw).hexdigest(),
                 tasks=len(cohort), declared_zip_tasks=sum(map(bool, cohort.values())), coverage=coverage,
                 zip_paths=paths, probe_unit="each registered ZIP path also in that task's manifest",
                 match_basis="One or more matching ZIPs per task. Capture lists do not establish grading requirements.",
                 intake_guards=guards, wrong_target_tasks=wrong_targets, energy_rules=energy_rules,
-                probes=probes, model_calls=0, graded_attempts=0, apps_supplied=False,
+                probes=probes, positive_control=positive,
+                positive_scope="Synthetic structure only. Accepted ZIPs can still have other holds.",
+                model_calls=0, graded_attempts=0, apps_supplied=False,
                 workdir="leading explicit directory or default task root")
 
 

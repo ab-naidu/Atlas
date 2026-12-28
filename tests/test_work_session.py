@@ -15,7 +15,7 @@ FENCE = chr(96) * 3
 
 def project():
     files = SimpleNamespace(workdir="/project", instruction="Design a pumping station. " * 95,
-                            mcp_servers=[], write_file=AsyncMock(return_value=3000),
+                            mcp_servers=[], write_file=AsyncMock(side_effect=lambda path, text, **kw: len(text.encode())),
                             read_file=AsyncMock(), exec=AsyncMock())
     return Project(files, SimpleNamespace(max_calls=12, remaining=lambda: 300),
                    Metrics("fixture", "verified"))

@@ -13,6 +13,7 @@ const viewports = {
 }
 
 const memo = JSON.parse(readFileSync(new URL('../research/evidence/729e278-memo.json', import.meta.url), 'utf8'))
+const checkpoint = JSON.parse(readFileSync(new URL('../research/evidence/729e278-first-nine.json', import.meta.url), 'utf8'))
 
 test('Writeup word limit and recorded memo evidence', t => {
   t.diagnostic(`${words} words including Markdown syntax`)
@@ -22,6 +23,15 @@ test('Writeup word limit and recorded memo evidence', t => {
   assert.equal(memo.counts.calls, memo.cap)
   assert.equal(memo.counts.changed_file_rechecks, 0)
   assert.equal(memo.memo.matches_both_verifier_copies, true)
+  const { measured, unmeasured, zip } = checkpoint
+  assert.equal(measured.tasks + Object.values(unmeasured).reduce((total, n) => total + n, 0), 29)
+  assert.equal(measured.zero, measured.tasks)
+  assert.equal(measured.calls, measured.tasks * checkpoint.call_limit)
+  assert.equal(zip.successful_exits, zip.executions)
+  assert.equal(zip.missing_archives_on_read, zip.read_attempts)
+  assert.ok(html.includes(`all ${zip.executions} Python modules exited successfully`))
+  assert.ok(html.includes(`all ${zip.read_attempts} attempts to reopen`))
+  assert.ok(html.includes(`None of ${measured.preflights} preflight rounds`))
 })
 
 async function checkLayout(page) {

@@ -99,6 +99,12 @@ All seven rows cover one cooling task. The top SHA identifies public development
 
 No local cooling run produced a gradable package.
 
+## What the first nine grades show
+
+**All nine graded tasks scored 0.000.** In the verified Gemma run at [`729e278`](https://github.com/ab-naidu/Atlas/commit/729e278351c1439a036cae7480acb125489ef599), seven left no captured file. Across four ZIP tasks, all 27 Python modules exited successfully, yet all 16 attempts to reopen the requested archives found them missing. None of 26 preflight rounds across the nine tasks passed, so Reviewer never ran. We now prompt the worker to save and reopen the exact missing path. The frozen run cannot measure this change.
+
+At that checkpoint, three judge errors, one startup timeout and 16 unfinished tasks accounted for the [20 missing grades](https://github.com/ab-naidu/Atlas/blob/main/research/evidence/729e278-first-nine.json). We exclude them from scoring.
+
 ## What the full study will measure
 
 We are testing four local conditions on the same 29 tasks. Gemma 3 4B runs with and without verification at eight calls and with verification at four. Qwen3 4B Instruct runs with verification at eight. We will compare normalized score against mean calls per task and account for all losses in the verified eight-call Gemma run. The memo diagnostic above is excluded. The full comparison is pending. [Experiment design](https://github.com/ab-naidu/Atlas/blob/main/research/README.md)

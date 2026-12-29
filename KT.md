@@ -179,6 +179,14 @@ The offline test command assumes dependencies have been cached. For first-time s
 
 ## Activity log
 
+### 2026-12-29 Record the first nine measured tasks separately
+
+- **Agents** The frozen eight-call Gemma condition uses one agent with six roles. Every measured task reached the call limit. No preflight passed and the Reviewer had no turn.
+- **Activities** The [interim evidence](research/evidence/729e278-first-nine.json) distinguishes measured zeroes from missing grades. On four ZIP tasks, all 27 module executions exited successfully and all 16 archive read attempts failed to find the requested file. This is an ordered subset of one condition.
+- **Shared context** Role handoffs are unchanged. The report reads the evaluator export, call metrics, file captures and tool requests after the trials. These data never enter another task.
+- **Storage and retention** The repository keeps aggregate counts and revision identifiers. Individual trial records, the detailed snapshot and the local dashboard stay private. Runtime context and storage are unchanged.
+- **Checks** The report checks each measured result against its export and runtime telemetry. Browser tests check the counts and word limit. The private snapshot passed Playwright checks for navigation, layout and CSV downloads at three widths.
+
 ### 2026-12-29 Direct ZIP repairs to the missing deliverable
 
 - **Agents** Intake binds the output path. The active specialist sees the missing archive guidance even when the previous specialist requested completion. Reviewer still needs successful file checks.

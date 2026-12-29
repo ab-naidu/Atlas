@@ -1,0 +1,33 @@
+{
+  "scope": "First nine measured tasks, incomplete Gemma verified run. No 29-task score.",
+  "checkpoint_utc": "29 Dec 2026, 20:40 UTC",
+  "source_commit": "729e278351c1439a036cae7480acb125489ef599",
+  "kit_commit": "40357c967e22240509792623c54ffd4a61e044d3",
+  "dataset_revision": "a10b6d1b56534e2b029615b9df903e13d0a20ad7",
+  "model": "openai-compatible/atlas-ple-gemma",
+  "judge": "atlas-ple-gemma",
+  "variant": "verified",
+  "call_limit": 8,
+  "measured": {
+    "tasks": 9,
+    "zero": 9,
+    "calls": 72,
+    "no_captured_files": 7,
+    "preflights": 26,
+    "passed_preflights": 0,
+    "reviewer_calls": 0
+  },
+  "zip": {
+    "tasks": 4,
+    "executions": 27,
+    "successful_exits": 27,
+    "read_attempts": 16,
+    "missing_archives_on_read": 16
+  },
+  "unmeasured": {
+    "grader_failed": 3,
+    "evaluator_timeout": 1,
+    "running_or_pending": 16
+  },
+  "method": "Checked measured rows against the evaluator export. Counted PLE_METRICS, captured files and ZIP read responses from those trials only. The same archive may be checked more than once. This ordered subset is not a random sample."
+}

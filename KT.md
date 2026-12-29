@@ -177,6 +177,14 @@ The offline test command assumes dependencies have been cached. For first-time s
 
 ## Activity log
 
+### 2026-12-28 Reuse verified Docker environments during local evaluation
+
+- **Agents** The same agent uses Intake, General engineering, Spreadsheet, Drawing, App and Reviewer. The evaluator prepares containers outside those six roles. No prompt, model setting or call budget changed.
+- **Activities** Removed obsolete Atlas test image tags and documented how to reuse identical environments. The private recovery queue can start with a smaller Windows disk reserve when the 17 task image tags and the harness are already available. Cold builds retain the normal checks.
+- **Shared context** Only the base environment is reused. Intake still gets a separate brief for each trial. The specialist roles work on that trial’s files and the Reviewer sees its selected evidence. The judge uses the task’s own tests.
+- **Storage and retention** The image mapping and original trials stay in the private study directory for review and retries. Docker holds shared layers until their last reference is removed and space is reclaimed. Role context and report retention are unchanged.
+- **Checks** Compared complete environment digests, contents, types, permissions and owners before sharing images. Nine simulated storage checks covered missing or malformed images, ordinary starts and falling free space. These checks carry no task score.
+
 ### 2026-12-28 Describe the saved-file checks in the subtitle
 
 - **Agents** Intake records requirements for the four specialist roles. The Reviewer receives selected file evidence when the deterministic checks and call budget permit.

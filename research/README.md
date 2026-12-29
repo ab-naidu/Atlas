@@ -19,6 +19,16 @@ We selected four local conditions for the laptop. All use source `729e278351c143
 | gemma-b8 | atlas-ple-gemma | Baseline | 8 |
 | qwen-v8 | atlas-ple-qwen | Verified | 8 |
 
+### Reusing Docker environments
+
+The four conditions reuse the same task environments. Keep those images and the harness until grading and any retries finish. Check Windows free space separately from `docker system df`. Docker Desktop can reuse space inside its virtual disk while Windows continues to report the same file size.
+
+This dataset revision has 17 tasks whose verifier uses the task image. The kit derives the image tag from the task name and the first 20 characters of the environment digest. To reuse an image across names, compare the complete environment digest, paths, contents, file types, permissions and owners first. Keep a private record of both tags and the image ID. Each task still gets its own working directory, tests and grade. A matching Dockerfile alone is insufficient.
+
+After a test finishes, check for containers using its image and check the queue for future use. Remove only obsolete tags from your own tests. Leave volumes and the run directories intact. Losing a local image can require another download. Losing a trial can prevent an audit or regrade.
+
+### Running the local comparison
+
 Use [Qwen3 4B Instruct 2507 Q4_K_M](https://huggingface.co/lmstudio-community/Qwen3-4B-Instruct-2507-GGUF/tree/4edb920b6f14e3b9284d4502a6485103d72cde05) for the second worker. With both endpoint variables supplied as in the calibration instructions, repeat the following command for each table row. Keep all 29 tasks selected. `--prepare-only` checks configuration without running the model. Check the alias and context in the model server before executing each printed command.
 
 ```sh

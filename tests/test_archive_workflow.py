@@ -5,8 +5,9 @@ from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock
 from zipfile import ZipFile
 
-from harness import Project
+from harness import Project, package_contract
 from model_client import Metrics
+from taskbridge import TaskError
 
 
 DIRECTIVE = "You are working in `/work/team`. Write the final deliverable to `/work/team/issue.zip`."
@@ -40,6 +41,47 @@ def zipped(content=None):
 
 
 class ArchiveWorkflow(IsolatedAsyncioTestCase):
+    async def test_missing_zip_repair_uses_the_registered_destination_across_roles(self):
+        p = project()
+        target = p.archive_target
+        missing = TaskError(f"could not read {target}: no such file or directory")
+        p.session.read_file.side_effect = [missing, missing, zipped('{"result": 1}')]
+        p.role = "spreadsheet"
+
+        def prompt():
+            return p.messages(package_contract())[-1]["content"]
+
+        self.assertIn("syntax example", prompt())
+        self.assertIsNone(await p.finish("Ready"))
+        self.assertIn(f'no ZIP at "{target}"', prompt())
+        self.assertNotIn("syntax example", prompt())
+        self.assertNotIn("Change the previous approach", prompt())
+        p.role = "drawing"
+        self.assertIsNone(await p.finish("Ready again"))
+        self.assertIn("Change the previous approach", prompt())
+        p.review.assert_not_awaited()
+        self.assertEqual(p.metrics.verifier_passes, 0)
+
+        self.assertEqual(await p.finish("Saved"), "Saved")
+        self.assertEqual(p.archive_misses, 0)
+        self.assertEqual(p.metrics.verifier_passes, 1)
+        self.assertEqual(p.session.read_file.await_count, 3)
+        p.review.assert_awaited_once()
+
+    async def test_unreadable_or_invalid_zip_is_not_a_missing_destination(self):
+        p = project()
+        target = p.archive_target
+        p.session.read_file.side_effect = [
+            TaskError(f"could not read {target}: no such file or directory"),
+            TaskError(f"could not read {target}: permission denied"),
+            TaskError("could not read /work/other.zip: no such file or directory"),
+            b"not a zip",
+        ]
+        for expected in (1, 0, 0, 0):
+            self.assertIsNone(await p.finish("Ready"))
+            self.assertEqual(p.archive_misses, expected)
+        p.review.assert_not_awaited()
+
     async def test_target_locked_without_inventing_a_schema(self):
         p = project()
         self.assertEqual(p.outputs, ["/work/team/issue.zip"])

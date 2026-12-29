@@ -88,6 +88,8 @@ In the run metrics, `repairs` counts requests for corrections. `script_turns`, `
 
 The local structured worker now sees a short Python syntax example. On an unsuccessful process exit with a syntax error attributed to that module, the controller remembers its source digest for the current task. Repeating the same source consumes a model call and counts as a format error before any new write. A different module can still run. Runtime errors alone allow the same program to be retried after an input changes. See `script_syntax_errors` and `repeated_invalid_scripts`.
 
+When the PLE bridge explicitly reports the registered ZIP path missing, the next structured package turn replaces the listing example with the exact destination and instructions to save and reopen the archive. Two consecutive missing checks prompt a different approach. A successful read, a permissions error or an invalid archive clears the missing count. File checks and independent review still decide whether a result is ready.
+
 The local worker may group multiple Python lines in one JSON string. Validation applies to the reconstructed source with a maximum of 24 physical lines and 500 characters per line. Literal backslash escapes and indentation are preserved. Only the isolated task container can run this source.
 
 After the grouped-line pilot, local structured workers gained two recovery instructions. An unsuccessful script reporting a missing import increments `script_import_errors` and prompts a standard library alternative. An incomplete response temporarily reduces the limit to eight physical lines. A valid response restores the 24-line limit. Neither change installs packages, increases the call budget or overrides a hold. The [local measurements](research/evaluation-41836f9.md#did-the-agent-turn-a-request-into-a-file) predate these two changes.
@@ -176,6 +178,14 @@ python scripts/check_kt.py --staged
 The offline test command assumes dependencies have been cached. For first-time setup see [the root instructions](README.md#run-tests) and [Playwright](qa/README.md). Check the exact committed revision in a clean Linux checkout with the official kit before running any paid evaluation.
 
 ## Activity log
+
+### 2026-12-29 Direct ZIP repairs to the missing deliverable
+
+- **Agents** Intake binds the output path. The active specialist sees the missing archive guidance even when the previous specialist requested completion. Reviewer still needs successful file checks.
+- **Activities** The controller counts consecutive missing reads for the registered archive. It asks the worker to save real calculations and check the closed ZIP before requesting review. It adds no model calls or automatic file writes.
+- **Shared context** The next structured package turn receives the registered path and repair instructions. The count comes from the task bridge's path-specific error. A successful script exit alone supplies no evidence of delivery.
+- **Storage and retention** The count lives in the task's Project object until the next different read outcome or task end. No new prompt, file content or credential is stored. Existing metrics and trace retention are unchanged.
+- **Checks** The archive tests cover two missing reads, a role change, successful repair, denied access, a different path and invalid bytes. This is a development change. The ongoing study uses the frozen earlier harness and cannot measure its effect.
 
 ### 2026-12-28 Keep OpenAI credentials separate from local inference
 

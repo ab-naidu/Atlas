@@ -21,7 +21,7 @@ from energy_intake import derive_scenario, needs_energy_review
 from engineering_tools import EngineeringTools
 from model_client import BudgetReached, EndpointBudgetStop, IncompleteReply, Metrics, Model, object_reply
 from task_tools import NUDGE, TaskTools, clipped, path_text
-from taskbridge import Cancelled
+from taskbridge import Cancelled, TaskError
 from work_session import WorkSession, python_block
 
 
@@ -290,6 +290,7 @@ class Project:
         self.brief_table = None
         self.package_path = None
         self.archive_target = None
+        self.archive_misses = 0
         self.destination = None
         self.package_sources = []
         self.energy_ids = []
@@ -681,7 +682,20 @@ Only give a nonempty summary to request review of an assembled ZIP. Python verif
 
 You are writing Python 3 source code. The value of lines is saved directly to a .py file.
 Use real Python statements, imports, function calls and indentation. Do not list filenames or
-describe steps in English. Include all required imports in every script. Stay under 600 tokens.
+describe steps in English. Include all required imports in every script. Stay under 600 tokens."""
+            if self.archive_misses:
+                target = json.dumps(self.archive_target or self.package_path)
+                report += (f"\nThe file check found no ZIP at {target}. "
+                           "A successful Python exit does not confirm delivery. Use the actual inputs and "
+                           "saved calculations. Write the required members with zipfile.ZipFile at that exact "
+                           "path. Close the archive, reopen it and compare its names and data with the brief. "
+                           "Leave summary empty until the saved archive can be reopened. Never invent values.")
+                if self.archive_misses >= 2:
+                    report += ("\nChange the previous approach. Avoid another directory listing. Check the "
+                               "destination's parent and use the absolute output path, not a scratch path. "
+                               "If blocked, print the specific missing input or write error.")
+            else:
+                report += """
 This syntax example reads the names and sizes of source files in the project folder:
 {"lines":["from pathlib import Path","for p in Path('.').iterdir():","    if p.is_file():","        print(p.name, p.stat().st_size)"],"next_role":"general","summary":""}
 Use the project evidence above to write the next calculation or file operation. Save actual
@@ -780,12 +794,18 @@ deliverable or an explicit account of the shortfall. Keep earlier observations a
         reports = []
         for path in self.outputs:
             table = self.brief_table if self.brief_table and self.brief_table["path"] == path else None
+            missing = False
             try:
                 record = await self.tools.reopen(path, brief_table=table)
             except Cancelled:
                 raise
             except Exception as exc:
+                # A denied read, invalid ZIP or missing member does not prove the target is absent.
+                missing = (isinstance(exc, TaskError) and
+                           str(exc) == f"could not read {path}: no such file or directory")
                 record = {"path": path, "ok": False, "error": clipped(str(exc), 450)}
+            if path == (self.archive_target or self.package_path):
+                self.archive_misses = self.archive_misses + 1 if missing else 0
             if table:
                 status = record.get("brief_table", {}).get("status", "inconclusive")
                 self.metrics.brief_table_status = status

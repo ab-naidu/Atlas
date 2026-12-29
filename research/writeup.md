@@ -99,11 +99,15 @@ All seven rows cover one cooling task. The top SHA identifies public development
 
 No local cooling run produced a gradable package.
 
-## What the first nine grades show
+## What the first 15 grades show
 
-**All nine graded tasks scored 0.000.** In the verified Gemma run at [`729e278`](https://github.com/ab-naidu/Atlas/commit/729e278351c1439a036cae7480acb125489ef599), seven left no captured file. Across four ZIP tasks, all 27 Python modules exited successfully, yet all 16 attempts to reopen the requested archives found them missing. None of 26 preflight rounds across the nine tasks passed, so Reviewer never ran. We now prompt the worker to save and reopen the exact missing path. The frozen run cannot measure this change.
+**Fourteen tasks scored 0.000. LES mesh scored 1.000, but its 877-byte `.docx` was plain text and could not open as a Word package.** That is a local judge false positive for file usability. In the verified Gemma run at [`729e278`](https://github.com/ab-naidu/Atlas/commit/729e278351c1439a036cae7480acb125489ef599), seven zero-credit tasks lacked the requested ZIP, and two left the submission stub unchanged. None of 43 preflights passed. The Reviewer never ran. Workers now receive guidance to reopen missing paths. This change is unmeasured.
 
-At that checkpoint, three judge errors, one startup timeout and 16 unfinished tasks accounted for the [20 missing grades](https://github.com/ab-naidu/Atlas/blob/main/research/evidence/729e278-first-nine.json). We exclude them from scoring.
+The [audited checkpoint](https://github.com/ab-naidu/Atlas/blob/main/research/evidence/729e278-first-fifteen.json) has 15 grades from 118 calls. Four judge failures and ten evaluator or unstarted tasks remain unmeasured. This ordered subset cannot support a 29-task mean or a model comparison.
+
+![Score versus calls for the incomplete 15-task checkpoint](figures/checkpoint-score-vs-calls.png)
+
+![Failure breakdown for 15 measured and 14 unmeasured tasks](figures/checkpoint-failure-breakdown.png)
 
 ## What the full study will measure
 
@@ -115,7 +119,7 @@ Gemma 3 4B is the local rubric judge and the worker in three conditions. That ov
 
 We checked all 29 cached briefs offline without model inference.
 
-- **Path detection.** Atlas matched 12 of 16 listed ZIP paths across 12 tasks. Four tasks had partial coverage.
+- **Path detection.** Atlas matched 12 of 16 listed ZIP paths across 12 tasks.
 - **Invalid packages.** Atlas rejected all 48 invalid fixtures.
 - **Valid structure.** Atlas accepted 12 structurally valid ZIPs. One still failed a separate check.
 

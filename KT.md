@@ -181,6 +181,14 @@ The offline test command assumes dependencies have been cached. For first-time s
 
 ## Activity log
 
+### 2026-12-29 Audit the incomplete fifteen-task checkpoint
+
+- **Agents** One frozen Gemma worker uses the same six Atlas roles. The separate local Gemma judge produced a full-credit result for an invalid Word file. No Reviewer turn occurred in the fifteen measured tasks.
+- **Activities** The checkpoint reader checked each recorded score, call count and file capture against the evaluator export. Two interim figures show score versus calls and the measured failure and missing-grade breakdown. The remaining fourteen tasks have no grade.
+- **Shared context** Atlas role handoffs are unchanged. The analysis reads saved task metrics and verifier outputs after each task, without passing one task's content into another.
+- **Storage and retention** Public evidence keeps task identifiers, aggregate counts, grade and failure category. Private WSL trial files and the detailed review remain local. Runtime context and storage are unchanged.
+- **Checks** Fifteen results account for 118 calls and 43 preflights. The invalid 877-byte Word package was independently tested for ZIP structure. Figures label unmeasured tasks and make no 29-task score claim. Browser tests check wording, word limit, figures and mobile layout.
+
 ### 2026-12-29 Check local judge response structure before replay
 
 - **Agents** Atlas still uses one agent with Intake, Spreadsheet, Drawing, App, General engineering and Reviewer roles. The local evaluator grades captured outputs separately. The helper gives no role access to the rubric.

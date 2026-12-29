@@ -8,6 +8,8 @@ For local workers and rubric judges, see [Private model serving](serving.md).
 
 ## Local study at `729e278`
 
+The [first fifteen measured results](evidence/729e278-first-fifteen.json) are an incomplete checkpoint. Fourteen tasks remain unmeasured, so the interim figures show recorded task scores and missing grades without a 29-task mean or cross-model comparison. The only full-credit local judge result has an invalid 877-byte Word package. Render the interim figures with `python -m research.checkpoint_figures`. They do not replace a completed four-condition study.
+
 The [memo diagnostic](evidence/729e278-memo.json) used the eight-call Gemma configuration on one task as a separate check of the local judge. Run `python -m research.memo_diagnostic "$PROBE"` from the analysis checkout with PyYAML installed. Supply the original probe condition folder including its private kit export. The reader verifies the public task slug, verifier ID, normalized score, judge and both copies of the memo. A positive ZIP test by itself does not verify a Word document.
 
 We selected four local conditions for the laptop. All use source `729e278351c1439a036cae7480acb125489ef599`, PLE kit `40357c967e22240509792623c54ffd4a61e044d3`, the WSL networking adjustment and cached dataset `a10b6d1b56534e2b029615b9df903e13d0a20ad7`. The original six sponsored configurations remain a separate plan. The 116 local trials use a single concurrent task, a 32,768-token context, text-only structured turns and a maximum of 1,200 tokens per reply. The fixed rubric judge is Gemma 3 4B IT, Q4_K_M, alias `atlas-ple-gemma`. It shares weights with the Gemma worker. Scores may differ with another judge. The comparison does not measure a sponsored model.

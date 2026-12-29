@@ -13,7 +13,7 @@ const viewports = {
 }
 
 const memo = JSON.parse(readFileSync(new URL('../research/evidence/729e278-memo.json', import.meta.url), 'utf8'))
-const checkpoint = JSON.parse(readFileSync(new URL('../research/evidence/729e278-first-nine.json', import.meta.url), 'utf8'))
+const checkpoint = JSON.parse(readFileSync(new URL('../research/evidence/729e278-first-fifteen.json', import.meta.url), 'utf8'))
 
 test('Writeup word limit and recorded memo evidence', t => {
   t.diagnostic(`${words} words including Markdown syntax`)
@@ -23,15 +23,14 @@ test('Writeup word limit and recorded memo evidence', t => {
   assert.equal(memo.counts.calls, memo.cap)
   assert.equal(memo.counts.changed_file_rechecks, 0)
   assert.equal(memo.memo.matches_both_verifier_copies, true)
-  const { measured, unmeasured, zip } = checkpoint
-  assert.equal(measured.tasks + Object.values(unmeasured).reduce((total, n) => total + n, 0), 29)
-  assert.equal(measured.zero, measured.tasks)
-  assert.equal(measured.calls, measured.tasks * checkpoint.call_limit)
-  assert.equal(zip.successful_exits, zip.executions)
-  assert.equal(zip.missing_archives_on_read, zip.read_attempts)
-  assert.ok(html.includes(`all ${zip.executions} Python modules exited successfully`))
-  assert.ok(html.includes(`all ${zip.read_attempts} attempts to reopen`))
-  assert.ok(html.includes(`None of ${measured.preflights} preflight rounds`))
+  assert.equal(checkpoint.measured + checkpoint.unmeasured, 29)
+  assert.equal(checkpoint.measured_rows.length, checkpoint.measured)
+  assert.equal(checkpoint.measured_rows.reduce((n, row) => n + row.calls, 0), checkpoint.calls)
+  assert.equal(checkpoint.measured_rows.filter(row => row.score === 0).length, 14)
+  assert.equal(checkpoint.measured_rows.filter(row => row.score === 1).length, 1)
+  assert.equal(checkpoint.unmeasured_by_kind.grader_failed, 4)
+  assert.equal(checkpoint.file_integrity.zip_container, false)
+  assert.ok(html.includes('None of 43 preflights passed'))
 })
 
 async function checkLayout(page) {
@@ -45,8 +44,9 @@ async function checkLayout(page) {
   })
   assert.deepEqual(overflow, [], 'Content overflows the viewport or its container')
   const figures = page.getByRole('img')
-  assert.equal(await figures.count(), 3)
-  const labels = [/Atlas Caliper/, /Memo diagnostic.*no verified repair/i, /workflow.*six roles.*Python/i]
+  assert.equal(await figures.count(), 5)
+  const labels = [/Atlas Caliper/, /Memo diagnostic.*no verified repair/i, /workflow.*six roles.*Python/i,
+    /Score versus calls.*15-task checkpoint/i, /Failure breakdown.*15 measured.*14 unmeasured/i]
   for (const [index, label] of labels.entries()) {
     const image = figures.nth(index)
     assert.match(await image.getAttribute('alt'), label)
@@ -81,6 +81,9 @@ async function checkEvidence(page) {
     .evaluate(el => el.tagName === 'STRONG'))
   assert.ok(text.includes('Spreadsheet used 5 of 8 calls'))
   assert.match(text, /manually compare a sample of rubric judgments for both workers/)
+  assert.match(text, /Fourteen tasks scored 0\.000.*LES mesh scored 1\.000/)
+  assert.match(text, /877-byte.*plain text.*local judge false positive/s)
+  assert.match(text, /cannot support a 29-task mean or a model comparison/)
   assert.match(text, /criterion IDs.*constrain the response format.*All valid grades stand/)
   assert.equal(await article.locator('table.models + blockquote').count(), 1)
   assert.equal(await article.locator('h2').last().innerText(), 'Verified Capabilities')
@@ -120,6 +123,7 @@ async function checkLinks(page) {
   }
   const targets = new Set(links.map(([, href]) => href))
   for (const path of ['', '/blob/main/research/cooling-pilot.md', '/blob/main/research/README.md',
+    '/blob/main/research/evidence/729e278-first-fifteen.json',
     '/blob/main/research/serving.md#missing-local-rubric-grades',
     '/blob/main/research/evidence/729e278-memo.json', '/blob/main/tests/test_harness.py']) {
     assert.ok(targets.has(repo + path), `Missing repository reference ${path}`)

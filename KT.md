@@ -181,6 +181,14 @@ The offline test command assumes dependencies have been cached. For first-time s
 
 ## Activity log
 
+### 2026-12-29 Sync the checkpoint to the Kaggle draft
+
+- **Agents** Atlas remains one agent with six roles. The evaluator judge is separate. No new runtime agent or role was added.
+- **Activities** Updated the private Kaggle description with the audited fifteen-task checkpoint and confirmed its title and subtitle. The Media Gallery now has the cover, architecture, checkpoint score-versus-calls plot and checkpoint failure breakdown. Left the writeup as a draft.
+- **Shared context** The public evidence file and checked figures supplied the draft copy. The Kaggle editor did not feed text into the agent's task record or change role handoffs.
+- **Storage and retention** The four images and description remain in Kaggle's private draft. Their source figures and sanitized checkpoint evidence remain in this repository. Detailed task logs and model context stay local.
+- **Checks** Reloaded the Kaggle page and confirmed the draft status, development SHA and all four gallery items persisted. The description labels fifteen measured and fourteen unmeasured tasks. The full two-model study and 29-task figures remain pending.
+
 ### 2026-12-29 Audit the incomplete fifteen-task checkpoint
 
 - **Agents** One frozen Gemma worker uses the same six Atlas roles. The separate local Gemma judge produced a full-credit result for an invalid Word file. No Reviewer turn occurred in the fifteen measured tasks.

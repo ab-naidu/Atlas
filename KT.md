@@ -177,6 +177,14 @@ The offline test command assumes dependencies have been cached. For first-time s
 
 ## Activity log
 
+### 2026-12-28 Lead the writeup with the engineering review workflow
+
+- **Agents** The title names one agent and six roles. Intake records requirements. Drawing, Spreadsheet, Project app and General engineering handle the assigned work. Reviewer checks the evidence.
+- **Activities** The project name and purpose now lead the writeup. The subtitle and opening retain both measured examples and their limitations.
+- **Shared context** Context is unchanged. The roles share a per-task record and Reviewer receives selected evidence in a fresh conversation.
+- **Storage and retention** Storage is unchanged. The writeup lives in Git and the private Kaggle draft. The local task records remain separate from the public evidence.
+- **Checks** Compare the description before and after the title edit, check the word count and render the writeup on phone and desktop in all three test browsers.
+
 ### 2026-12-28 Consolidate ZIP input checks and browser test setup
 
 - **Agents** One agent still uses six roles. Intake identifies the requested ZIP and members. Drawing, Spreadsheet, Project app and General engineering use the recorded requirements. Reviewer checks selected evidence after file inspection.

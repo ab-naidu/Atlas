@@ -1,6 +1,6 @@
 Development SHA · `729e278351c1439a036cae7480acb125489ef599` · [Atlas repository](https://github.com/ab-naidu/Atlas)
 
-# Atlas Caliper — When a broken Word file earns partial credit
+# Atlas Caliper — One Agent, Six Roles for Engineering Review
 
 *A plain-text .docx scored 0.303. A cooling study scored 0.000. What can one agent with six roles verify?*
 

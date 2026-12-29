@@ -177,6 +177,14 @@ The offline test command assumes dependencies have been cached. For first-time s
 
 ## Activity log
 
+### 2026-12-28 Keep OpenAI credentials separate from local inference
+
+- **Agents** Intake, the four specialist roles and Reviewer share the same model client. The evaluator's judge has separate settings.
+- **Activities** The client reads an explicit model key first. Only the direct OpenAI API can inherit an OpenAI key. With no credential the client omits the authorization header.
+- **Shared context** Task handoffs are unchanged. The client adds credentials to the HTTP request outside the role messages and recorded evidence.
+- **Storage and retention** The change adds no credential store. Keep private configuration outside the repository. Existing task files, metrics and retention are unchanged.
+- **Checks** Mock requests cover direct OpenAI, a blank key, local inference, a lookalike hostname, HTTP and an explicit local key. These tests use synthetic credentials. The ongoing local study keeps its original pinned checkout.
+
 ### 2026-12-28 Reuse verified Docker environments during local evaluation
 
 - **Agents** The same agent uses Intake, General engineering, Spreadsheet, Drawing, App and Reviewer. The evaluator prepares containers outside those six roles. No prompt, model setting or call budget changed.

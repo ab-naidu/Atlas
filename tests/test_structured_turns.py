@@ -114,6 +114,33 @@ class Contracts(unittest.TestCase):
 
 
 class StructuredTests(unittest.IsolatedAsyncioTestCase):
+    async def test_authentication_is_scoped_to_the_selected_endpoint(self):
+        direct = "https://api.openai.com/v1"
+        local = "http://127.0.0.1:1234/v1"
+        cases = [
+            ({"OPENAI_BASE_URL": direct + "/"}, "Bearer synthetic-openai"),
+            ({"MODEL_BASE_URL": direct, "MODEL_API_KEY": ""}, None),
+            ({"MODEL_BASE_URL": local, "OPENAI_BASE_URL": direct}, None),
+            ({"OPENAI_BASE_URL": "https://api.openai.com.example.invalid/v1"}, None),
+            ({"MODEL_BASE_URL": "http://api.openai.com/v1"}, None),
+            ({"MODEL_BASE_URL": local, "MODEL_API_KEY": "synthetic-local"}, "Bearer synthetic-local"),
+        ]
+        for config, expected in cases:
+            with self.subTest(config=config):
+                seen = []
+
+                def capture(request):
+                    seen.append(request.headers.get("Authorization"))
+                    return httpx.Response(200, json={
+                        "choices": [{"finish_reason": "stop", "message": {"content": "ok"}}],
+                    })
+
+                async with httpx.AsyncClient(transport=httpx.MockTransport(capture), trust_env=False) as client:
+                    with patch.dict("os.environ", {"OPENAI_API_KEY": "synthetic-openai", **config}, clear=True):
+                        model = Model(Sample(), Metrics("fixture", "verified"), 1, client)
+                    await model.ask([{"role": "user", "content": "test"}])
+                self.assertEqual(seen, [expected])
+
     async def simulate(self, replies, cap=8, **options):
         self.requests = []
 

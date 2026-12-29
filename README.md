@@ -176,7 +176,8 @@ Uncomment and fill only required variables in that private file. Pass it as `--e
 | --- | --- |
 | Offline verification and QA | No API keys. The optional customer advisor has separate [gateway settings](deploy/README.md#optional-ai-assistance). |
 | Public development tasks | Approved [Hugging Face dataset](https://huggingface.co/datasets/google/physical-engineerings-last-exam) access plus a [read token](https://huggingface.co/settings/tokens) as `HF_TOKEN` or an authenticated local Hugging Face session. |
-| Local OpenAI experiment | `OPENAI_API_KEY` for `openai/<model>`. A supported local OpenAI-compatible server can use `MODEL_API_KEY` and an explicit model base URL. |
+| Direct OpenAI experiment | `OPENAI_API_KEY` for `openai/<model>`. The harness only falls back to this variable for `https://api.openai.com/v1`. |
+| Local or custom model | Set the model base URL and use a separate `MODEL_API_KEY` for that server if required. Local Gemma and Qwen runs do not need an OpenAI key. |
 | Local sponsored-model experiment | `MODEL_PROXY_URL` and `MODEL_PROXY_KEY` for a configured gateway. The official Vertex AI option also needs Google Cloud application default credentials, project access and billing on the proxy host. |
 | Judged development tasks | For an explicit OpenAI-compatible judge set `JUDGE_BASE_URL`, `JUDGE_API_KEY` and `JUDGE_MODEL`. Record the exact judge across conditions. Check the [fallback rules](https://github.com/google-research/ple/blob/main/eval/README.md). |
 | Hosted competition | The organizer injects model settings. Keep the entry free of personal keys. |

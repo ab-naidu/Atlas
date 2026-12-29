@@ -110,7 +110,11 @@ class Model:
         self.max_calls = max_calls
         self.client = client
         self.base_url = (os.getenv("MODEL_BASE_URL") or os.environ["OPENAI_BASE_URL"]).rstrip("/")
-        self.key = os.getenv("MODEL_API_KEY") or os.getenv("OPENAI_API_KEY", "")
+        # The kit supplies MODEL_API_KEY for its chosen endpoint. An ambient
+        # OpenAI credential must never be a default for a local server or proxy.
+        self.key = os.getenv("MODEL_API_KEY")
+        if self.key is None and self.base_url == "https://api.openai.com/v1":
+            self.key = os.getenv("OPENAI_API_KEY")
         text_only = "gpt-oss" in metrics.model.lower() or os.getenv("PLE_TEXT_ONLY") == "1"
         self.vision = not text_only
         self.role = "intake"
@@ -166,7 +170,7 @@ class Model:
             try:
                 response = await asyncio.wait_for(self.client.post(
                     self.base_url + "/chat/completions", json=request,
-                    headers={"Authorization": "Bearer " + self.key},
+                    headers={"Authorization": "Bearer " + self.key} if self.key else {},
                     timeout=min(remaining, 1600)), timeout=remaining)
             except (httpx.TransportError, asyncio.TimeoutError):
                 if attempt == 3:

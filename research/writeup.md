@@ -109,7 +109,7 @@ At that checkpoint, three judge errors, one startup timeout and 16 unfinished ta
 
 We are testing four local conditions on the same 29 tasks. Gemma 3 4B runs with and without verification at eight calls and with verification at four. Qwen3 4B Instruct runs with verification at eight. We will compare normalized score against mean calls per task and account for all losses in the verified eight-call Gemma run. The memo diagnostic above is excluded. The full comparison is pending. [Experiment design](https://github.com/ab-naidu/Atlas/blob/main/research/README.md)
 
-Gemma 3 4B is the local rubric judge and the worker in three conditions. That overlap may bias the comparison in an unknown direction. To check for bias, we will prioritize deterministic verifier evidence where available and manually compare a sample of rubric judgments for both workers with their saved outputs.
+Gemma 3 4B is the local rubric judge and the worker in three conditions. That overlap may bias the comparison. We will prioritize deterministic checks and manually compare a sample of rubric judgments for both workers with their saved outputs. If ordinary retries still omit or add criterion IDs, we will [constrain the response format](https://github.com/ab-naidu/Atlas/blob/main/research/serving.md#missing-local-rubric-grades) when regrading those files and report the counts separately. All valid grades stand.
 
 ## Verified Capabilities
 

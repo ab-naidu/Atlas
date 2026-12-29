@@ -81,6 +81,7 @@ async function checkEvidence(page) {
     .evaluate(el => el.tagName === 'STRONG'))
   assert.ok(text.includes('Spreadsheet used 5 of 8 calls'))
   assert.match(text, /manually compare a sample of rubric judgments for both workers/)
+  assert.match(text, /criterion IDs.*constrain the response format.*All valid grades stand/)
   assert.equal(await article.locator('table.models + blockquote').count(), 1)
   assert.equal(await article.locator('h2').last().innerText(), 'Verified Capabilities')
   assert.equal(await article.locator('ul').last().locator('li').count(), 3)
@@ -119,6 +120,7 @@ async function checkLinks(page) {
   }
   const targets = new Set(links.map(([, href]) => href))
   for (const path of ['', '/blob/main/research/cooling-pilot.md', '/blob/main/research/README.md',
+    '/blob/main/research/serving.md#missing-local-rubric-grades',
     '/blob/main/research/evidence/729e278-memo.json', '/blob/main/tests/test_harness.py']) {
     assert.ok(targets.has(repo + path), `Missing repository reference ${path}`)
   }

@@ -177,7 +177,17 @@ python scripts/check_kt.py --staged
 
 The offline test command assumes dependencies have been cached. For first-time setup see [the root instructions](README.md#run-tests) and [Playwright](qa/README.md). Check the exact committed revision in a clean Linux checkout with the official kit before running any paid evaluation.
 
+**Local grading recovery** — See [missing local rubric grades](research/serving.md#missing-local-rubric-grades) for handling malformed judge replies and tracking the effect of constrained decoding. The evaluation judge runs outside the six Atlas roles. This development helper is separate from the submitted harness.
+
 ## Activity log
+
+### 2026-12-29 Check local judge response structure before replay
+
+- **Agents** Atlas still uses one agent with Intake, Spreadsheet, Drawing, App, General engineering and Reviewer roles. The local evaluator grades captured outputs separately. The helper gives no role access to the rubric.
+- **Activities** The optional judge formatter checks the incoming contract and fixes each expected index in the response schema. Gemma supplies the judgments. The original kit validates replies and calculates credit. Preserve every first valid measurement, including zero.
+- **Shared context** The formatter reads the trusted grader message header and ignores candidate content when selecting IDs. No judge response enters the worker history. Context passed between Atlas roles is unchanged.
+- **Storage and retention** The helper handles a request in memory and writes nothing. Keep before-and-after exports and replay provenance in the private study directory for the review period. Agent storage and retention are unchanged.
+- **Checks** Synthetic cases cover 60 sparse IDs, conflicting candidate text, malformed headers, other models and unchanged grade fields. All 14 cached rubric contracts accepted the synthetic request in an offline compatibility check. This checks request construction only and establishes no score change.
 
 ### 2026-12-29 Record the first nine measured tasks separately
 

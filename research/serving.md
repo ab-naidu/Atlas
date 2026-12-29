@@ -16,6 +16,22 @@ lms.exe server start --bind 127.0.0.1 --port 1234
 
 Check for `atlas-local` and confirm actual GPU memory usage with `nvidia-smi`. If loading fails, try a smaller context and measure the sum of prompt and completion tokens before increasing the call cap. A short-context run may fail on real engineering documents. Record any changed limits as a separate condition.
 
+## Missing local rubric grades
+
+Use the [kit's replay procedure](https://github.com/google-research/ple/blob/40357c967e22240509792623c54ffd4a61e044d3/eval/README.md) on the original captured files. An absent or extra criterion ID can invalidate an entire judge response. Keep infrastructure failures separate. A completed grade of zero is final.
+
+The local comparison uses ordinary grading first, including the kit's retries and an ordinary `--regrade` if needed. If the remaining judge failures are index mismatches, a second explicit replay may use [LM Studio structured output](https://lmstudio.ai/docs/developer/openai-compat/structured-output) on the judge endpoint alone. Apply the same eligibility rule to each condition. Keep the model, original prompt, token limit and kit fixed. Preserve both pre-replay exports, trial paths and the record of which tasks used the fallback. Disclose the number of constrained replays per condition and compare the shared subset graded without constraints. A decoding constraint can affect the model's decisions even when the instructions are identical.
+
+[The request formatter](judge_format.py) is a library for a local judge server. It starts no service and makes no model calls. Pass the original request body as bytes and supply the known system instructions from the pinned grader independently.
+
+```python
+from research.judge_format import format_request
+
+formatted = format_request(request_bytes, expected_system=trusted_grader_instructions)
+```
+
+Forward the result only to the same local Gemma judge. Return the model response unchanged to the kit. The formatter reads the rubric header and the declared grade schema, then fixes the length and criterion index at each position. The model still supplies every score, pass decision, reason and evidence field. Keep rejected inputs, invalid replies and unavailable grades out of the measured set. Never fill missing rows or rerun a worker to replace its grade. Check tuple support with synthetic messages before using this option.
+
 ## Optional TPU worker
 
 Use only an already authorized single-host **v6e-8** VM with eight TPU chips and sufficient disk space for the checkpoint. Verify quota, credit coverage, private connectivity and a shutdown plan with the VM owner. No TPU creation is included. Credits can expire and a running VM may continue to accrue charges after inference stops.

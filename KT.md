@@ -177,6 +177,14 @@ The offline test command assumes dependencies have been cached. For first-time s
 
 ## Activity log
 
+### 2026-12-28 Describe the saved-file checks in the subtitle
+
+- **Agents** Intake records requirements for the four specialist roles. The Reviewer receives selected file evidence when the deterministic checks and call budget permit.
+- **Activities** The subtitle explains the format, data and unit checks. The two scores remain in the first finding with their task context. They come from separate examples.
+- **Shared context** The six roles and per-task handoff are unchanged. Neither worker prompts nor the separate judge received new context.
+- **Storage and retention** Storage and retention are unchanged. The public writeup and private Kaggle draft contain the summary. Local traces stay private.
+- **Checks** The browser suite checks the concise subtitle and both scores in the first finding at mobile and desktop widths. Only the title and subtitle changed in the writeup.
+
 ### 2026-12-28 Lead the writeup with the engineering review workflow
 
 - **Agents** The title names one agent and six roles. Intake records requirements. Drawing, Spreadsheet, Project app and General engineering handle the assigned work. Reviewer checks the evidence.

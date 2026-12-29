@@ -2,7 +2,7 @@ Development SHA · `729e278351c1439a036cae7480acb125489ef599` · [Atlas reposito
 
 # Atlas Caliper — One Agent, Six Roles for Engineering Review
 
-*A plain-text .docx scored 0.303. A cooling study scored 0.000. What can one agent with six roles verify?*
+*Atlas reopens saved files to check their format, required data and units before review.*
 
 **A local judge awarded 0.303 to a memo that failed both file checks. A cooling study with three readable workbooks scored 0.000.** We now ask three questions in order. Can the recipient open the file? Does it contain the requested evidence? Do the numbers support the decision?
 

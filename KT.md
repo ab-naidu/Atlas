@@ -151,6 +151,8 @@ Use [atlas.env.example](atlas.env.example) as a template for an external private
 
 ## Evidence and next experiment
 
+For an interrupted local comparison, wait until the original evaluator and any grader replays have stopped. Preserve the original results and export before regrading. Compare every previously measured trial, grade and export row with its saved copy, including measured zeros. A failed judge must grade the original output again. Only unmeasured infrastructure failures can receive a new worker trial. The [study guide](research/README.md#local-study-at-729e278) explains how to combine the separate records. Keep the local worker and judge available through all retries and stop on conflicting evidence.
+
 - The [local study guide](research/README.md#local-study-at-729e278) records the four conditions, model aliases, 29-task controls and recovery rules. The [separate fire memo diagnostic](research/evidence/729e278-memo.json) demonstrates why a local rubric score cannot confirm file integrity. Check the original export, the verifier copies and the final error before classifying a loss. Use a clean analysis checkout for reporting so the measured entry stays unchanged.
 
 - The [structured recovery test](research/evaluation-41836f9.md#follow-up-on-structured-recovery) used eight calls from one local model on the cooling task. It reached two preflight checks, passed neither and scored zero. Use the [offline draft checker](research/README.md#check-the-draft-offline) to list outstanding evidence. The [draft](research/writeup.md) describes one agent with six roles and identifies the public development commit separately from local measurements.
@@ -174,6 +176,22 @@ python scripts/check_kt.py --staged
 The offline test command assumes dependencies have been cached. For first-time setup see [the root instructions](README.md#run-tests) and [Playwright](qa/README.md). Check the exact committed revision in a clean Linux checkout with the official kit before running any paid evaluation.
 
 ## Activity log
+
+### 2026-12-28 Consolidate ZIP input checks and browser test setup
+
+- **Agents** One agent still uses six roles. Intake identifies the requested ZIP and members. Drawing, Spreadsheet, Project app and General engineering use the recorded requirements. Reviewer checks selected evidence after file inspection.
+- **Activities** Both ZIP parsers share the same character and line bounds. The permit reader keeps its own line handling. The launcher still checks workspace dependencies before selecting Python. Playwright uses one server launcher and loopback guard for the calculator, workspace and six-role consent flows. Static memo checks run once per suite. Both report links, all three engines and both viewport sizes remain covered.
+- **Shared context** Role handoffs and call budgets are unchanged. Each interactive test server receives a separate temporary history. Only the consent test uses a local model fixture. Its synthetic notes never enter benchmark runs.
+- **Storage and retention** Runtime storage and retention are unchanged. Test histories are removed on shutdown. Local references, generated previews and caches stay outside Git. The obsolete calculator screenshot was removed. The study still runs its original source revision.
+- **Checks** The full local suite passed 1,435 Python tests and 91 subtests. All 46 browser and writeup tests passed with Chromium, Firefox and WebKit. Ruff found no Pyflakes errors in tracked Python files. These results cover software behavior and the presentation of existing evidence.
+
+### 2026-12-28 Protect the first measured grade during local recovery
+
+- **Agents** Atlas still uses one agent with six roles. Intake records requirements. Drawing, Spreadsheet, Project app and General engineering work on those requirements. Reviewer assesses saved evidence. The external rubric judge is separate from Reviewer.
+- **Activities** The private local runner waits for the original evaluator to release its lock. It preserves measured zeros, snapshots evidence before a judge replay and limits worker retries to two batches of unmeasured tasks. After three complete Gemma conditions, the Qwen worker and Gemma judge can take turns on one GPU through a second loopback port. That port closes when recovery finishes.
+- **Shared context** Task context is unchanged. The model switch uses a run identifier and status signals. It does not pass worker conversation history to the judge or to the next task.
+- **Storage and retention** Agent memory still ends with the task. The operator keeps original reports, replay snapshots and logs privately until cleanup. The temporary model switch retains no prompt log. The laptop scripts and dashboard are local experiment aids, outside the distributed harness.
+- **Checks** Offline recovery tests accepted a valid replay and rejected four changes to trial or grade history. Four start and finish cases and both local endpoints passed. A read-only Docker probe reached the model listing. These checks do not establish a full development score.
 
 ### 2026-12-28 Make the cooling comparison easier to audit
 

@@ -1,6 +1,6 @@
 # Cooling-system pilot
 
-The earlier Atlas agent, then named FieldCheck, earned **0.000 out of 1.000** on one run of the public `heat-rejection-life-cycle-cost` task. The evaluator marked the result measured and the run status OK. The verifier received a ZIP and reported zero gradable items. Atlas Caliper's newer review policy has no measured development score yet.
+The earlier Atlas agent, then named FieldCheck, earned **0.000 out of 1.000** on one run of the public `heat-rejection-life-cycle-cost` task. The evaluator marked the result measured and the run status OK. The verifier received a ZIP and reported zero gradable items. This pilot predates the [local cooling comparisons](evaluation-41836f9.md) and the [separate memo diagnostic](evidence/729e278-memo.json).
 
 | Measurement | Result |
 | --- | ---: |

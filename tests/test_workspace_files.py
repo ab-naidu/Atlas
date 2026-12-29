@@ -44,7 +44,7 @@ def test_reject_incomplete_or_oversize_csv(tmp_path, text):
         inspect_file(path)
 
 
-def workbook(tmp_path, *, count=1):
+def workbook(*, count=1):
     wb = Workbook()
     for i in range(count):
         sheet = wb.active if not i else wb.create_sheet()
@@ -69,7 +69,7 @@ def save(tmp_path, wb, transform=None):
 
 
 def test_sheet_bounds_and_partial_cells(tmp_path):
-    wb = workbook(tmp_path, count=2)
+    wb = workbook(count=2)
     wb.active.append(["002", None, 5])
     wb.active.append(["003", 8])
     wb.worksheets[1].sheet_state = "hidden"
@@ -80,7 +80,7 @@ def test_sheet_bounds_and_partial_cells(tmp_path):
 
 
 def test_shared_and_inline_strings_keep_text_and_warn_on_blank(tmp_path):
-    wb = workbook(tmp_path)
+    wb = workbook()
     wb.active.append(["002", "", 0])
 
     def shared(data):
@@ -100,7 +100,7 @@ def test_shared_and_inline_strings_keep_text_and_warn_on_blank(tmp_path):
 
 
 def test_cached_and_uncached_formulas(tmp_path):
-    wb = workbook(tmp_path)
+    wb = workbook()
     wb.active["C2"] = "=2+2"
     with pytest.raises(ValueError, match="Uncached formula"):
         inspect_file(save(tmp_path, wb))
@@ -116,13 +116,13 @@ def test_cached_and_uncached_formulas(tmp_path):
 
 
 def test_skipped_rows_and_aggregate_bounds(tmp_path):
-    wb = workbook(tmp_path)
+    wb = workbook()
     wb.active["A4"] = "004"
     with pytest.raises(ValueError, match="row"):
         inspect_file(save(tmp_path, wb))
     with pytest.raises(ValueError, match="8 worksheets"):
-        inspect_file(save(tmp_path, workbook(tmp_path, count=9)))
-    wb = workbook(tmp_path, count=2)
+        inspect_file(save(tmp_path, workbook(count=9)))
+    wb = workbook(count=2)
     for sheet in wb.worksheets:
         for i in range(250):
             sheet.append([i, i + 2, i + 4])
@@ -136,7 +136,7 @@ def test_disallowed_doctype_before_expansion(tmp_path, encoding):
         return ('<!DOCTYPE worksheet [<!ENTITY test "test">]>' + data.decode()).encode(encoding)
 
     with pytest.raises(ValueError, match="entity declarations"):
-        inspect_file(save(tmp_path, workbook(tmp_path), malicious))
+        inspect_file(save(tmp_path, workbook(), malicious))
 
 
 def test_zip_boundaries(tmp_path):

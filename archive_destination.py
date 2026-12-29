@@ -43,12 +43,20 @@ def _plain_lines(lines):
             yield number, line
 
 
-def find_destination(text: str) -> dict | None:
-    """Return exact lexical evidence. The caller still checks session write scope."""
+def archive_lines(text: str) -> list[str] | None:
+    """Apply the same input bounds to ZIP destinations and member declarations."""
     if not isinstance(text, str) or not 1 <= len(text) <= 80000 or "\x00" in text:
         return None
     lines = text.splitlines()
     if len(lines) > 3000 or any(len(line) > 4096 for line in lines):
+        return None
+    return lines
+
+
+def find_destination(text: str) -> dict | None:
+    """Return exact lexical evidence. The caller still checks session write scope."""
+    lines = archive_lines(text)
+    if lines is None:
         return None
     paths, directories, refs = set(), set(), set()
     for number, line in _plain_lines(lines):

@@ -1,5 +1,6 @@
 """Start the Atlas Caliper engineering workspace from the repository root."""
 
+from importlib import import_module
 from pathlib import Path
 import subprocess
 import sys
@@ -8,7 +9,7 @@ import sys
 def launch():
     try:
         from deploy.__main__ import main
-        from deploy import workspace_server  # Check workspace dependencies before choosing Python.
+        import_module("deploy.workspace_server")  # Load dependencies before choosing Python.
     except ModuleNotFoundError as exc:
         if exc.name not in {"pint", "openpyxl", "httpx"}:
             raise

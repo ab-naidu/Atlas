@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { pathToFileURL } from 'node:url'
 import { chromium, firefox, webkit } from 'playwright'
+import { python, root } from './local-workspace.mjs'
 
-const root = fileURLToPath(new URL('../', import.meta.url))
-const venv = join(root, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
-const python = process.env.ATLAS_PYTHON || (existsSync(venv) ? venv : 'python')
 const output = join(root, 'local-runs', 'customer-qa')
 mkdirSync(output, { recursive: true })
 const folder = mkdtempSync(join(output, 'run-'))
@@ -66,14 +64,15 @@ for (const engine of [chromium, firefox, webkit]) {
         page.on('request', r => { if (!r.url().startsWith('file:')) external.push(r.url()) })
         try {
           const index = pathToFileURL(join(entry, 'index.html')).href
+          await page.goto(index)
+          assert.equal(await page.locator('h1').innerText(), 'Your first Atlas review')
+          assert.equal(await page.locator('script, form, iframe').count(), 0)
+          assert.equal(await page.locator('a').count(), 2)
+          assert.match(await page.locator('main').innerText(), /-990 cm/)
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+          await page.screenshot({path: join(entry, engine.name() + '-' + width + '.png'), fullPage: true})
           for (const [sub, heading] of [['good', 'Checks complete'], ['bad', 'Review on hold']]) {
-            await page.goto(index)
-            assert.equal(await page.locator('h1').innerText(), 'Your first Atlas review')
-            assert.equal(await page.locator('script, form, iframe').count(), 0)
-            assert.equal(await page.locator('a').count(), 2)
-            assert.match(await page.locator('main').innerText(), /-990 cm/)
-            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
-            if (sub === 'good') await page.screenshot({path: join(entry, engine.name() + '-' + width + '.png'), fullPage: true})
+            if (sub === 'bad') await page.goto(index)
             await page.locator('a[href="' + sub + '/report.html"]').click()
             assert.equal(await page.locator('h1').innerText(), heading)
             assert.ok(await page.getByText('Human review required').isVisible())

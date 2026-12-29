@@ -12,6 +12,18 @@ const viewports = {
   desktop: { width: 1440, height: 960 },
 }
 
+const memo = JSON.parse(readFileSync(new URL('../research/evidence/729e278-memo.json', import.meta.url), 'utf8'))
+
+test('Writeup word limit and recorded memo evidence', t => {
+  t.diagnostic(`${words} words including Markdown syntax`)
+  assert.ok(words < 2000, 'Writeup must remain below 2,000 words')
+  assert.equal(memo.memo.zip_container, false)
+  assert.deepEqual(memo.role_calls, { intake: 1, drawing: 2, spreadsheet: 5 })
+  assert.equal(memo.counts.calls, memo.cap)
+  assert.equal(memo.counts.changed_file_rechecks, 0)
+  assert.equal(memo.memo.matches_both_verifier_copies, true)
+})
+
 async function checkLayout(page) {
   const overflow = await page.evaluate(() => {
     const width = document.documentElement.clientWidth
@@ -33,22 +45,14 @@ async function checkLayout(page) {
   }
 }
 
-async function checkEvidence(page, t) {
+async function checkEvidence(page) {
   const article = page.getByRole('article')
   assert.match(await article.getByRole('heading', { level: 1 }).innerText(), /^Atlas Caliper/)
   const text = await article.innerText()
-  t.diagnostic(`${words} words including Markdown syntax`)
-  assert.ok(words < 2000, 'Writeup must remain below 2,000 words')
   assert.match(text, /^Development SHA · [a-f0-9]{40} ·/)
-  const memo = JSON.parse(readFileSync(new URL('../research/evidence/729e278-memo.json', import.meta.url), 'utf8'))
   assert.ok(text.includes(memo.score.toFixed(6)))
   assert.ok(text.includes(memo.memo.bytes.toLocaleString('en-US') + ' bytes'))
-  assert.equal(memo.memo.zip_container, false)
-  assert.deepEqual(memo.role_calls, { intake: 1, drawing: 2, spreadsheet: 5 })
-  assert.equal(memo.counts.calls, memo.cap)
-  assert.equal(memo.counts.changed_file_rechecks, 0)
   assert.match(text, /With four calls, Atlas initially holds back two.*With eight, it holds back three/)
-  assert.equal(memo.memo.matches_both_verifier_copies, true)
   assert.ok(text.includes('JUDGE_MODEL=' + memo.judge))
   assert.ok(text.includes('The memo diagnostic above is excluded.'))
   assert.match(text, /scored 0\.000 out of 1\.000/)
@@ -129,7 +133,7 @@ for (const engine of [chromium, firefox, webkit]) {
         await page.screenshot({ path: join(output, `${engine.name()}-${size}.png`), fullPage: true })
         assert.deepEqual(requests, [], 'Preview must load without contacting any service')
         await checkLayout(page)
-        await checkEvidence(page, t)
+        await checkEvidence(page)
         await checkLinks(page)
       })
     }

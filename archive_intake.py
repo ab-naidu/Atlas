@@ -7,6 +7,8 @@ destination. A sheet needs an explicit role and a matching required-fields row.
 from copy import deepcopy
 import re
 
+from archive_destination import archive_lines
+
 
 _DECL = re.compile(
     r"(?P<path>/?[A-Za-z0-9_./-]{1,240}\.zip)\s{1,8}(?:containing|with)\s{0,6},?\s{0,6}"
@@ -214,10 +216,8 @@ def _extract(lines):
 
 def extract_package(text: str) -> dict | None:
     """Return a limited structural declaration or abstain on unsupported schema."""
-    if not isinstance(text, str) or not 1 <= len(text) <= 80000 or "\x00" in text:
-        return None
-    lines = text.splitlines()
-    if len(lines) > 3000 or any(len(line) > 4096 for line in lines):
+    lines = archive_lines(text)
+    if lines is None:
         return None
     try:
         return _extract(lines)

@@ -15,7 +15,7 @@ from research import local_figures as charts
 
 
 @pytest.fixture
-def report(tmp_path, monkeypatch):
+def report(monkeypatch):
     tasks = [f"synthetic-{n:02d}" for n in range(29)]
     monkeypatch.setattr(charts.gate, "COHORT", sha256("\n".join(tasks).encode()).hexdigest())
     conditions, rows, reviews = [], [], []

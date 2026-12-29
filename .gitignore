@@ -3,12 +3,17 @@
 .test-cache/
 .uv-cache/
 .pytest_cache/
+.ruff_cache/
 __pycache__/
 *.py[cod]
 .env
 .env.*
 *.env
 local-runs/
+# Local reference and generated PDF previews
+/PLE1.pdf
+/output/pdf/
+/tmp/pdfs/
 research/results/
 /deploy/atlas-image.tar
 /deploy/atlas-image.json

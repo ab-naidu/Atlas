@@ -1,69 +1,15 @@
 import assert from 'node:assert/strict'
-import { spawn, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { basename, dirname, join, resolve } from 'node:path'
-import { createInterface } from 'node:readline'
+import { join } from 'node:path'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
 import { chromium, firefox, webkit } from 'playwright'
+import { python, root, startWorkspace, withLocalPage } from './local-workspace.mjs'
 
-const root = fileURLToPath(new URL('../', import.meta.url))
-const windows = process.platform === 'win32'
-const venv = join(root, '.venv', windows ? 'Scripts/python.exe' : 'bin/python')
-const python = process.env.ATLAS_PYTHON || (existsSync(venv) ? venv : 'python')
 const previews = join(root, 'local-runs', 'customer-qa')
 const viewports = [{ width: 1440, height: 1024 }, { width: 360, height: 800 }]
-
-function startWorkspace(t, gateway) {
-  const parent = resolve(tmpdir())
-  const directory = mkdtempSync(join(parent, 'atlas-workspace-test-'))
-  const server = spawn(python, ['-B', '-u', 'Atlas.py', '--no-browser'], {
-    cwd: root, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'],
-    env: { ...process.env, ATLAS_WORKSPACE_DIR: directory, ATLAS_WORKSPACE_AI: gateway ? '1' : '0',
-      ATLAS_MODEL_KEY: '', ATLAS_MODEL_BASE_URL: gateway || '', ATLAS_RUN_LIMIT_USD: '0.1',
-      ATLAS_WORKSPACE_MODELS: '[{"name":"fixture","input_usd":1,"output_usd":2}]' }
-  })
-  const closed = new Promise(resolve => server.once('close', resolve))
-  function stop() {
-    if (!server.pid || server.exitCode !== null || server.signalCode !== null) return
-    if (windows) {
-      // The venv launcher can own a second interpreter. Stop only our child tree.
-      const result = spawnSync('taskkill.exe', ['/PID', String(server.pid), '/T', '/F'],
-        { windowsHide: true, stdio: 'ignore', timeout: 5000 })
-      if (result.status === 0) return
-    }
-    server.kill('SIGKILL')
-  }
-  process.once('exit', stop)
-  t.after(async () => {
-    stop()
-    await closed
-    process.off('exit', stop)
-    assert.equal(dirname(resolve(directory)), parent)
-    assert.match(basename(directory), /^atlas-workspace-test-[A-Za-z0-9]+$/)
-    rmSync(directory, { recursive: true, maxRetries: 3 })
-  })
-  return new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error('Workspace startup timed out')), 30000)
-    const lines = createInterface({ input: server.stdout })
-    lines.on('line', line => {
-      const match = line.match(/http:\/\/127\.0\.0\.1:\d{1,5}\/[A-Za-z0-9_-]{1,256}\//)
-      if (match) {
-        clearTimeout(timeout)
-        resolve(new URL(match[0]))
-      }
-    })
-    function failed() {
-      clearTimeout(timeout)
-      reject(new Error('Workspace exited before announcing its private loopback address'))
-    }
-    server.once('error', failed)
-    server.once('exit', failed)
-  })
-}
 
 async function checkWidth(page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
@@ -102,22 +48,7 @@ async function downloadReport(page) {
 }
 
 async function exercise(browser, engine, viewport, url) {
-  const context = await browser.newContext({ viewport, serviceWorkers: 'block', acceptDownloads: true })
-  let external = 0
-  let errors = 0
-  try {
-    await context.route('**/*', route => {
-      if (new URL(route.request().url()).origin === url.origin) return route.continue()
-      external++
-      return route.abort()
-    })
-    await context.routeWebSocket(/.*/, socket => {
-      external++
-      return socket.close()
-    })
-    const page = await context.newPage()
-    page.setDefaultTimeout(20000)
-    page.on('pageerror', () => errors++)
+  return withLocalPage(browser, url, viewport, 20000, async page => {
     const result = status => page.locator('#result[data-status="' + status + '"]').waitFor({ state: 'visible' })
     await page.goto(url.href)
     await result('hold')
@@ -256,13 +187,7 @@ async function exercise(browser, engine, viewport, url) {
     }
     await page.locator('#reviewNav').click()
     await page.locator('#newProject').waitFor()
-    assert.equal(external, 0, 'Workspace attempted a nonlocal request')
-    assert.equal(errors, 0, 'Unexpected browser-side JavaScript errors')
-  } catch (err) {
-    throw new Error(err.message.replaceAll(url.origin, '[loopback]').replaceAll(url.pathname.slice(1, -1), '[private]'))
-  } finally {
-    await context.close()
-  }
+  })
 }
 
 test('Offline local engineering workspace', async t => {
@@ -296,11 +221,7 @@ test('Workspace consent, role handoffs and cost using an isolated loopback fixtu
   const url = await startWorkspace(t, 'http://127.0.0.1:' + gateway.address().port + '/v1')
   const browser = await chromium.launch()
   t.after(() => browser.close())
-  const page = await browser.newPage({serviceWorkers:'block'})
-  page.setDefaultTimeout(15000)
-  await page.route('**/*', route => new URL(route.request().url()).origin === url.origin
-    ? route.continue() : route.abort())
-  try {
+  await withLocalPage(browser, url, undefined, 15000, async page => {
     await page.goto(url.href)
     await page.locator('#result[data-status="hold"]').waitFor()
     await page.locator('#model').selectOption('fixture')
@@ -321,7 +242,5 @@ test('Workspace consent, role handoffs and cost using an isolated loopback fixtu
     assert.match(await page.locator('#agentsNav').innerText(), /Roles\s*6/i)
     await page.locator('#agentsNav').click()
     assert.match(await page.locator('#agentRun').innerText(), /\b6 model calls\b/)
-  } catch (err) {
-    throw new Error(err.message.replaceAll(url.origin, '[loopback]').replaceAll(url.pathname.slice(1,-1), '[private]'))
-  }
+  })
 })

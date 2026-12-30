@@ -191,6 +191,14 @@ For the separate local comparison, a validated completed Gemma attempt can hand 
 
 ## Activity log
 
+### 2026-12-30 Resume the saved Qwen judge replay
+
+- **Agents** Atlas remains one runtime agent with six roles. This recovery uses the existing Qwen worker output and the Gemma local judge; it does not rerun the worker or create another role agent.
+- **Activities** Restarted WSL after `E_ACCESSDENIED`, verified the nine measured Qwen rows and both result exports, restored the missing completion marker only after confirming the old evaluator PID had exited, and started the saved backfeed judge replay. Loaded the installed Gemma 3 4B model in LM Studio under `atlas-ple-gemma` with a 32,768-token context, started its local API and constrained replay adapter, and left the replay active.
+- **Shared context** The replay reads only the saved Qwen task deliverables, rubric and task-specific evidence. No new worker conversation or cross-task context is introduced. The six-role handoff and the original nine Qwen measurements remain unchanged.
+- **Storage and retention** Existing `results.json`, `export.json` and task artifacts remain intact. The recovered `live.rc` records that the previously exited evaluator had produced those final exports; the active replay writes its own `regrade-*` files. No Docker image, task input, customer file, key or raw model conversation was deleted.
+- **Checks** WSL access was restored. The Qwen result/export pair contains all 29 task rows and nine measured grades; the old PID was absent before marker recovery. The replay reached `backfeed-energization-reply` pass 1 of 3 and remains active. No new score is claimed yet, no paid call was made, and Kaggle remains an unsubmitted draft.
+
 ### 2026-12-29 Prepare an isolated solar image diagnostic
 
 - **Agents** Atlas remains one task agent with six roles; Gemma and Qwen are separate local worker conditions, and Gemma is the local rubric judge. This preparation ran no agent or model.

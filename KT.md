@@ -191,6 +191,14 @@ For the separate local comparison, a validated completed Gemma attempt can hand 
 
 ## Activity log
 
+### 2026-12-29 Validate five Qwen task measurements
+
+- **Agents** The pinned Qwen worker still routes each task among Intake, General, Spreadsheet, Drawing, App and Reviewer roles; Intake captures requirements, specialists and General save evidence, and Reviewer checks it in a fresh view. The separate local Gemma rubric judge remains outside these six roles. The Gemma worker condition is complete at its earlier checkpoint.
+- **Activities** Qwen saved measured zeros for cooling water flush plan, data center site model, data hall device takeoff, MEP routing and MEP routing offset. Backfeed remains an unmeasured judge context failure. The strict isolated status is now Qwen five of twenty-nine and Gemma twenty-seven of twenty-nine; division 26 specifications is active. Neither model has a full-cohort mean. No worker or judge setting changed during this checkpoint.
+- **Shared context** Each Qwen task starts from its own brief and role ledger, passes saved evidence to its Reviewer, and ends before the next task starts. Task results share only IDs, score state and pinned provenance with the dashboard and later comparison; no raw conversation crosses tasks or models. Role handoff behavior is unchanged.
+- **Storage and retention** Results and trial evidence stay in the private WSL study until operator cleanup. The local dashboard keeps validated aggregate counts and provenance, while the original frozen results remain separate. Customer storage and each task's context lifetime are unchanged.
+- **Checks** The kit saved five `measured=true` scores of 0.000, while backfeed has no reward and remains `measured=false`. The provenance-aware status validated Qwen five of twenty-nine, Gemma twenty-seven of twenty-nine and null full means, then refreshed the dashboard. C: stayed near 75 GiB, above the 45 GiB guard. This is local modified-staging evidence, not an unmodified competition score; no paid call or Kaggle submission occurred.
+
 ### 2026-12-29 Validate the first Qwen grade and judge context failure
 
 - **Agents** The pinned worker remains one Atlas agent using Intake, General, Spreadsheet, Drawing, App and Reviewer roles per task; Intake records requirements, specialists and General prepare evidence, and Reviewer checks saved work in a fresh view. Qwen is the second local worker for this separate condition, while Gemma is its separate rubric judge, outside those six roles.

@@ -185,6 +185,22 @@ The offline test command assumes dependencies have been cached. For first-time s
 
 ## Activity log
 
+### 2026-12-29 Audit submitted document structure separately from rubric grades
+
+- **Agents** Atlas remains one worker with six roles: Intake, General, Spreadsheet, Drawing, App and Reviewer. Gemma is the separate local rubric judge for the current frozen worker condition; Qwen has not started. The audit is an offline Python check, not another runtime agent.
+- **Activities** Audited captured outputs from the twenty-two saved Gemma task grades and separated explicit task output candidates from app startup and sidecar files. Checked candidate `.docx` packages for minimal Word OOXML structure without changing the rubric scores or live evaluator. This found a format defect that a rubric score alone did not expose.
+- **Shared context** The audit reads saved capture manifests and output bytes only. It does not receive Atlas role conversations, feed a result into the active worker, or change Reviewer handoffs. The positive local judge grades remain separate from deterministic document validity.
+- **Storage and retention** The private audit helper, offline tests and `artifact-validity.json` remain under the ignored local study directory until operator cleanup. The frozen original results, live task outputs, customer storage and per-task role-context lifetime are unchanged. No raw customer content or keys are added to this guide.
+- **Checks** Eleven focused offline audit tests passed. Of 214 captured paths in the twenty-two saved Gemma tasks, 207 app runtime files were excluded and seven files were output candidates. Five candidate `.docx` files were checked; zero had minimal valid OOXML structure and five were invalid. Five of six positive rubric rows had invalid `.docx` outputs; the positive landscape `.txt` row was outside this DOCX check. These are format findings, not measurements of engineering correctness. No paid call or Kaggle submission occurred.
+
+### 2026-12-29 Validate the permission memo checkpoint
+
+- **Agents** Atlas still uses one worker with Intake, General, Spreadsheet, Drawing, App and Reviewer roles. Intake records requirements, specialists and General work on task evidence, and Reviewer checks saved outputs in a fresh view. Local Gemma serves the worker and the separate rubric judge; Qwen has not started.
+- **Activities** The Gemma missing-task retry saved a measured zero for footing settlement and a 0.977273 rubric grade for permission-to-operate, then moved to the pre-application capacity task. The validated local count is twenty-two of twenty-nine Gemma tasks, with seven pending.
+- **Shared context** Each task receives its own brief and role ledger. The permission memo's positive rubric grade does not establish a valid document format or engineering acceptance. The next task receives no raw conversation from these trials. Six-role handoffs and Reviewer isolation are unchanged.
+- **Storage and retention** The live result, export and captured task evidence remain private under the WSL retry directory until operator cleanup. The local progress page stores aggregate counts and pinned provenance, with no raw model content. Original fifteen-grade outputs, the copied four-grade result, customer storage and task-context lifetime are unchanged.
+- **Checks** The provenance-aware local validator accepted Gemma 22/29 and Qwen 0/29 with both full-cohort means withheld. Footing is `measured=true`, `kind=ok`, score 0.000; permission memo is `measured=true`, `kind=ok`, score 0.977273. A separate deterministic captured-file format audit is pending. C: remained near 72 GiB; no paid call or Kaggle submission occurred.
+
 ### 2026-12-29 Show separate live study counts on the original dashboard
 
 - **Agents** Atlas remains one worker with six roles: Intake records the brief, General coordinates deliverables, Spreadsheet handles tables and units, Drawing reads plans, App uses project tools, and Reviewer checks saved evidence in a fresh view. Gemma is a separate local rubric judge; Qwen remains the planned second worker. The dashboard change adds no runtime agent or role.

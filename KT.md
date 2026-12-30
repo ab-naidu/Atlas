@@ -187,6 +187,14 @@ The offline test command assumes dependencies have been cached. For first-time s
 
 ## Activity log
 
+### 2026-12-29 Validate roof, seismic and shoring checkpoints
+
+- **Agents** The frozen local run still uses one Atlas worker with Intake, General, Spreadsheet, Drawing, App and Reviewer roles. Intake records requirements, specialists and General prepare evidence, and Reviewer checks saved work in a fresh view. Gemma is the worker and separate rubric judge; Qwen has not started.
+- **Activities** The missing-task retry persisted measured zeros for roof-deck design, seismic diaphragm shear and shoring design. The validated isolated Gemma count is twenty-six of twenty-nine, with solar supplemental review running and three tasks pending. These results belong to the frozen 729e278 worker, before the later guarded DOCX writer revision.
+- **Shared context** Each task starts its own brief and role ledger; no raw model conversation carries between roof, seismic, shoring and solar. Earlier measurements only select pending IDs. Six-role handoffs and the fresh Reviewer context are unchanged.
+- **Storage and retention** Saved results, exports and trial evidence stay in the private WSL retry directory until operator cleanup. The dashboard mirror stores aggregate counts and pinned provenance only. Frozen original results, customer storage and per-task context lifetime are unchanged.
+- **Checks** The provenance-aware validator accepted Gemma 26/29 and Qwen 0/29, with full-cohort means withheld. Roof, seismic and shoring each have `measured=true`, `kind=ok`, score 0.000 in saved results. Solar's local environment was up; C: had about 72 GiB free. No paid calls or Kaggle submission occurred.
+
 ### 2026-12-29 Gate new Word outputs on real OOXML structure
 
 - **Agents** Atlas remains one runtime agent with Intake, General, Spreadsheet, Drawing, App and Reviewer roles. Intake records exact paths and criteria; specialists prepare the content; General coordinates issue; Reviewer checks saved evidence in a fresh conversation if the call budget permits. The separate local rubric judge is outside these roles. No runtime agent or call cap was added.

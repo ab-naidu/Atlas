@@ -156,6 +156,7 @@ Use [atlas.env.example](atlas.env.example) as a template for an external private
 For an interrupted local comparison, wait until the original evaluator and any grader replays have stopped. Preserve the original results and export before regrading. Compare every previously measured trial, grade and export row with its saved copy, including measured zeros. A failed judge must grade the original output again. Only unmeasured infrastructure failures can receive a new worker trial. The [study guide](research/README.md#local-study-at-729e278) explains how to combine the separate records. Keep the local worker and judge available through all retries and stop on conflicting evidence.
 
 - The [local study guide](research/README.md#local-study-at-729e278) records the four prepared conditions, model aliases, 29-task controls and recovery rules. For the deadline, the private local queue prioritizes two complete verified eight-call conditions: Gemma first, then Qwen. The four-call and baseline Gemma conditions remain prepared but deferred. The [separate fire memo diagnostic](research/evidence/729e278-memo.json) demonstrates why a local rubric score cannot confirm file integrity. Check the original export, the verifier copies and the final error before classifying a loss. Use a clean analysis checkout for reporting so the measured entry stays unchanged.
+- The private Windows disk guard reads C: free space each poll and checks the exact Linux queue PID, process group, session and command before signaling. A transient WSL probe failure now causes a bounded probe timeout and retry with a disk-space warning. If Linux cannot be reached, the guard does not signal an unverified process; an operator must stop the Docker work from Windows before disk is exhausted.
 
 - The [structured recovery test](research/evaluation-41836f9.md#follow-up-on-structured-recovery) used eight calls from one local model on the cooling task. It reached two preflight checks, passed neither and scored zero. Use the [offline draft checker](research/README.md#check-the-draft-offline) to list outstanding evidence. The [draft](research/writeup.md) describes one agent with six roles and identifies the public development commit separately from local measurements.
 
@@ -180,6 +181,14 @@ The offline test command assumes dependencies have been cached. For first-time s
 **Local grading recovery** — See [missing local rubric grades](research/serving.md#missing-local-rubric-grades) for handling malformed judge replies and tracking the effect of constrained decoding. The evaluation judge runs outside the six Atlas roles. This development helper is separate from the submitted harness.
 
 ## Activity log
+
+### 2026-12-29 Keep the local disk guard alive through probe failures
+
+- **Agents** The Atlas worker still has six runtime roles, and Gemma remains the separate local judge. The Windows disk guard runs outside the agent and does not add a role or affect the Gemma-to-Qwen handoff.
+- **Activities** The first two exact-PID guards exited when one WSL process probe failed during a Docker build. Updated the private guard to bound each probe to six seconds, log a transient failure and retry instead of exiting. It still checks the exact queue PID, process group, session and command before any interrupt. The active evaluation and scorer were not changed by this edit.
+- **Shared context** The guard reads only the queue process identity and Windows free-disk value. It passes no prompt, answer, grade or task memory between the worker, judge or conditions. An unavailable WSL probe never authorizes a process signal.
+- **Storage and retention** The private script and its short status logs remain under `local-runs/`; previously saved trials, grades, exports and replay snapshots stay in the same WSL run directory. No key or customer content is recorded. A continuously unavailable WSL service still requires an operator to stop Docker work before free space is exhausted.
+- **Checks** Windows PowerShell parsed the updated script. Test mode logged and survived one and two injected probe failures without signaling a process, and production mode rejected failure injection. A live fixture probe could not be completed while WSL was timing out under the build; the replacement guard stayed running and logged retries. No new grade is claimed.
 
 ### 2026-12-29 Restart the guarded two-model study
 

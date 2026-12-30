@@ -191,6 +191,14 @@ For the separate local comparison, a validated completed Gemma attempt can hand 
 
 ## Activity log
 
+### 2026-12-29 Prepare an isolated solar image diagnostic
+
+- **Agents** Atlas remains one task agent with six roles; Gemma and Qwen are separate local worker conditions, and Gemma is the local rubric judge. This preparation ran no agent or model.
+- **Activities** Diagnosed the two solar app startup failures as PostgreSQL 13 saved state paired with images that have PostgreSQL 17 binaries. Prepared a private helper to derive each pinned solar image with PostgreSQL 13 from the signed HTTPS package source, then stage only the two missing solar task definitions with changed image references after Qwen finishes. The helper requires an explicit execution flag and does not grade tasks.
+- **Shared context** The plan reads pinned task definitions and a source manifest. It changes no task brief, saved deliverable, rubric, role ledger or cross-task context. Any later solar run will be a separately labeled modified-image local diagnostic.
+- **Storage and retention** The private helper, six offline tests, two Dockerfiles and plan stay under `local-runs/study-729e278/solar-repair-prep` and adjacent private files. Plan SHA-256 is `5c9ca4abd0e2af0c84a5517c843d8742d6da9689ae7dd8cf1a94f7a2c5742aac`. Original pinned images and results remain untouched; future build requires 70 GiB free to start and a 45 GiB stop guard.
+- **Checks** Metadata-only prepare and verify passed against the audited copied-task manifest; six focused offline tests passed. No Docker build, image deletion, app healthcheck, task evaluation, model call, score change, paid call or Kaggle submission occurred. Binary smoke verification alone cannot prove the full solar app starts.
+
 ### 2026-12-29 Validate nine Qwen grades and inspect the positive deliverable
 
 - **Agents** The frozen Qwen worker still uses one agent with Intake, General, Spreadsheet, Drawing, App and Reviewer roles; Intake records requirements, General and specialists save evidence, and Reviewer checks it in a fresh view. Gemma remains the separate local rubric judge, outside these six roles. The earlier Gemma worker condition is unchanged.

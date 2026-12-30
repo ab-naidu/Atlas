@@ -25,7 +25,11 @@ def render(report):
     ready = report["status"] == "checked"
     title = "Checks complete" if ready else "Review on hold"
     accent = "#06665c" if ready else "#a33a15"
+    mode_notice = ("<p><strong>Local demo only. No approved project snapshot was supplied.</strong></p>"
+                   if report["approval_mode"] == "local_demo" else "")
     message = ("Verify source revisions, design criteria and assumptions before signing off." if ready else
+               "Keep this package on hold. Correct the flagged evidence and rerun the same plan."
+               if report["approval_mode"] == "local_demo" else
                "Keep this package on hold. Correct the flagged evidence and rerun the same approved plan.")
     items = []
     for number, r in enumerate(report["results"], 1):
@@ -59,7 +63,7 @@ ul{{list-style:none;padding:0}}li{{margin:12px 0}}code{{display:block;color:#426
 .advice{{white-space:pre-line}}footer{{font-size:14px;margin-top:38px;border-top:1px solid #b7cac4;padding-top:16px}}
 </style></head><body><main>
 <header><b>Atlas Caliper</b><small>Engineering review &nbsp; / &nbsp; {report["utc"]}</small></header>
-<h1>{title}</h1><strong>Human review required</strong><p>{message}</p>
+<h1>{title}</h1>{mode_notice}<strong>Human review required</strong><p>{message}</p>
 <h2>Evidence</h2>{''.join(items)}{advice}<h2>Input fingerprints</h2>
 <ul>{approval}<li>Check plan<code>{show(report.get('plan_sha256','Unavailable'))}</code></li>{files}</ul>
 <footer><span>Limited to the declared checks</span><span>Advisory model · {show(report['advisor'])}</span></footer>
@@ -112,6 +116,7 @@ def create_report(project, plan_path, output, *, request_advice=False, project_i
         require_digest(approved_digest)
     output.mkdir(mode=0o700, parents=True, exist_ok=False)
     report = {"schema": SCHEMA, "project_id": project_id,
+              "approval_mode": "approved_batch" if approved_digest is not None else "local_demo",
               "utc": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
               "status": "hold", "files": {}, "results": [], "stage": "Check plan",
               "human_review_required": True, "advisor": "off"}
@@ -209,12 +214,14 @@ def main(argv=None):
     fingerprint.add_argument("--project", type=Path, required=True)
     fingerprint.add_argument("--plan", type=Path, required=True)
     fingerprint.add_argument("--project-id", required=True)
-    run = sub.add_parser("review", help="check a read-only project and create a new private report directory")
+    run = sub.add_parser("review", help="check an approved project snapshot and create a private report directory")
     run.add_argument("--project", type=Path, required=True)
     run.add_argument("--plan", type=Path, required=True)
     run.add_argument("--out", type=Path, required=True)
     run.add_argument("--project-id", help="optional stable non-secret project ID for comparing revisions")
-    run.add_argument("--approved-digest", help="require a separately approved SHA-256 fingerprint and --project-id")
+    run.add_argument("--approved-digest", help="separately approved SHA-256 fingerprint; requires --project-id")
+    run.add_argument("--local-demo", action="store_true",
+                     help="explicit unapproved, offline review for trusted local samples only")
     run.add_argument("--advise", action="store_true", help="request optional advice via the approved HTTPS gateway")
     diff = sub.add_parser("compare", help="compare completed report files with the same project ID and plan")
     diff.add_argument("--before", type=Path, required=True, help="earlier report.json")
@@ -266,6 +273,12 @@ def main(argv=None):
                 digest = captured.digest
             print(digest)
             return 0
+        if args.local_demo:
+            if args.approved_digest is not None or args.advise:
+                parser.exit(2, "Local demo cannot use an approved digest or model advice.\n")
+        elif args.approved_digest is None:
+            parser.exit(2, "Batch review requires --project-id and --approved-digest. "
+                        "Use --local-demo only for trusted offline samples.\n")
         if args.approved_digest is not None:
             from deploy.approval import require_digest
             try:

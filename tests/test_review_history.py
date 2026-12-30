@@ -44,7 +44,7 @@ def test_cli_review_repair_cycle_discloses_only_aggregate_changes(sample, tmp_pa
         (project / "issued.csv").write_text(f"total_cm\n{saved}\n", encoding="utf-8")
         out = tmp_path / revision
         assert cli.main(["review", "--project", str(project), "--plan", str(plan), "--out", str(out),
-                         "--project-id", PROJECT]) == code
+                         "--project-id", PROJECT, "--local-demo"]) == code
         assert json.loads(capsys.readouterr().out) == {
             "status": status, "human_review_required": True, "advisor": "off"}
         report = out / "report.json"

@@ -56,11 +56,11 @@ docker run "${flags[@]}" --mount "type=bind,source=$WORK,target=/out" \
   atlas-caliper:review init /out/sample
 docker run "${flags[@]}" --mount "type=bind,source=$WORK/sample,target=/in,readonly" \
   --mount "type=bind,source=$WORK/reports,target=/out" atlas-caliper:review \
-  review --project /in/project --plan /in/policy/checks.json --out /out/first
+  review --project /in/project --plan /in/policy/checks.json --out /out/first --local-demo
 printf '%s\n' "$WORK/reports/first/report.html"
 ```
 
-Use a non-root shell on native Linux so the owner of the two mounted directories can write reports. The image default UID is 10001. On Windows, Docker Desktop can mount a private NTFS directory with its default user.
+Use a non-root shell on native Linux so the owner of the two mounted directories can write reports. The image default UID is 10001. On Windows, Docker Desktop can mount a private NTFS directory with its default user. This first review is an unapproved, offline sample. Its JSON has `approval_mode: local_demo` and its HTML says it is a local demo. Do not use this path for a customer batch.
 
 ## Verify a frozen batch image
 
@@ -88,7 +88,7 @@ python -m deploy fingerprint --project sample/project --plan sample/policy/check
 
 Keep that lowercase SHA-256 in a separately access-controlled approval record. The record needs its own identity, authorization and audit controls. A digest alone proves no person's identity. Never calculate a fresh expected value inside the job from the files being reviewed.
 
-To run the approved example, use `IMAGE` from the verified build and `WORK` and `flags` from the first Docker review. Supply `APPROVED_DIGEST` through the trusted job configuration. The example writes to a new output directory.
+The production batch `review` route refuses to start unless the operator supplies both `--project-id` and `--approved-digest`. It rejects `--local-demo` combined with a digest or model advice. The gate runs before project file reads and output creation. To run the approved example, use `IMAGE` from the verified build and `WORK` and `flags` from the first Docker review. Supply `APPROVED_DIGEST` through the trusted job configuration. The example writes to a new output directory.
 
 ```bash
 docker run "${flags[@]}" --pull never \
@@ -99,7 +99,7 @@ docker run "${flags[@]}" --pull never \
   --out /out/bound-review
 ```
 
-Bound review captures a temporary copy and checks the entire inventory before parsing project data or requesting advice. The fingerprint covers the case-sensitive ID, plan hash and file hashes keyed by relative path. The project may have 1–48 nonempty regular files, up to 16 MiB each and 64 MiB combined, eight nested directories and 128 total entries. The separate plan is limited to 64 KiB. Linked files and directories are rejected. Keep the mounts immutable and use a private output directory for each run.
+Bound review captures a temporary copy and checks the entire inventory before parsing project data or requesting advice. A completed or held bound report records `approval_mode: approved_batch`; verify its `approved_digest` against the independent approval record. The fingerprint covers the case-sensitive ID, plan hash and file hashes keyed by relative path. The project may have 1–48 nonempty regular files, up to 16 MiB each and 64 MiB combined, eight nested directories and 128 total entries. The separate plan is limited to 64 KiB. Linked files and directories are rejected. Keep the mounts immutable and use a private output directory for each run.
 
 Exit 0 means the declared checks passed and human review is still required. Exit 1 indicates a hold, including a changed input or plan. Exit 2 indicates a setup or publication error. Treat any other exit, timeout or missing `report.json` as an incomplete job. Atlas publishes HTML first and the complete JSON last. Before accepting results, match `approved_digest`, `approved_files` and the project ID against the approval record. Recover by retrying the trusted image and original approved snapshot into a new directory. Preserve the failed run under the operator's retention policy.
 
@@ -113,7 +113,7 @@ uv pip install --python .venv-customer/Scripts/python.exe --require-hashes -r de
 $Python = ".\.venv-customer\Scripts\python.exe"
 $Work = Join-Path $HOME "Atlas-Caliper-demo"
 & $Python -m deploy init $Work
-& $Python -m deploy review --project "$Work/project" --plan "$Work/policy/checks.json" --out "$Work/first"
+& $Python -m deploy review --project "$Work/project" --plan "$Work/policy/checks.json" --out "$Work/first" --local-demo
 ```
 
 Open `first/report.html` in a browser. The sample has four lengths of 2.5 metres and a saved total of 1,000 cm. The expected status is **Checks complete**. In a disposable copy, change the saved total to 10 and rerun with a fresh output path. The result should be **Review on hold** with a −990 cm difference. Emptying the data row must also hold the package.

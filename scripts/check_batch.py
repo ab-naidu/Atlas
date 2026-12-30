@@ -64,6 +64,10 @@ def check(image, root):
     approved = run("fingerprint", ["fingerprint", *source, tag], flags=[*owner, *input_mount])
     require(approved == fingerprint(project, plan, tag), "Unexpected example fingerprint")
     cases.append("independent_fingerprint")
+    run("unapproved_rejected", ["review", *source, tag, "--out", "/out/unapproved"],
+        flags=[*owner, *input_mount, *output_mount], code=2)
+    require(not (outputs / "unapproved").exists(), "Unapproved review created output")
+    cases.append("unapproved_rejected")
 
     def review(label, digest, *, status="hold", project_id=tag, reason="Snapshot approval", advice=False):
         before = fingerprint(project, plan, project_id)
@@ -76,7 +80,8 @@ def check(image, root):
         folder = outputs / label
         require({f.name for f in folder.iterdir()} == {"report.json", "report.html"}, "Incomplete publication")
         r = json.loads((folder / "report.json").read_bytes())
-        require(r["human_review_required"] is True and r["status"] == json.loads(stdout)["status"] == status,
+        require(r["human_review_required"] is True and r["approval_mode"] == "approved_batch"
+                and r["status"] == json.loads(stdout)["status"] == status,
                 "Incorrect or inconsistent decision")
         require("Human review required" in (folder / "report.html").read_text(), "Review notice missing")
         if reason:

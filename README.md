@@ -62,10 +62,10 @@ Use Python 3.12 and uv from the repository root. These commands check the synthe
 
 ```sh
 uv run --python 3.12 --with-requirements deploy/requirements.lock python -m deploy init local-runs/sample
-uv run --python 3.12 --with-requirements deploy/requirements.lock python -m deploy review --project local-runs/sample/project --plan local-runs/sample/policy/checks.json --out local-runs/review-01
+uv run --python 3.12 --with-requirements deploy/requirements.lock python -m deploy review --project local-runs/sample/project --plan local-runs/sample/policy/checks.json --out local-runs/review-01 --local-demo
 ```
 
-Open `local-runs/review-01/report.html`. The sample checks whether four 2.5 metre segments total 1,000 cm. Replace the saved result in your copy of `issued.csv` with 10, then repeat the second command with `--out local-runs/review-02`. The review should show a −990 cm difference and exit 1. Human approval remains necessary for every job.
+Open `local-runs/review-01/report.html`. The sample checks whether four 2.5 metre segments total 1,000 cm. Replace the saved result in your copy of `issued.csv` with 10, then repeat the second command with `--out local-runs/review-02`. The review should show a −990 cm difference and exit 1. `--local-demo` marks the report as unapproved and keeps advice off. For a customer batch, `review` requires a separate approved snapshot digest and project ID; a checked result still requires human sign-off.
 
 The customer image includes a table and quantity verifier and an optional, tightly scoped checklist assistant. Use the [isolated Docker instructions](deploy/README.md) for staging. Keep the competition server away from production networks and project credentials. It has a shell and app-write access inside its task environment.
 

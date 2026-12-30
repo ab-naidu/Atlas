@@ -88,12 +88,43 @@ def test_bound_review_reads_only_captured_bytes_and_cleans_up(sample, tmp_path, 
         "status": "checked", "human_review_required": True, "advisor": "enabled"}
     report = json.loads((out / "report.json").read_bytes())
     assert report["approved_digest"] == digest and report["approved_files"] == 3
+    assert report["approval_mode"] == "approved_batch"
     assert digest in (out / "report.html").read_text(encoding="utf-8")
     assert report["plan_sha256"] == sha256(plan_bytes).hexdigest()
     assert set(report["files"]) == {"issued.csv", "survey.csv"}
     assert report["files"]["issued.csv"] == sha256(issued).hexdigest()
     assert len(private) == 1 and not private[0].exists()
     assert len(advice) == 1 and digest not in str(advice) and "notes.txt" not in str(advice)
+
+
+def test_review_requires_independent_approval_before_any_report_or_file_read(sample, tmp_path, capsys,
+                                                                              monkeypatch):
+    monkeypatch.setattr(cli, "read_plan", blocked)
+    monkeypatch.setattr(cli, "verify", blocked)
+    output = tmp_path / "unapproved"
+    with pytest.raises(SystemExit) as error:
+        cli.main(["review", *flags(*sample), "--out", str(output)])
+    assert error.value.code == 2 and not output.exists()
+    captured = capsys.readouterr()
+    assert captured.out == "" and "--approved-digest" in captured.err
+
+
+def test_explicit_local_demo_is_marked_and_never_requests_advice(sample, tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(advisor, "advise", blocked)
+    output = tmp_path / "demo"
+    assert cli.main(["review", *flags(*sample), "--out", str(output), "--local-demo"]) == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "checked"
+    report = json.loads((output / "report.json").read_text(encoding="utf-8"))
+    assert report["approval_mode"] == "local_demo" and "approved_digest" not in report
+    assert "Local demo only" in (output / "report.html").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("extra", [["--advise"], ["--approved-digest", "0" * 64]])
+def test_local_demo_cannot_be_confused_with_approved_or_advised_review(sample, tmp_path, extra):
+    output = tmp_path / "unused"
+    with pytest.raises(SystemExit) as error:
+        cli.main(["review", *flags(*sample), "--out", str(output), "--local-demo", *extra])
+    assert error.value.code == 2 and not output.exists()
 
 
 @pytest.mark.parametrize("change", ["missing", "extra", "renamed", "modified", "plan", "missing plan", "project ID"])

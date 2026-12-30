@@ -181,7 +181,17 @@ The offline test command assumes dependencies have been cached. For first-time s
 
 **Local grading recovery** — See [missing local rubric grades](research/serving.md#missing-local-rubric-grades) for handling malformed judge replies and tracking the effect of constrained decoding. The evaluation judge runs outside the six Atlas roles. This development helper is separate from the submitted harness.
 
+**Local disk-bound grading** — The [private prebuilt image workflow](research/serving.md#disk-bound-local-image-reuse) prepares a separate copied task directory and manifest for a local-only evaluation condition. It binds each eligible task to the pinned image digest, checks all copied files against the cached dataset and leaves the official kit, original run and competition agent unchanged. The operator verifies the manifest and performs a one-task control before using `--tasks-dir`. This workflow is not a customer onboarding step or an unmodified competition measurement.
+
 ## Activity log
+
+### 2026-12-29 Prepare a separate local prebuilt-image condition
+
+- **Agents** Atlas remains one worker with six roles. Intake records the brief; Drawing reads design files; Spreadsheet maps sheets and units; App uses available project tools; General engineering calculates and assembles work; Reviewer checks saved evidence in a fresh request. Gemma is a separate local rubric judge. No runtime role or call budget changed.
+- **Activities** Added a local-only helper to prepare a copied task directory with one pinned Docker image digest reference per eligible task. It can select the four failed Gemma judge gradings or all 29 tasks. Added a private manifest, strict offline comparison and an operator control procedure. The `repo@sha256` alias is proven on this local Docker daemon, not as a portable registry digest. The helper never starts evaluation or changes the official kit, cached dataset or scored run.
+- **Shared context** Role handoffs are unchanged: the per-task ledger and bounded observations pass between roles in RAM and task files; Reviewer receives a fresh packet of brief, checks and claims. The local judge reads captured deliverables outside Atlas. The override passes no model conversation or score between tasks, and existing task context still ends with each session.
+- **Storage and retention** The four copied pinned task folders and digest-only manifest remain in the private WSL study directory until operator cleanup. Original worker files, fifteen saved grades, dataset cache, kit, Docker images, key locations and customer storage remain unchanged. No raw prompt, answer, deliverable or key enters the repository.
+- **Checks** The helper prepared and verified four copied tasks against every original file except the single TOML insertion, checked each environment hash against its image tag, inspected local digest aliases and linux/amd64 image IDs, and matched each original staged verifier's `FROM` line. Two offline tests detected a changed copied file, image ID and extra TOML change. Docker Compose created one stopped fire-test control container with `--no-build --pull never`; its image ID matched the manifest, then its exact project container and network were removed. Python compilation passed. No model, grader or new score ran; the prebuilt condition remains separate from the fifteen measured local grades.
 
 ### 2026-12-29 Resume with the constrained local judge
 

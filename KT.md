@@ -181,6 +181,14 @@ The offline test command assumes dependencies have been cached. For first-time s
 
 ## Activity log
 
+### 2026-12-29 Resume the local study with disk and model guards
+
+- **Agents** The frozen study still evaluates one Atlas agent with six roles. Gemma 3 4B is the separate local judge. A dormant bridge waits to switch the single laptop GPU to the Qwen worker only after the three Gemma conditions finish; it adds no Atlas role.
+- **Activities** Stopped Docker Desktop and WSL after checking for active jobs, then compacted Docker's detached data disk with Administrator DiskPart. Restarted Docker and local model relays. Updated the private recovery helper to distinguish two disk-interrupted regrades from completed judge attempts, preserving their snapshots. Resumed the official local regrade under a disk-space guard. The Qwen watcher now starts its WSL relay after binding the Windows bridge and cleans up its own relay on exit.
+- **Shared context** The original condition commits, task cohort, saved outputs and valid grades remain fixed. The regrade uses the same files, and each retry selects only unmeasured tasks. Model relays forward authenticated local requests without adding task memory. The Qwen bridge activates only for its fresh request ticket.
+- **Storage and retention** Docker's VHDX shrank from 227.56 to 162.10 GiB, returning C: to 119.81 GiB free before restart. All 18 pinned study images and existing results were retained. Private snapshots, logs, relays and the exact-PID watchdog remain under `local-runs/`; no prompt text is logged by the relays.
+- **Checks** DiskPart exited successfully, Docker retained the required images, and the cached study check still reported fifteen grades. The recovery guard passed eight synthetic checks and confirmed both interrupted snapshots matched current results and exports byte for byte. The official first task build completed and the next began. No new grade or two-model comparison was claimed at this checkpoint. The Qwen handoff passed local dummy endpoint and unauthorized-request tests without model inference.
+
 ### 2026-12-29 Pause the local study after Docker disk growth
 
 - **Agents** The frozen Gemma condition still uses one Atlas agent with six roles. Its separate local judge has fifteen saved grades. No worker role or model was changed.

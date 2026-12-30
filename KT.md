@@ -189,6 +189,14 @@ The offline test command assumes dependencies have been cached. For first-time s
 
 ## Activity log
 
+### 2026-12-29 Record solar startup as unmeasured
+
+- **Agents** The frozen Gemma run still uses one Atlas worker with Intake, General, Spreadsheet, Drawing, App and Reviewer roles, plus a separate local rubric judge. Intake and the specialists would process the solar brief after environment readiness; the worker never started for this trial. Qwen has not started.
+- **Activities** The solar supplemental app did not reach its startup healthcheck within the pinned grace period and retries. Harbor ended the trial with `HealthcheckError` and advanced to solar witness. The saved solar row is unmeasured; the validated Gemma count remains twenty-six of twenty-nine.
+- **Shared context** No solar worker ledger or Reviewer handoff was produced because environment setup failed. Solar witness starts a separate task; no raw model conversation transfers between tasks. Earlier measurements only determine pending IDs. Existing six-role handoff behavior is unchanged.
+- **Storage and retention** The healthcheck log and unmeasured result remain private in the WSL retry directory until operator cleanup. The local dashboard retains only aggregate counts and pinned provenance. Frozen original outputs, customer storage and per-task context lifetime are unchanged.
+- **Checks** The pinned task gives a 600-second start period, five-second polling and 24 consecutive post-grace retries. The Harbor log recorded failed checks, no readiness sentinel and `HealthcheckError`; saved `results.json` has `measured=false`, `kind=evaluator` for solar. C: stayed near 72 GiB. No zero was substituted, no paid call and no Kaggle submission occurred.
+
 ### 2026-12-29 Let App recovery continue after task-tool discovery
 
 - **Agents** Atlas remains one worker with Intake, General, Spreadsheet, Drawing, App and Reviewer roles. Intake records requirements; App discovers and calls task MCP tools; General coordinates deliverables; Reviewer checks saved work in a fresh context. Spreadsheet and Drawing keep their prior file work. The separate local rubric judge is unchanged.

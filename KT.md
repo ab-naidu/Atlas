@@ -181,6 +181,14 @@ The offline test command assumes dependencies have been cached. For first-time s
 
 ## Activity log
 
+### 2026-12-29 Pause the local study after Docker disk growth
+
+- **Agents** The frozen Gemma condition still uses one Atlas agent with six roles. Its separate local judge has fifteen saved grades. No worker role or model was changed.
+- **Activities** Recovered Docker Desktop and tested temporary authenticated Windows-to-WSL model relays. The official regrade invoked Harbor's Docker build, so the queue was stopped before Windows free space fell below its guard. Removed 36 cache records from that interrupted Atlas build and three completed Atlas pilot images. The four-condition study remains paused for more C: space.
+- **Shared context** The recovery script keeps the original condition clone, saved deliverables and measured grades. Relays only forward local model requests. No task content is carried into another task or a paid service.
+- **Storage and retention** Private relay scripts, process logs and disk-guard records stay under `local-runs/`. The 18 images required by pending tasks, unrelated Docker containers and volumes, and original trial results remain. Docker's virtual disk retained its temporary expansion after cleanup.
+- **Checks** Docker and the local model passed readiness checks. The disk guard passed a synthetic stop test. The actual interruption targeted only the Atlas process group. The cleanup verified exact cache and image IDs. Fifteen of 116 planned task results remain graded, and C: has about 27 GiB free. No new score or full-study comparison is claimed.
+
 ### 2026-12-29 Sync the checkpoint to the Kaggle draft
 
 - **Agents** Atlas remains one agent with six roles. The evaluator judge is separate. No new runtime agent or role was added.

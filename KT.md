@@ -191,6 +191,14 @@ For the separate local comparison, a validated completed Gemma attempt can hand 
 
 ## Activity log
 
+### 2026-12-29 Prepare reproducible development figures
+
+- **Agents** Atlas remains one worker with Intake, General, Spreadsheet, Drawing, App and Reviewer roles; Gemma is the separate local rubric judge and Qwen is the second worker condition. The plotting script is an offline analysis helper, not another runtime agent.
+- **Activities** Built a private extractor and plotting workflow for score versus worker calls, score versus worker tokens, and a 29-task Gemma outcome breakdown. The current preview uses validated Gemma 27/29 evidence and marks Qwen pending. It keeps the two solar startup failures unmeasured and separates positive rubric grades with invalid Word structure from unassessed formats. Existing architecture art already shows one agent with six roles and remains the architecture figure.
+- **Shared context** The extractor reads saved result and export rows, pinned study metadata, task telemetry and the offline artifact audit. It does not read live Qwen rows before its completed-run marker or feed plot data into either worker. Task ledgers, fresh Reviewer context and model handoffs are unchanged.
+- **Storage and retention** The generator, data JSON, PNG/SVG previews, tests and rerun instructions remain in the ignored private local-runs research directory until final review. The data file contains task IDs, validated scores, compute counts and hashes, with no raw model replies or keys. Frozen results, customer storage and per-task context lifetime are unchanged.
+- **Checks** Three focused figure tests passed. The preview visibly labels modified local task staging, Gemma as local judge, 27/29 measured Gemma, Qwen pending, and the absence of a 29-task mean. The outcome chart counts each of the twenty-nine tasks once and draws the two missing solar grades separately from zeros. Final Qwen data, public provenance and Kaggle gallery updates remain pending; no paid call or Kaggle submission occurred.
+
 ### 2026-12-29 Prepare a candid Kaggle working writeup
 
 - **Agents** Atlas remains one runtime agent with Intake, General, Spreadsheet, Drawing, App and Reviewer roles. The local Gemma rubric judge is separate from those roles, and Qwen is a second worker condition. This documentation step adds no runtime agent.

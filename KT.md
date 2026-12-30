@@ -191,6 +191,14 @@ For the separate local comparison, a validated completed Gemma attempt can hand 
 
 ## Activity log
 
+### 2026-12-30 Preserve the failed Qwen backfeed replay
+
+- **Agents** The replay used the saved Qwen task output and the Gemma rubric judge; Atlas's six role runtime did not run again.
+- **Activities** Completed the bounded three-pass judge replay after loading Gemma with the required alias and local adapter. The replay reached all three backfeed attempts, then the provenance reader rejected the regrade because its evidence path did not match the original saved row.
+- **Shared context** No new worker turn or cross-task context was introduced. The original task evidence, role ledger and nine measured Qwen rows remain the source of truth; the rejected regrade is separate.
+- **Storage and retention** The original `results.json` still contains nine measured Qwen rows. Regrade logs and marker remain beside the private Qwen run for audit; no task input, Docker image, model key or customer content was deleted.
+- **Checks** The regrade marker records exit code 1 and the strict reader reported `Result/export evidence path mismatch: backfeed-energization-reply`. The original result count was independently confirmed as 9/29. No new score is merged, no paid call was made and Kaggle remains an unsubmitted draft.
+
 ### 2026-12-30 Resume the saved Qwen judge replay
 
 - **Agents** Atlas remains one runtime agent with six roles. This recovery uses the existing Qwen worker output and the Gemma local judge; it does not rerun the worker or create another role agent.

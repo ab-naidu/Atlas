@@ -185,6 +185,14 @@ The offline test command assumes dependencies have been cached. For first-time s
 
 ## Activity log
 
+### 2026-12-29 Validate the pre-application checkpoint
+
+- **Agents** One Atlas worker still uses Intake, General, Spreadsheet, Drawing, App and Reviewer roles; Gemma supplies the local worker and separate rubric judge. Qwen has not started. Intake records the brief, specialists and General prepare evidence, and Reviewer checks saved work in a fresh view.
+- **Activities** The ten-task Gemma retry saved a 0.025641 rubric grade for pre-application capacity response and advanced to roof deck. The validated local count is twenty-three of twenty-nine Gemma tasks, with six pending.
+- **Shared context** Each task uses a separate brief, role ledger and saved outputs; no raw model conversation passes to roof deck. The earlier measurements only determine which task IDs remain. Six-role handoffs and fresh Reviewer context are unchanged.
+- **Storage and retention** The new checkpoint, export and captured evidence stay privately under the WSL retry directory until operator cleanup. The local dashboard mirror holds aggregate counts and pinned revisions. Frozen original results, customer storage and task-context retention are unchanged.
+- **Checks** The provenance-aware validator accepted Gemma 23/29 and Qwen 0/29, with no full-cohort means. Pre-application is `measured=true`, `kind=ok`, score 0.025641. Its deliverable format has not yet been audited, so this score is rubric evidence only. C: remained near 72 GiB; no paid call or Kaggle submission occurred.
+
 ### 2026-12-29 Audit submitted document structure separately from rubric grades
 
 - **Agents** Atlas remains one worker with six roles: Intake, General, Spreadsheet, Drawing, App and Reviewer. Gemma is the separate local rubric judge for the current frozen worker condition; Qwen has not started. The audit is an offline Python check, not another runtime agent.

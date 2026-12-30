@@ -155,7 +155,7 @@ Use [atlas.env.example](atlas.env.example) as a template for an external private
 
 For an interrupted local comparison, wait until the original evaluator and any grader replays have stopped. Preserve the original results and export before regrading. Compare every previously measured trial, grade and export row with its saved copy, including measured zeros. A failed judge must grade the original output again. Only unmeasured infrastructure failures can receive a new worker trial. The [study guide](research/README.md#local-study-at-729e278) explains how to combine the separate records. Keep the local worker and judge available through all retries and stop on conflicting evidence.
 
-- The [local study guide](research/README.md#local-study-at-729e278) records the four conditions, model aliases, 29-task controls and recovery rules. The [separate fire memo diagnostic](research/evidence/729e278-memo.json) demonstrates why a local rubric score cannot confirm file integrity. Check the original export, the verifier copies and the final error before classifying a loss. Use a clean analysis checkout for reporting so the measured entry stays unchanged.
+- The [local study guide](research/README.md#local-study-at-729e278) records the four prepared conditions, model aliases, 29-task controls and recovery rules. For the deadline, the private local queue prioritizes two complete verified eight-call conditions: Gemma first, then Qwen. The four-call and baseline Gemma conditions remain prepared but deferred. The [separate fire memo diagnostic](research/evidence/729e278-memo.json) demonstrates why a local rubric score cannot confirm file integrity. Check the original export, the verifier copies and the final error before classifying a loss. Use a clean analysis checkout for reporting so the measured entry stays unchanged.
 
 - The [structured recovery test](research/evaluation-41836f9.md#follow-up-on-structured-recovery) used eight calls from one local model on the cooling task. It reached two preflight checks, passed neither and scored zero. Use the [offline draft checker](research/README.md#check-the-draft-offline) to list outstanding evidence. The [draft](research/writeup.md) describes one agent with six roles and identifies the public development commit separately from local measurements.
 
@@ -180,6 +180,22 @@ The offline test command assumes dependencies have been cached. For first-time s
 **Local grading recovery** — See [missing local rubric grades](research/serving.md#missing-local-rubric-grades) for handling malformed judge replies and tracking the effect of constrained decoding. The evaluation judge runs outside the six Atlas roles. This development helper is separate from the submitted harness.
 
 ## Activity log
+
+### 2026-12-29 Guard the fourth local judge replay
+
+- **Agents** The study still uses one Atlas worker with six roles and a separate Gemma 3 4B local judge. The recovery guard runs outside those roles; it does not add an agent or alter the planned Gemma and Qwen workers.
+- **Activities** Inspected the official third replay after the two-run priority change. The emergency-spillway Docker verifier build failed when package-host DNS failed, and the fire-solve verifier was interrupted during a coordinated queue stop. Extended the private replay guard to permit one fourth attempt only when all three earlier replays were interrupted with untouched scored files. The official evaluator and worker harness remain unchanged.
+- **Shared context** A replay reopens the original saved deliverables for the separate judge; it does not rerun the worker. The guard compares the original result and export bytes with each pre-replay snapshot and reads only interruption markers. No task memory or grade is transferred to another task.
+- **Storage and retention** The scored `results.json` and `export.json`, three snapshots and replay logs remain in the private local run directory. The new guard and its synthetic tests are private under `local-runs/`. Existing Docker images, model settings and key storage are unchanged.
+- **Checks** Thirteen synthetic guard tests passed. Read-only preflight found three interruption snapshots, no completed replay marker and byte-identical saved results and export, so the next attempt is four. The dashboard still has fifteen measured results; no new grade or two-model comparison is claimed.
+
+### 2026-12-29 Prioritize the two-model development comparison
+
+- **Agents** Atlas still has one agent with six runtime roles. Gemma 3 4B remains the separate local rubric judge. Qwen3 4B Instruct is the second worker, selected only after Gemma's 29 verified eight-call tasks are measured; the model bridge is not an Atlas role.
+- **Activities** The private recovery queue and dashboard now target Gemma verified eight calls and Qwen verified eight calls on the same 29 tasks. The prepared Gemma four-call and baseline eight-call conditions are deferred to protect the deadline; the two-run result cannot establish a verification ablation or call-budget scaling. The model handoff guard requires the Gemma condition to finish before Qwen starts. The public harness and frozen condition commits are unchanged.
+- **Shared context** Each condition still uses the same pinned task cohort, source revision, kit, dataset and separate local judge. Trials, grades and output files are not copied between workers. The bridge passes only a fresh request ticket and local model traffic; task memory stays within each task.
+- **Storage and retention** Existing graded results, exports, replay snapshots and all four condition directories remain private and intact. The dashboard and bridge ticket files remain under `local-runs/` until operator cleanup. No new key, external service or prompt log was introduced.
+- **Checks** The queue change was checked offline for the two-condition order, dashboard count and model-handoff eligibility. No new competition score is claimed; the live queue must restart at a safe boundary to load this change.
 
 ### 2026-12-29 Resume the local study with disk and model guards
 

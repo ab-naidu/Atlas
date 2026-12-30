@@ -181,6 +181,14 @@ The offline test command assumes dependencies have been cached. For first-time s
 
 ## Activity log
 
+### 2026-12-29 Restart the guarded two-model study
+
+- **Agents** Atlas still runs one worker with six roles. Gemma 3 4B is the local judge for both planned workers; the separate Qwen bridge waits for the Gemma condition to finish and is not an Atlas role.
+- **Activities** With the evaluation stopped and no task containers running, compacted Docker's detached WSL data disk again. A Docker Desktop startup race left its engine unavailable; used Docker's supported forced stop, terminated only its own WSL distribution, and started the engine cleanly. Restored the Ubuntu loopback relay, verified BuildKit access to the package host that had failed, and resumed the two-condition queue with the fourth judge replay guard.
+- **Shared context** The frozen source, kit, dataset, task cohort, saved worker trials and first fifteen grades remain the same. The judge replay reads the original deliverables; the model relay carries local requests without adding task memory. No paid inference was enabled.
+- **Storage and retention** The second offline compaction reduced Docker's VHDX from 173.54 to 163.72 GiB, leaving about 118 GiB free on C: before the resumed build. All required study images and prior score files were retained. The private queue, logs, model bridge and exact-PID disk watchdog remain under `local-runs/`.
+- **Checks** Docker Desktop 29.2.1 and the local model preflight responded. A fresh BuildKit HEAD request to the previously failing wheel host returned HTTP 200 without downloading the wheel. The retry-aware dashboard showed fifteen of fifty-eight grades when queue PID 812 resumed; Windows watchdog PID 52864 verified its exact process identity. The fourth replay is running, so no new grade or full comparison is claimed.
+
 ### 2026-12-29 Guard the fourth local judge replay
 
 - **Agents** The study still uses one Atlas worker with six roles and a separate Gemma 3 4B local judge. The recovery guard runs outside those roles; it does not add an agent or alter the planned Gemma and Qwen workers.

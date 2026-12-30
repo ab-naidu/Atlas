@@ -191,6 +191,14 @@ For the separate local comparison, a validated completed Gemma attempt can hand 
 
 ## Activity log
 
+### 2026-12-29 Validate nine Qwen grades and inspect the positive deliverable
+
+- **Agents** The frozen Qwen worker still uses one agent with Intake, General, Spreadsheet, Drawing, App and Reviewer roles; Intake records requirements, General and specialists save evidence, and Reviewer checks it in a fresh view. Gemma remains the separate local rubric judge, outside these six roles. The earlier Gemma worker condition is unchanged.
+- **Activities** Qwen has nine measured tasks: eight zeros and an emergency spillway rubric score of 1.000. Backfeed is still unmeasured after the oversized judge input. The emergency output was created by the frozen worker's direct verified `write_file` action at a `.docx` path; a separate structural audit found it was plain text, not a Word ZIP package. The later guarded Word writer would intercept that action, but it has not been evaluated in this frozen run. Fill compaction is active. The score and file-format finding remain separate.
+- **Shared context** Each task begins with its own brief and task ledger. Within a task, saved specialist evidence passes to General and the fresh Reviewer; the judge receives only that task's staged candidate and rubric. No raw model conversation or file content crosses tasks or models. Existing role handoffs are unchanged.
+- **Storage and retention** The nine scores, missing backfeed row, captured emergency file and minimal-format audit remain in private local study storage until operator cleanup. The dashboard holds only validated aggregate counts and pinned provenance. Frozen original results, customer storage and task-context lifetime are unchanged.
+- **Checks** The provenance-aware status validated Qwen nine of twenty-nine and Gemma twenty-seven of twenty-nine with null full means, then refreshed the dashboard. The official emergency verifier saved 1.000; a separate minimal OOXML check returned `not_zip` for its one captured `.docx` (zero structurally valid of one). Engineers estimate and EOR review saved measured zeros. The later writer's code path was inspected without claiming a new score. C: remained above the 45 GiB guard. This is modified local staging, not an unmodified competition score; no paid call or Kaggle submission occurred.
+
 ### 2026-12-29 Clarify the two-model local study and Docker storage
 
 - **Agents** Atlas remains one task agent with six routed roles. Gemma 3 4B and Qwen3 4B Instruct are separate local workers; Gemma is the local rubric judge for both conditions.

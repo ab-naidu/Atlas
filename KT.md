@@ -182,6 +182,14 @@ The offline test command assumes dependencies have been cached. For first-time s
 
 ## Activity log
 
+### 2026-12-29 Bound the disk guard output read
+
+- **Agents** Atlas remains one worker with six runtime roles and a separate local Gemma judge. The Windows disk guard is operational support, not another Atlas role.
+- **Activities** A replacement guard survived transient WSL probe failures but later waited for stdout EOF after a WSL launcher exited. The private guard now reads one JSON line asynchronously with a 750 ms bound. Replaced only the stalled guard process while the official evaluation continued.
+- **Shared context** The guard reads the exact Linux queue identity and Windows free space. It sends no prompt, answer, grade or task memory across roles or conditions. A missing or mismatched identity never authorizes a signal.
+- **Storage and retention** The private script and short logs remain under `local-runs/`. Original worker trials, fifteen saved grades, exports and regrade snapshots remain unchanged.
+- **Checks** PowerShell syntax and injected probe-failure tests passed. A Windows child kept stdout open for four seconds after its parent exited; the bounded read returned in 955 ms. The replacement guard was alive at the 15-of-58 checkpoint; a live WSL fixture test was unavailable during the Docker build.
+
 ### 2026-12-29 Keep the local disk guard alive through probe failures
 
 - **Agents** The Atlas worker still has six runtime roles, and Gemma remains the separate local judge. The Windows disk guard runs outside the agent and does not add a role or affect the Gemma-to-Qwen handoff.

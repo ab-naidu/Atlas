@@ -155,7 +155,7 @@ def _choice(values):
     return {"type": "string", "enum": list(values)}
 
 
-def turn_contract(intake, servers):
+def turn_contract(intake, servers, known_app_tools=None):
     """Narrow first read or one recovery action. Ordinary workers keep the complete protocol."""
     servers = list(dict.fromkeys(s for s in servers if isinstance(s, str) and s.strip()))
     text = {"type": "string"}
@@ -167,6 +167,17 @@ def turn_contract(intake, servers):
     if servers:
         actions.append(_closed(tool=_choice(["app_find"]), server=_choice(servers)))
     if not intake:
+        # A recovery turn may make progress after app discovery. Keep both the
+        # server and tool name pinned to the catalog already returned by the
+        # task's MCP server. Encode arbitrary app arguments as a bounded JSON
+        # string because strict provider schemas cannot describe every app.
+        for server in servers:
+            names = list(dict.fromkeys(name for name in (known_app_tools or {}).get(server, ())
+                                       if isinstance(name, str) and name.strip()
+                                       and len(name) <= 200 and "\x00" not in name))[:80]
+            if names:
+                actions.append(_closed(tool=_choice(["app_call"]), server=_choice([server]),
+                                       name=_choice(names), arguments=text))
         actions.extend([_closed(tool=_choice(["write"]), path=text, text=text),
                         _closed(tool=_choice(["finish"]), summary=text)])
     fields = {}
@@ -227,6 +238,11 @@ def constrained_turn(reply, contract):
             if action.keys() == props.keys() and all(
                     isinstance(value, str) and value.strip() and "\x00" not in value
                     and ("enum" not in props[k] or value in props[k]["enum"]) for k, value in action.items()):
+                if action.get("tool") == "app_call":
+                    encoded = action["arguments"]
+                    if len(encoded) > 4096:
+                        raise ValueError("Recovery app arguments are too long.")
+                    action["arguments"] = object_reply(encoded, strict=True)
                 return turn
     raise ValueError("Use one allowed tool with its exact nonempty string fields.")
 
@@ -717,12 +733,18 @@ computed results with Python. A blank summary continues work. Request review onl
                            "Begin with an import. Use Python calls such as Path(...).read_text() rather "
                            "than descriptions of what should happen. Do not repeat rejected source.")
         elif contract:
+            app_call_ready = any(
+                option["properties"]["tool"]["enum"] == ["app_call"]
+                for option in contract["json_schema"]["schema"]["properties"]["actions"]["items"]["anyOf"])
+            app_recovery = ("app_find (server), app_call (a discovered server and tool name, "
+                            "with arguments as a JSON object encoded in a string)"
+                            if app_call_ready else "app_find (server) for a listed task app")
             messages[0]["content"] = WORKER_CONTEXT + f"""
 
 Current role: {self.role}. {focus}
 Recover from an invalid turn with one JSON object containing only actions, an array of exactly
 one action. Use inspect (path and operation), exec (command), write (path and complete text),
-app_find (server) or finish (summary). Use read_text for CSV and text. Only finish with a saved
+{app_recovery}, or finish (summary). Use read_text for CSV and text. Only finish with a saved
 deliverable or an explicit account of the shortfall. Keep earlier observations and work intact."""
             report += "\nRecover with one action only. No code fences, extra fields or commentary."
         elif self.format_streak >= 2:
@@ -1078,7 +1100,8 @@ deliverable or an explicit account of the shortfall. Keep earlier observations a
                                                         "Budget exhausted. Check the saved files for gaps."})
                         elif structured and (self.role == "intake" or self.format_streak):
                             contract = turn_contract(self.role == "intake",
-                                                     [s.get("name") for s in self.session.mcp_servers])
+                                                     [s.get("name") for s in self.session.mcp_servers],
+                                                     self.tools.schemas if self.role == "app" else None)
                             reply = await self.model.ask(self.messages(contract), response_format=contract)
                             turn = constrained_turn(reply, contract)
                         else:

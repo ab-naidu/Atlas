@@ -16,6 +16,7 @@ import httpx
 from archive_destination import find_destination
 from archive_intake import extract_package
 from brief_intake import extract_brief, requested_table_path
+from docx_output import write_new_docx
 from energy_balance import derive_balance
 from energy_intake import derive_scenario, needs_energy_review
 from engineering_tools import EngineeringTools
@@ -46,6 +47,9 @@ best feasible version, then try alternatives if time allows. Derive budgets, qua
 with task-container tools. Save each deliverable early at its requested location. Recheck risky
 interfaces, unit conversions and representative cases from independent inputs. Never invent a
 criterion, code citation or validation result. Clearly state uncertainty where sources are incomplete.
+For a new Word output explicitly named by an absolute path in the brief, a write action containing
+plain text creates a valid basic DOCX. It cannot overwrite an existing file or add tables and images.
+Edit existing Word files with task-side document tools that preserve their content.
 For multi-file tasks, read the governing memo and its appendices first. Preserve an exact extract
 of the required table layouts, identifiers, units and hard constraints in your task-side working notes.
 Generate a runnable script in incremental pieces. Aim to build a complete valid first package by
@@ -763,7 +767,14 @@ deliverable or an explicit account of the shortfall. Keep earlier observations a
         if not isinstance(action, dict):
             return {"error": "Each action must be an object."}, None
         try:
-            result = await self.tools.run(action, reviewing=reviewing)
+            if (self.tools.verified and action.get("tool") == "write"
+                    and str(action.get("path", "")).lower().endswith(".docx")):
+                if reviewing or action.get("append"):
+                    raise ValueError("Word output rendering cannot append or run during review.")
+                result = await write_new_docx(self.session, action["path"],
+                                              action["text"], self.outputs)
+            else:
+                result = await self.tools.run(action, reviewing=reviewing)
             if action["tool"] == "rank_options":
                 self.metrics.rankings += 1
                 self.metrics.options_rejected += result["infeasible"]

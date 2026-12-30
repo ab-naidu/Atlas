@@ -13,6 +13,7 @@ from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 
 from engineering_tools import EngineeringTools, validate_deliverable, validate_discipline, check_sheet_samples
+from docx_output import validate_docx_file
 from brief_limits import ground_ranking
 from energy_balance import validate_balance
 from feasible_options import rank_options
@@ -46,7 +47,12 @@ NUDGE = ("The bytes and inspection are unchanged. Do not read this again. "
 
 def file_digest(path):
     with path.open("rb") as source:
-        return hashlib.file_digest(source, "sha256").hexdigest()
+        if hasattr(hashlib, "file_digest"):
+            return hashlib.file_digest(source, "sha256").hexdigest()
+        digest = hashlib.sha256()
+        for chunk in iter(lambda: source.read(1 << 20), b""):
+            digest.update(chunk)
+        return digest.hexdigest()
 
 
 LARGE_FILE_CHECK = """
@@ -258,6 +264,9 @@ class TaskTools:
             try:
                 local = await self.checked_file(remote, temp)
             except LargeProjectFile:
+                if PurePosixPath(remote).suffix.lower() == ".docx":
+                    return {"path": remote, "ok": False,
+                            "error": "Word output is over the 64 MB structural check limit."}
                 if brief_table or any(len(spec) > 1 for spec in contracts):
                     return {"path": remote, "ok": False, "error": "Over 64 MB. Declared schema cannot be verified."}
                 command = "python3 -c " + shlex.quote(LARGE_FILE_CHECK) + " " + shlex.quote(remote)
@@ -274,10 +283,22 @@ class TaskTools:
                 if prior and prior[0] == criteria and prior[1] == digest:
                     self.blocked += 1
                     return {**prior[2], "blocked": True, "reuse": NUDGE}
+            checked_docx = False
+            if local.suffix.lower() == ".docx":
+                try:
+                    validate_docx_file(local)
+                    checked_docx = True
+                except ValueError as exc:
+                    return {"path": remote, "ok": False,
+                            "error": "Word structure check failed: " + str(exc),
+                            "version": self.versions.get(remote)}
             result = await parse("inspect", local, ["verify", {"required": [local.name]}])
             record = result["files"][0]
             record["path"] = remote
             if record["ok"]:
+                if checked_docx:
+                    record.setdefault("checks", []).append(
+                        "OOXML package structure and relationships verified")
                 try:
                     if brief_table is not None:
                         # Read the same bytes as structural verification. No model action can

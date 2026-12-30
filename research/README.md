@@ -8,22 +8,24 @@ For local workers and rubric judges, see [Private model serving](serving.md).
 
 ## Local study at `729e278`
 
-The [first fifteen measured results](evidence/729e278-first-fifteen.json) are an incomplete checkpoint. Fourteen tasks remain unmeasured, so the interim figures show recorded task scores and missing grades without a 29-task mean or cross-model comparison. The only full-credit local judge result has an invalid 877-byte Word package. Render the interim figures with `python -m research.checkpoint_figures`. They do not replace a completed four-condition study.
+The [first fifteen measured results](evidence/729e278-first-fifteen.json) are the frozen original-run checkpoint, not the current follow-up count. The interim figures show recorded task scores and missing grades without a 29-task mean or cross-model comparison. The only full-credit local judge result in that checkpoint has an invalid 877-byte Word package. Render those historical figures with `python -m research.checkpoint_figures`.
 
 The [memo diagnostic](evidence/729e278-memo.json) used the eight-call Gemma configuration on one task as a separate check of the local judge. Run `python -m research.memo_diagnostic "$PROBE"` from the analysis checkout with PyYAML installed. Supply the original probe condition folder including its private kit export. The reader verifies the public task slug, verifier ID, normalized score, judge and both copies of the memo. A positive ZIP test by itself does not verify a Word document.
 
-We selected four local conditions for the laptop. All use source `729e278351c1439a036cae7480acb125489ef599`, PLE kit `40357c967e22240509792623c54ffd4a61e044d3`, the WSL networking adjustment and cached dataset `a10b6d1b56534e2b029615b9df903e13d0a20ad7`. The original six sponsored configurations remain a separate plan. The 116 local trials use a single concurrent task, a 32,768-token context, text-only structured turns and a maximum of 1,200 tokens per reply. The fixed rubric judge is Gemma 3 4B IT, Q4_K_M, alias `atlas-ple-gemma`. It shares weights with the Gemma worker. Scores may differ with another judge. The comparison does not measure a sponsored model.
+We initially planned four local conditions for the laptop, then limited the active study to two 29-task verified runs: Gemma and Qwen, both with an eight-call cap. The four-call and baseline Gemma runs are deferred. All use source `729e278351c1439a036cae7480acb125489ef599`, PLE kit `40357c967e22240509792623c54ffd4a61e044d3`, the WSL networking adjustment and cached dataset `a10b6d1b56534e2b029615b9df903e13d0a20ad7`. The original six sponsored configurations remain a separate plan. The active 58 local trials use a single concurrent task, a 32,768-token context, text-only structured turns and a maximum of 1,200 tokens per reply. The fixed rubric judge is Gemma 3 4B IT, Q4_K_M, alias `atlas-ple-gemma`. It shares weights with the Gemma worker. Scores may differ with another judge. The comparison does not measure a sponsored model.
 
-| Folder | Local worker alias | Policy | Maximum calls |
-| --- | --- | --- | ---: |
-| gemma-v8 | atlas-ple-gemma | Verified | 8 |
-| gemma-v4 | atlas-ple-gemma | Verified | 4 |
-| gemma-b8 | atlas-ple-gemma | Baseline | 8 |
-| qwen-v8 | atlas-ple-qwen | Verified | 8 |
+| Folder | Local worker alias | Policy | Maximum calls | Status |
+| --- | --- | --- | ---: | --- |
+| gemma-v8 | atlas-ple-gemma | Verified | 8 | Active study; original checkpoint and isolated local continuation remain distinct |
+| qwen-v8 | atlas-ple-qwen | Verified | 8 | Active study; local worker, Gemma judge |
+| gemma-v4 | atlas-ple-gemma | Verified | 4 | Deferred |
+| gemma-b8 | atlas-ple-gemma | Baseline | 8 | Deferred |
+
+The original evaluator paused after 15 Gemma grades. A separate local continuation reuses audited cached images through the kit's `--tasks-dir` option. Its measurements must be labeled as modified-staging local results; they are not an unmodified official run. A missing judge result or failed environment start is unmeasured, never a zero. Until both 29-task rows have measurements, withhold full-cohort means and a cross-model winner.
 
 ### Reusing Docker environments
 
-The four conditions reuse the same task environments. Keep those images and the harness until grading and any retries finish. Check Windows free space separately from `docker system df`. Docker Desktop can reuse space inside its virtual disk while Windows continues to report the same file size.
+The two active conditions reuse the same task environments. Keep those images and the harness until grading and any retries finish. Check Windows free space separately from `docker system df`. Docker Desktop can reuse space inside its virtual disk while Windows continues to report the same file size.
 
 This dataset revision has 17 tasks whose verifier uses the task image. The kit derives the image tag from the task name and the first 20 characters of the environment digest. To reuse an image across names, compare the complete environment digest, paths, contents, file types, permissions and owners first. Keep a private record of both tags and the image ID. Each task still gets its own working directory, tests and grade. A matching Dockerfile alone is insufficient.
 
@@ -39,9 +41,9 @@ python research/study.py run --entry "$ENTRY" --kit "$KIT" --out "$STUDY/$NAME" 
   --variant "$POLICY" --cap "$CALLS" --structured-turns --trials 1 --attempts 1 --prepare-only
 ```
 
-For the local report, use `--focus gemma-v8 --cost calls` with all four folders. A missing result is unmeasured. For grading failures use the kit’s `--regrade` on the original run. For infrastructure failures, retain the first export, rerun exactly its missing tasks in a new sibling folder with the same committed condition entry, and copy the original `study.json` to that sibling with only `selected` changed to the missing IDs. Its `run/` must contain the kit's unmodified outputs. Append `--retry gemma-v8 "$STUDY/retry-1"` to the report command for that example. Supply every retry in order. The reader checks both exports and preserves every first measurement, including zero. Recovered trial paths are relative to the folders’ common parent. A combined analysis never replaces the kit's own exports.
+For a local report, use `--focus gemma-v8 --cost calls` with the two active folders. A missing result is unmeasured. For grading failures use the kit’s `--regrade` on the original run. For infrastructure failures, retain the first export, rerun exactly its missing tasks in a new sibling folder with the same committed condition entry, and copy the original `study.json` to that sibling with only `selected` changed to the missing IDs. Its `run/` must contain the kit's unmodified outputs. Append `--retry gemma-v8 "$STUDY/retry-1"` to the report command for that example. Supply every retry in order. The reader checks both exports and preserves every first measurement, including zero. Recovered trial paths are relative to the folders’ common parent. A combined analysis never replaces the kit's own exports.
 
-After independent loss review, populate the report's `failure-review.csv`. Render the reviewed charts with `python -m research.local_figures --study "$STUDY/report"`. They measure normalized score against mean worker and reviewer calls, excluding judge calls. Two budgets give one estimate of incremental gain. They cannot establish a plateau.
+After independent loss review, populate the report's `failure-review.csv`. Render the reviewed charts with `python -m research.local_figures --study "$STUDY/report"`. They measure normalized score against mean worker and reviewer calls, excluding judge calls. The two active runs share one eight-call budget, so they cannot measure budget scaling or a verification ablation.
 
 ## Offline audit of the 29 briefs
 

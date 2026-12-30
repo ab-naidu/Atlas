@@ -191,6 +191,14 @@ For the separate local comparison, a validated completed Gemma attempt can hand 
 
 ## Activity log
 
+### 2026-12-29 Clarify the two-model local study and Docker storage
+
+- **Agents** Atlas remains one task agent with six routed roles. Gemma 3 4B and Qwen3 4B Instruct are separate local workers; Gemma is the local rubric judge for both conditions.
+- **Activities** Updated the experiment guide to distinguish the paused 15-grade original checkpoint from the isolated cached-image continuation. The active plan has two verified eight-call conditions over the same 29 tasks; four-call and baseline Gemma conditions are deferred. Inspected Docker image accounting: engineering task software dominates the large images, while LM Studio holds model weights outside Docker.
+- **Shared context** Each task has its own ledger and saved files. The two workers use the same frozen source, dataset revision and task cohort, but do not share a drafting conversation. The judge reads saved evidence for grading.
+- **Storage and retention** Task images share Docker layers; displayed tag sizes cannot be added as independent disk use. The guide retains image and trial evidence until grading and retries finish. No active image, shared cache, task result or model file was removed.
+- **Checks** Compared the documented conditions with the study code and validated the original and follow-up dashboard labels. At this checkpoint the isolated continuation had 27/29 measured Gemma grades and 6/29 measured Qwen grades; missing grades are not zeros. This documentation change made no model call, paid call, score change or Kaggle submission.
+
 ### 2026-12-29 Validate five Qwen task measurements
 
 - **Agents** The pinned Qwen worker still routes each task among Intake, General, Spreadsheet, Drawing, App and Reviewer roles; Intake captures requirements, specialists and General save evidence, and Reviewer checks it in a fresh view. The separate local Gemma rubric judge remains outside these six roles. The Gemma worker condition is complete at its earlier checkpoint.

@@ -101,6 +101,13 @@ Four judge failures and ten evaluator or unstarted tasks initially lacked grades
 
 Both workers used the verified [Atlas revision](https://github.com/ab-naidu/Atlas/commit/729e278351c1439a036cae7480acb125489ef599) with eight calls per task, locally cached images, modified task staging and the same 29 briefs. The memo diagnostic above is excluded. [Experiment design](https://github.com/ab-naidu/Atlas/blob/main/research/README.md) · [Task evidence](https://github.com/ab-naidu/Atlas/blob/main/research/evidence/729e278-local-pair.json)
 
+| Worker | Graded | Paired tasks | Paired mean | Mean worker tokens |
+| --- | ---: | ---: | ---: | ---: |
+| Gemma 3 4B | 27/29 | 25 | 0.203 | 37,853 |
+| Qwen3 4B Instruct | 25/29 | 25 | 0.213 | 43,896 |
+
+These descriptive means cover the same 25 tasks. A 29-task mean remains unavailable. Both solar environments failed before either worker ran. Qwen also lacks two rubric grades. Five positive results for each worker included invalid Word packages. The comparison uses local models and a modified evaluator setup. It establishes neither sponsored-model performance nor a reliable cross-model winner.
+
 ![Score versus worker tokens for paired Gemma and Qwen tasks](figures/local-score-vs-tokens.png)
 
 Tokens cover worker input and output, excluding grading and setup. The four-call and baseline runs were deferred. This single budget cannot establish how scores scale or isolate the effect of verification. The first bottleneck is getting a usable file to review. I would test an earlier write followed by one targeted repair before increasing the call cap.

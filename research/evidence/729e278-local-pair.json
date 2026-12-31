@@ -1,0 +1,502 @@
+{
+  "dataset_revision": "a10b6d1b56534e2b029615b9df903e13d0a20ad7",
+  "judge": "local Gemma 3 4B for both worker models",
+  "kit_commit": "40357c967e22240509792623c54ffd4a61e044d3",
+  "limitations": [
+    "Missing grades have null scores and are excluded from score-versus-calls points.",
+    "No full 29-task mean is reported unless every task for that model is measured.",
+    "Gemma worker and local Gemma rubric judge are correlated.",
+    "The audited cached-image task staging is not an unmodified official run.",
+    "Qwen uses the interrupted run's pre-regrade snapshot. The rejected replay supplies no measurements."
+  ],
+  "models": {
+    "Gemma 3 4B": {
+      "audited_rows": 27,
+      "full_cohort_mean": null,
+      "measured": 27,
+      "rows": [
+        {
+          "calls": 8,
+          "category": "No rubric criterion passed",
+          "measured": true,
+          "score": 0.0,
+          "task": "backfeed-energization-reply",
+          "tokens": 35531
+        },
+        {
+          "calls": 8,
+          "category": "Missing ZIP archive",
+          "measured": true,
+          "score": 0.0,
+          "task": "cooling-water-flush-plan",
+          "tokens": 49988
+        },
+        {
+          "calls": 8,
+          "category": "Invalid IFC file",
+          "measured": true,
+          "score": 0.0,
+          "task": "data-center-site-model",
+          "tokens": 25457
+        },
+        {
+          "calls": 8,
+          "category": "Missing ZIP archive",
+          "measured": true,
+          "score": 0.0,
+          "task": "data-hall-device-takeoff",
+          "tokens": 27406
+        },
+        {
+          "calls": 8,
+          "category": "Unchanged submission stub",
+          "measured": true,
+          "score": 0.0,
+          "task": "data-hall-mep-routing",
+          "tokens": 52064
+        },
+        {
+          "calls": 8,
+          "category": "Unchanged submission stub",
+          "measured": true,
+          "score": 0.0,
+          "task": "data-hall-mep-routing-offset",
+          "tokens": 47835
+        },
+        {
+          "calls": 8,
+          "category": "Missing ZIP archive",
+          "measured": true,
+          "score": 0.0,
+          "task": "division-26-specifications",
+          "tokens": 28265
+        },
+        {
+          "calls": 8,
+          "category": "Positive rubric grade; invalid DOCX",
+          "measured": true,
+          "score": 0.918919,
+          "task": "emergency-spillway-check",
+          "tokens": 26323
+        },
+        {
+          "calls": 8,
+          "category": "Missing deliverable rendering",
+          "measured": true,
+          "score": 0.0,
+          "task": "engineers-estimate-check",
+          "tokens": 28061
+        },
+        {
+          "calls": 8,
+          "category": "Missing ZIP archive",
+          "measured": true,
+          "score": 0.0,
+          "task": "eor-review-corrections",
+          "tokens": 42420
+        },
+        {
+          "calls": 8,
+          "category": "Missing deliverable rendering",
+          "measured": true,
+          "score": 0.0,
+          "task": "fill-compaction-acceptance",
+          "tokens": 36677
+        },
+        {
+          "calls": 8,
+          "category": "Positive rubric grade; invalid DOCX",
+          "measured": true,
+          "score": 1.0,
+          "task": "fire-solve-convergence",
+          "tokens": 29266
+        },
+        {
+          "calls": 8,
+          "category": "Positive rubric grade; invalid DOCX",
+          "measured": true,
+          "score": 0.346154,
+          "task": "fire-test-validation-memo",
+          "tokens": 34675
+        },
+        {
+          "calls": 8,
+          "category": "Missing deliverable rendering",
+          "measured": true,
+          "score": 0.0,
+          "task": "footing-settlement-verification",
+          "tokens": 33979
+        },
+        {
+          "calls": 8,
+          "category": "Missing ZIP archive",
+          "measured": true,
+          "score": 0.0,
+          "task": "foundation-strategy",
+          "tokens": 45216
+        },
+        {
+          "calls": 8,
+          "category": "Missing ZIP archive",
+          "measured": true,
+          "score": 0.0,
+          "task": "frame-extension-method",
+          "tokens": 57610
+        },
+        {
+          "calls": 6,
+          "category": "Missing ZIP archive",
+          "measured": true,
+          "score": 0.0,
+          "task": "heat-rejection-life-cycle-cost",
+          "tokens": 63359
+        },
+        {
+          "calls": 8,
+          "category": "Positive rubric grade; format unassessed",
+          "measured": true,
+          "score": 0.831169,
+          "task": "landscape-sheet-revision",
+          "tokens": 22345
+        },
+        {
+          "calls": 8,
+          "category": "Positive rubric grade; invalid DOCX",
+          "measured": true,
+          "score": 1.0,
+          "task": "les-mesh-resolution",
+          "tokens": 24078
+        },
+        {
+          "calls": 8,
+          "category": "No deliverable captured",
+          "measured": true,
+          "score": 0.0,
+          "task": "lv-cable-sizing",
+          "tokens": 49615
+        },
+        {
+          "calls": 8,
+          "category": "No deliverable captured",
+          "measured": true,
+          "score": 0.0,
+          "task": "mv-conveyance-study",
+          "tokens": 42062
+        },
+        {
+          "calls": 8,
+          "category": "Positive rubric grade; invalid DOCX",
+          "measured": true,
+          "score": 0.977273,
+          "task": "permission-to-operate-memo",
+          "tokens": 32490
+        },
+        {
+          "calls": 8,
+          "category": "Positive rubric grade; format unassessed",
+          "measured": true,
+          "score": 0.025641,
+          "task": "pre-application-capacity-response",
+          "tokens": 29657
+        },
+        {
+          "calls": 8,
+          "category": "Verifier found no submission",
+          "measured": true,
+          "score": 0.0,
+          "task": "roof-deck-design",
+          "tokens": 40601
+        },
+        {
+          "calls": 8,
+          "category": "Verifier found no submission",
+          "measured": true,
+          "score": 0.0,
+          "task": "seismic-diaphragm-shear",
+          "tokens": 35916
+        },
+        {
+          "calls": 8,
+          "category": "Missing deliverable rendering",
+          "measured": true,
+          "score": 0.0,
+          "task": "shoring-design-verification",
+          "tokens": 36451
+        },
+        {
+          "calls": null,
+          "category": "Solar app startup; no grade",
+          "measured": false,
+          "missing_kind": "evaluator",
+          "score": null,
+          "task": "solar-supplemental-review",
+          "tokens": null
+        },
+        {
+          "calls": null,
+          "category": "Solar app startup; no grade",
+          "measured": false,
+          "missing_kind": "evaluator",
+          "score": null,
+          "task": "solar-witness-test-package",
+          "tokens": null
+        },
+        {
+          "calls": 7,
+          "category": "Verifier found no submission",
+          "measured": true,
+          "score": 0.0,
+          "task": "wind-diaphragm-shear",
+          "tokens": 34155
+        }
+      ],
+      "unmeasured": 2
+    },
+    "Qwen3 4B Instruct": {
+      "audited_rows": 25,
+      "full_cohort_mean": null,
+      "measured": 25,
+      "rows": [
+        {
+          "calls": null,
+          "category": "Judge failed; no grade",
+          "measured": false,
+          "missing_kind": "grader failed",
+          "score": null,
+          "task": "backfeed-energization-reply",
+          "tokens": null
+        },
+        {
+          "calls": 8,
+          "category": "Measured zero; cause under review",
+          "measured": true,
+          "score": 0.0,
+          "task": "cooling-water-flush-plan",
+          "tokens": 65003
+        },
+        {
+          "calls": 8,
+          "category": "Measured zero; cause under review",
+          "measured": true,
+          "score": 0.0,
+          "task": "data-center-site-model",
+          "tokens": 62257
+        },
+        {
+          "calls": 8,
+          "category": "Measured zero; cause under review",
+          "measured": true,
+          "score": 0.0,
+          "task": "data-hall-device-takeoff",
+          "tokens": 49051
+        },
+        {
+          "calls": 8,
+          "category": "Verifier found no submission",
+          "measured": true,
+          "score": 0.0,
+          "task": "data-hall-mep-routing",
+          "tokens": 37972
+        },
+        {
+          "calls": 8,
+          "category": "Verifier found no submission",
+          "measured": true,
+          "score": 0.0,
+          "task": "data-hall-mep-routing-offset",
+          "tokens": 46688
+        },
+        {
+          "calls": 4,
+          "category": "Verifier found no submission",
+          "measured": true,
+          "score": 0.0,
+          "task": "division-26-specifications",
+          "tokens": 14851
+        },
+        {
+          "calls": 8,
+          "category": "Positive rubric grade; invalid DOCX",
+          "measured": true,
+          "score": 1.0,
+          "task": "emergency-spillway-check",
+          "tokens": 28909
+        },
+        {
+          "calls": 8,
+          "category": "Missing deliverable rendering",
+          "measured": true,
+          "score": 0.0,
+          "task": "engineers-estimate-check",
+          "tokens": 28280
+        },
+        {
+          "calls": 8,
+          "category": "Measured zero; cause under review",
+          "measured": true,
+          "score": 0.0,
+          "task": "eor-review-corrections",
+          "tokens": 42261
+        },
+        {
+          "calls": 8,
+          "category": "Positive rubric grade; invalid DOCX",
+          "measured": true,
+          "score": 0.453704,
+          "task": "fill-compaction-acceptance",
+          "tokens": 26110
+        },
+        {
+          "calls": 8,
+          "category": "Positive rubric grade; invalid DOCX",
+          "measured": true,
+          "score": 0.565891,
+          "task": "fire-solve-convergence",
+          "tokens": 32389
+        },
+        {
+          "calls": 8,
+          "category": "Positive rubric grade; format unassessed",
+          "measured": true,
+          "score": 0.759615,
+          "task": "fire-test-validation-memo",
+          "tokens": 28425
+        },
+        {
+          "calls": 8,
+          "category": "Positive rubric grade; invalid DOCX",
+          "measured": true,
+          "score": 1.0,
+          "task": "footing-settlement-verification",
+          "tokens": 27151
+        },
+        {
+          "calls": 8,
+          "category": "Measured zero; cause under review",
+          "measured": true,
+          "score": 0.0,
+          "task": "foundation-strategy",
+          "tokens": 40749
+        },
+        {
+          "calls": 7,
+          "category": "Measured zero; cause under review",
+          "measured": true,
+          "score": 0.0,
+          "task": "frame-extension-method",
+          "tokens": 59176
+        },
+        {
+          "calls": 8,
+          "category": "Verifier found no submission",
+          "measured": true,
+          "score": 0.0,
+          "task": "heat-rejection-life-cycle-cost",
+          "tokens": 117835
+        },
+        {
+          "calls": 8,
+          "category": "Positive rubric grade; format unassessed",
+          "measured": true,
+          "score": 0.571429,
+          "task": "landscape-sheet-revision",
+          "tokens": 26773
+        },
+        {
+          "calls": 8,
+          "category": "Missing deliverable rendering",
+          "measured": true,
+          "score": 0.0,
+          "task": "les-mesh-resolution",
+          "tokens": 22333
+        },
+        {
+          "calls": 8,
+          "category": "Measured zero; cause under review",
+          "measured": true,
+          "score": 0.0,
+          "task": "lv-cable-sizing",
+          "tokens": 70245
+        },
+        {
+          "calls": 8,
+          "category": "Verifier found no submission",
+          "measured": true,
+          "score": 0.0,
+          "task": "mv-conveyance-study",
+          "tokens": 39602
+        },
+        {
+          "calls": 8,
+          "category": "Positive rubric grade; invalid DOCX",
+          "measured": true,
+          "score": 0.977273,
+          "task": "permission-to-operate-memo",
+          "tokens": 26736
+        },
+        {
+          "calls": null,
+          "category": "Judge failed; no grade",
+          "measured": false,
+          "missing_kind": "grader failed",
+          "score": null,
+          "task": "pre-application-capacity-response",
+          "tokens": null
+        },
+        {
+          "calls": 8,
+          "category": "Verifier found no submission",
+          "measured": true,
+          "score": 0.0,
+          "task": "roof-deck-design",
+          "tokens": 61139
+        },
+        {
+          "calls": 8,
+          "category": "Verifier found no submission",
+          "measured": true,
+          "score": 0.0,
+          "task": "seismic-diaphragm-shear",
+          "tokens": 58235
+        },
+        {
+          "calls": 8,
+          "category": "Missing deliverable rendering",
+          "measured": true,
+          "score": 0.0,
+          "task": "shoring-design-verification",
+          "tokens": 32100
+        },
+        {
+          "calls": null,
+          "category": "Solar app startup; no grade",
+          "measured": false,
+          "missing_kind": "evaluator",
+          "score": null,
+          "task": "solar-supplemental-review",
+          "tokens": null
+        },
+        {
+          "calls": null,
+          "category": "Solar app startup; no grade",
+          "measured": false,
+          "missing_kind": "evaluator",
+          "score": null,
+          "task": "solar-witness-test-package",
+          "tokens": null
+        },
+        {
+          "calls": 8,
+          "category": "Verifier found no submission",
+          "measured": true,
+          "score": 0.0,
+          "task": "wind-diaphragm-shear",
+          "tokens": 53127
+        }
+      ],
+      "unmeasured": 4
+    }
+  },
+  "scope": "local-only modified prebuilt-image staging, separate from unmodified evaluator",
+  "source_commit": "729e278351c1439a036cae7480acb125489ef599"
+}

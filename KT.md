@@ -196,6 +196,14 @@ For the separate local comparison, a validated completed Gemma attempt can hand 
 
 ## Activity log
 
+### 2026-12-30 Recover the last saved Qwen trial and audit both workers
+
+- **Agents** The six Atlas roles keep their existing responsibilities. Intake records requirements, the four worker specialisms create outputs and Reviewer checks evidence when reached. Gemma also serves as the external local rubric judge.
+- **Activities** Recovered the wind-diaphragm result using the pinned kit's outcome reader on the completed Harbor trial. The stopped supervisor had left that row marked unrun. The recovered score is zero. All nineteen retry worker attempts now have saved outcomes. The supervisor's exit code remains unknown.
+- **Shared context** Runtime role context is unchanged. Recovery reads the saved trial and compares every previously measured score and trial path before rebuilding the export. Reporting joins task IDs across the two models.
+- **Storage and retention** The original results and export are backed up privately before recovery. An interruption record binds original and recovered hashes. No successful exit code was invented. Existing per-task context and customer storage retention remain unchanged.
+- **Checks** Seventeen recovery tests and four paired-figure tests passed. The captured-output audit covered twenty-seven Gemma and twenty-five Qwen measurements. Each model had five invalid Word packages associated with positive rubric grades. Six task-model outcomes still lack a measured score. The same twenty-five tasks gave descriptive means of 0.2029406 and 0.21311648. Ten Playwright checks passed across three browsers and two viewport sizes for the 1,918-word draft. Both generated figures were visually reviewed. These are local modified-staging results.
+
 ### 2026-12-30 Check both workers' saved files and compare only shared measurements
 
 - **Agents** Intake records requirements. General, Drawing, Spreadsheet and App handle assigned work. Reviewer checks the evidence when reached. The same Atlas controller serves both local worker configurations. Gemma grades rubric items outside those six roles.

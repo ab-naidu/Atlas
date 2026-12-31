@@ -108,6 +108,8 @@ Both workers used the verified [Atlas revision](https://github.com/ab-naidu/Atla
 
 These descriptive means cover the same 25 tasks. A 29-task mean remains unavailable. Both solar environments failed before either worker ran. Qwen also lacks two rubric grades. Five positive results for each worker included invalid Word packages. The comparison uses local models and a modified evaluator setup. It establishes neither sponsored-model performance nor a reliable cross-model winner.
 
+**Separate recovery checks.** Two Qwen judge diagnostics scored 0.032787 and 0.307692 under changed context and output constraints. Repaired solar environments gave Gemma two zeros after HTTP 400 errors. Qwen completed both tasks in eight calls each, scoring 0.220779 and 0.940299. These six diagnostic grades remain excluded from the original comparison. [Methods and preserved failures](https://github.com/ab-naidu/Atlas/blob/main/research/recovery-729e278.md)
+
 ![Score versus worker tokens for paired Gemma and Qwen tasks](figures/local-score-vs-tokens.png)
 
 Tokens cover worker input and output, excluding grading and setup. The four-call and baseline runs were deferred. This single budget cannot establish how scores scale or isolate the effect of verification. The first bottleneck is getting a usable file to review. I would test an earlier write followed by one targeted repair before increasing the call cap.

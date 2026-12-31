@@ -1,0 +1,99 @@
+{
+  "source_commit": "729e278351c1439a036cae7480acb125489ef599",
+  "kit_commit": "40357c967e22240509792623c54ffd4a61e044d3",
+  "dataset_revision": "a10b6d1b56534e2b029615b9df903e13d0a20ad7",
+  "scope": "Separate local recovery diagnostics, excluded from the 52-grade paired study",
+  "judge": "Gemma 3 4B local for rubric tasks",
+  "paid_calls": 0,
+  "original_grades": 52,
+  "diagnostic_grades": 6,
+  "rows": [
+    {
+      "task": "backfeed-energization-reply",
+      "worker": "Qwen3 4B Instruct",
+      "measured": true,
+      "score": 0.032787,
+      "change": "Kit-shortened judge evidence",
+      "details": {
+        "rendering": "db_diff.txt",
+        "chars_total": 273012,
+        "chars_kept": 67933,
+        "cuts": 1
+      },
+      "evidence_sha256": "b4226e650716a86caaaada542ce6002529bcb73e08b6e4b0125ac5f27dfd59aa"
+    },
+    {
+      "task": "pre-application-capacity-response",
+      "worker": "Qwen3 4B Instruct",
+      "measured": true,
+      "score": 0.307692,
+      "change": "Exact saved candidate; constrained auxiliary score",
+      "details": {
+        "constraint": "Only criterion 8 auxiliary score generated in hundredths from 0 to 1. No reply edits.",
+        "primary_metric": "passed_score",
+        "method": "Pinned grader on the exact saved candidate; no application replay or kit export"
+      },
+      "evidence_sha256": "0e71bfa7b5d719e9a56b66f52feab7932f81111d3502a4f61341826b1d2e3af3"
+    },
+    {
+      "task": "solar-supplemental-review",
+      "worker": "Gemma 3 4B",
+      "measured": true,
+      "score": 0.0,
+      "change": "PostgreSQL 13 and pre-created service account",
+      "details": {
+        "status": "measured",
+        "calls": 2,
+        "evaluator_exit_code": 1,
+        "successful_worker_ending": false,
+        "model_http_error": 400
+      },
+      "evidence_sha256": "b82ba2f826782f5c640eb43077bbd84044a1daba5dd07b11ae8f16173d096992"
+    },
+    {
+      "task": "solar-witness-test-package",
+      "worker": "Gemma 3 4B",
+      "measured": true,
+      "score": 0.0,
+      "change": "PostgreSQL 13 and pre-created service account",
+      "details": {
+        "status": "measured",
+        "calls": 2,
+        "evaluator_exit_code": 1,
+        "successful_worker_ending": false,
+        "model_http_error": 400
+      },
+      "evidence_sha256": "b82ba2f826782f5c640eb43077bbd84044a1daba5dd07b11ae8f16173d096992"
+    },
+    {
+      "task": "solar-supplemental-review",
+      "worker": "Qwen3 4B Instruct",
+      "measured": true,
+      "score": 0.220779,
+      "change": "PostgreSQL 13 and pre-created service account",
+      "details": {
+        "status": "measured",
+        "calls": 8,
+        "evaluator_exit_code": 0,
+        "successful_worker_ending": true,
+        "model_http_error": null
+      },
+      "evidence_sha256": "dbfdfe2e04d2ff1167dd4039bcf1a83465411e48f3b8d8cedb8627ab785d2a93"
+    },
+    {
+      "task": "solar-witness-test-package",
+      "worker": "Qwen3 4B Instruct",
+      "measured": true,
+      "score": 0.940299,
+      "change": "PostgreSQL 13 and pre-created service account",
+      "details": {
+        "status": "measured",
+        "calls": 8,
+        "evaluator_exit_code": 0,
+        "successful_worker_ending": true,
+        "model_http_error": null
+      },
+      "evidence_sha256": "dbfdfe2e04d2ff1167dd4039bcf1a83465411e48f3b8d8cedb8627ab785d2a93"
+    }
+  ]
+}

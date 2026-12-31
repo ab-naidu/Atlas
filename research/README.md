@@ -16,14 +16,18 @@ We initially planned four local conditions for the laptop, then limited the acti
 
 | Folder | Local worker alias | Policy | Maximum calls | Status |
 | --- | --- | --- | ---: | --- |
-| gemma-v8 | atlas-ple-gemma | Verified | 8 | Active study; original checkpoint and isolated local continuation remain distinct |
-| qwen-v8 | atlas-ple-qwen | Verified | 8 | Active study; local worker, Gemma judge |
+| gemma-v8 | atlas-ple-gemma | Verified | 8 | 27/29 measured; two solar startup failures |
+| qwen-v8 | atlas-ple-qwen | Verified | 8 | 25/29 measured; two solar startup failures and two missing rubric grades |
 | gemma-v4 | atlas-ple-gemma | Verified | 4 | Deferred |
 | gemma-b8 | atlas-ple-gemma | Baseline | 8 | Deferred |
 
 The original evaluator paused after 15 Gemma grades. A separate local continuation reuses audited cached images through the kit's `--tasks-dir` option. Its measurements must be labeled as modified-staging local results; they are not an unmodified official run. A missing judge result or failed environment start is unmeasured, never a zero. Until both 29-task rows have measurements, withhold full-cohort means and a cross-model winner.
 
 ### Read the local comparison
+
+The saved comparison has 52 grades across the 58 task-model cases. On the same 25 measured tasks, Gemma's descriptive mean is 0.2029406 and Qwen's is 0.21311648. This incomplete intersection does not establish a cross-model winner. Preserve these counts when inspecting separate diagnostics that repair an application image, shorten the judge's evidence or impose additional generation constraints. Those changes define a different condition; they do not silently complete the original rows.
+
+All six [recovery checks](recovery-729e278.md) now have recorded diagnostic grades. The two Gemma solar grades are failure zeros after HTTP 400 errors and unsuccessful worker endings. Qwen completed both repaired solar tasks with grades of 0.220779 and 0.940299. Its two saved-output judge diagnostics scored 0.032787 and 0.307692. The [sanitized recovery record](evidence/729e278-recovery.json) preserves changed conditions and exit codes. These six grades stay outside the original paired figures and means.
 
 Docker Desktop lists the task slug, followed by a short trial ID. An `env-main` container supplies the worker's tools and files. A `verifier` container checks the saved work. LM Studio hosts the model on the laptop. On Qwen tasks it can switch from Qwen to Gemma when the verifier needs rubric grading. Some tasks use deterministic checks only. The desktop window can be closed during a run if the engine keeps running. Check `docker ps` for active tasks. Brief gaps are normal between containers.
 

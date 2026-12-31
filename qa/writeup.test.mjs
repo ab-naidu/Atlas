@@ -14,6 +14,29 @@ const viewports = {
 
 const memo = JSON.parse(readFileSync(new URL('../research/evidence/729e278-memo.json', import.meta.url), 'utf8'))
 const checkpoint = JSON.parse(readFileSync(new URL('../research/evidence/729e278-first-fifteen.json', import.meta.url), 'utf8'))
+const study = JSON.parse(readFileSync(new URL('../research/evidence/729e278-local-pair.json', import.meta.url), 'utf8'))
+const names = ['Gemma 3 4B', 'Qwen3 4B Instruct']
+const shared = study.models[names[0]].rows.filter(row => row.measured &&
+  study.models[names[1]].rows.some(other => other.task === row.task && other.measured))
+const paired = new Set(shared.map(row => row.task))
+
+function comparisonRow(name) {
+  const condition = study.models[name]
+  const observed = condition.rows.filter(row => row.measured)
+  const rows = observed.filter(row => paired.has(row.task))
+  assert.equal(condition.rows.length, 29)
+  assert.equal(new Set(condition.rows.map(row => row.task)).size, 29)
+  assert.equal(observed.length, condition.measured)
+  assert.equal(rows.length, paired.size)
+  assert.ok(rows.length > 0)
+  assert.ok(rows.every(row => Number.isInteger(row.tokens) && row.tokens >= 0))
+  assert.ok(condition.rows.filter(row => !row.measured).every(row =>
+    row.score === null && row.tokens === null && row.calls === null))
+  if (observed.length < 29) assert.equal(condition.full_cohort_mean, null)
+  const average = field => rows.reduce((sum, row) => sum + row[field], 0) / rows.length
+  return [name, observed.length + '/29', String(rows.length), average('score').toFixed(3),
+    Math.round(average('tokens')).toLocaleString('en-US')]
+}
 
 test('Writeup word limit and recorded memo evidence', t => {
   t.diagnostic(`${words} words including Markdown syntax`)
@@ -31,6 +54,11 @@ test('Writeup word limit and recorded memo evidence', t => {
   assert.equal(checkpoint.unmeasured_by_kind.grader_failed, 4)
   assert.equal(checkpoint.file_integrity.zip_container, false)
   assert.ok(html.includes('None of 43 preflights passed'))
+  for (const name of names) {
+    const spillway = study.models[name].rows.find(row => row.task === 'emergency-spillway-check')
+    assert.equal(spillway.category, 'Positive rubric grade; invalid DOCX')
+    assert.ok(html.includes(spillway.score.toFixed(3)))
+  }
 })
 
 async function checkLayout(page) {
@@ -46,7 +74,7 @@ async function checkLayout(page) {
   const figures = page.getByRole('img')
   assert.equal(await figures.count(), 5)
   const labels = [/Atlas Caliper/, /Memo diagnostic.*no verified repair/i, /workflow.*six roles.*Python/i,
-    /Score versus calls.*15-task checkpoint/i, /Failure breakdown.*15 measured.*14 unmeasured/i]
+    /Failure breakdown.*29.*Gemma/i, /Score versus worker tokens.*Gemma.*Qwen/i]
   for (const [index, label] of labels.entries()) {
     const image = figures.nth(index)
     assert.match(await image.getAttribute('alt'), label)
@@ -74,34 +102,35 @@ async function checkEvidence(page) {
   assert.match(text, /It failed because the task container lacked pandas/)
   assert.match(text, /These checks measure file handling/)
   const subtitle = await article.locator('h1 + p em').innerText()
-  assert.ok(subtitle.length <= 140 && /saved files.*format.*data.*units/i.test(subtitle))
+  assert.ok(subtitle.length <= 140 && /six roles.*format.*data.*units/i.test(subtitle))
   const finding = await article.locator('h1 + p + p strong').first().innerText()
-  assert.match(finding, /0\.303.*0\.000/, 'Keep both measured examples in the opening finding')
+  assert.match(finding, /spillway.*Gemma.*0\.919.*Qwen.*1\.000.*plain text/i)
   assert.ok(await article.getByText('A title sheet may legitimately have one row.', { exact: true })
     .evaluate(el => el.tagName === 'STRONG'))
   assert.ok(text.includes('Spreadsheet used 5 of 8 calls'))
-  assert.match(text, /manually compare a sample of rubric judgments for both workers/)
+  assert.match(text, /1,832-byte Gemma file.*2,370-byte Qwen file/)
   assert.match(text, /Fourteen tasks scored 0\.000.*LES mesh scored 1\.000/)
   assert.match(text, /877-byte.*plain text.*local judge false positive/s)
-  assert.match(text, /cannot support a 29-task mean or a model comparison/)
-  assert.match(text, /criterion IDs.*constrain the response format.*All valid grades stand/)
+  assert.match(text, /29-task mean/)
+  assert.match(text, /criterion IDs.*All valid grades stand/s)
   assert.equal(await article.locator('table.models + blockquote').count(), 1)
   assert.equal(await article.locator('h2').last().innerText(), 'Verified Capabilities')
   assert.equal(await article.locator('ul').last().locator('li').count(), 3)
   assert.ok(text.includes('12 of 16 listed ZIP paths across 12 tasks'))
   assert.ok(text.includes('48 invalid fixtures') && text.includes('12 structurally valid ZIPs'))
   assert.equal(await article.locator('table.models thead th').last().textContent(), 'Primary failure')
-  const handoffs = await article.locator('table:not(.models) tbody tr td:first-child').allTextContents()
+  const handoffs = await article.locator('table:not(.models, .paired) tbody tr td:first-child').allTextContents()
   for (const role of ['Intake', 'Drawing', 'Spreadsheet', 'Project app', 'General engineering', 'Reviewer']) {
     assert.ok(handoffs.some(cell => cell.includes(role)), role)
   }
-  const rows = await article.locator('table.models tbody tr').evaluateAll(rows =>
+  const tableRows = selector => article.locator(selector + ' tbody tr').evaluateAll(rows =>
     rows.map(row => [...row.cells].map(cell => {
       const copy = cell.cloneNode(true)
       copy.querySelector('span').remove()
       return copy.textContent.trim()
     })))
-  assert.deepEqual(rows, [
+  assert.deepEqual(await tableRows('table.paired'), names.map(comparisonRow))
+  assert.deepEqual(await tableRows('table.models'), [
     ['GPT-6.1 Terra', 'Earlier pilot', '1', '12', '0.000', (186431 + 10122).toLocaleString('en-US'), 'No usable sheet data'],
     ['Gemma 3 4B', 'Baseline', '1', '8', '0.000', '28,343', 'Three invalid actions'],
     ['Gemma 3 4B', 'Verified', '1', '8', '0.000', '40,263', 'Three invalid actions'],
@@ -124,6 +153,7 @@ async function checkLinks(page) {
   const targets = new Set(links.map(([, href]) => href))
   for (const path of ['', '/blob/main/research/cooling-pilot.md', '/blob/main/research/README.md',
     '/blob/main/research/evidence/729e278-first-fifteen.json',
+    '/blob/main/research/evidence/729e278-local-pair.json',
     '/blob/main/research/serving.md#missing-local-rubric-grades',
     '/blob/main/research/evidence/729e278-memo.json', '/blob/main/tests/test_harness.py']) {
     assert.ok(targets.has(repo + path), `Missing repository reference ${path}`)

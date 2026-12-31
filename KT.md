@@ -179,6 +179,7 @@ Keep [AGENTS.md](AGENTS.md) with the repository. For every change set, refresh t
 
 ```sh
 uv run --offline python -m pytest -q tests research/test_study.py
+python -m unittest research.test_paired_figures
 npm --prefix qa test
 python scripts/check_kt.py --staged
 ```
@@ -191,7 +192,17 @@ The offline test command assumes dependencies have been cached. For first-time s
 
 For the separate local comparison, a validated completed Gemma attempt can hand off to Qwen even if infrastructure failures leave grades missing. The bridge checks for another evaluator, proves actual local Qwen and Gemma completions, and waits for the separate judge adapter. After Qwen finishes, `prebuilt_followup.py partial-report` can publish fifty-eight task rows with explicit measured flags and source hashes. It leaves full twenty-nine-task means empty until both models have all twenty-nine grades; a paired descriptive mean states its measured denominator.
 
+**Reading the two-model results** — On the evaluation laptop, open `prebuilt-index.html` under the private study directory. The original 15-grade checkpoint stays frozen. The active page shows separate task rows for Gemma and Qwen. Both pages display the current Docker task and loaded LM Studio model. The local status reader replaces one timestamped snapshot every ten seconds while the model session is open. A loaded model does not imply a grade. A measured zero counts, and a failed judge or environment leaves a gap. The private closeout waits for the worker to exit, audits captured files and reconciles 58 statuses with the trial exports before preparing a review copy. It does not publish results. For offline figure tests, use an environment with Matplotlib and Pillow installed. The [study guide](research/README.md#read-the-local-comparison) explains how to reproduce the plots without running a model. Both descriptive means use exactly the tasks graded for both workers.
+
 ## Activity log
+
+### 2026-12-30 Check both workers' saved files and compare only shared measurements
+
+- **Agents** Intake records requirements. General, Drawing, Spreadsheet and App handle assigned work. Reviewer checks the evidence when reached. The same Atlas controller serves both local worker configurations. Gemma grades rubric items outside those six roles.
+- **Activities** The Qwen continuation saved a new fill compaction measurement. Added private report reconciliation, separate recovery checks for oversized judge input and solar startup failures, and an offline renderer for a paired token plot and a Gemma failure breakdown. The draft leads with a file check performed on both workers.
+- **Shared context** The per-task brief, notes, paths and tool results are unchanged. No cross-task memory was added. Reporting joins worker scores, token counts and structural outcomes by public task ID. It excludes unmatched rows from both paired means and shows missing grades separately.
+- **Storage and retention** Runtime storage and retention are unchanged. Trial files, judge input, logs and replay copies stay private until operator cleanup. The review export allows only aggregate metadata, public task IDs, measurement flags, scores, call and token counts and outcome labels. No private source files or model transcripts enter the guide.
+- **Checks** Both spillway captures were UTF-8 text. Each matched the copy received by the verifier. The local grades were 0.918919 and 1.000000. Playwright verified 29 dashboard rows and 37 grades on desktop and mobile at the first new checkpoint. This is local evidence from modified task staging.
 
 ### 2026-12-30 Recover the interrupted Qwen run and separate judge failures
 

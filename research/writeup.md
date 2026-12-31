@@ -1,56 +1,46 @@
 Development SHA · `729e278351c1439a036cae7480acb125489ef599` · [Atlas repository](https://github.com/ab-naidu/Atlas)
 
-# Atlas Caliper — One Agent, Six Roles for Engineering Review
+# Atlas Caliper — Can Engineers Use What the Agent Delivers?
 
-*Atlas reopens saved files to check their format, required data and units before review.*
+*One agent, six roles and two local models. Atlas checks the format, data and units in saved engineering files before review.*
 
-**A local judge awarded 0.303 to a memo that failed both file checks. A cooling study with three readable workbooks scored 0.000.** We now ask three questions in order. Can the recipient open the file? Does it contain the requested evidence? Do the numbers support the decision?
+**On the same spillway task, Gemma scored 0.919 and Qwen scored 1.000. Both saved plain text as a Word document.** We compared each captured file with the copy the local grader received. The bytes matched. Neither the 1,832-byte Gemma file nor the 2,370-byte Qwen file was a valid Word package.
+
+This distinction matters in engineering review. Can the recipient open the file? Does it contain the required evidence? Do the figures support the decision? A rubric score alone leaves the first question open.
 
 ## What the memo score could not establish
 
-We ran `fire-test-validation-memo` as a separate diagnostic for Physical-Engineering’s Last Exam (PLE). Gemma 3 4B drafted the memo and served as the local rubric judge (`JUDGE_MODEL=atlas-ple-gemma`). The evaluator recorded **0.302885**. That score cannot tell us how another judge would assess the memo or whether an engineer could use it.
+In a separate Physical-Engineering’s Last Exam (PLE) diagnostic, Gemma 3 4B drafted `fire-test-validation-memo` and served as the local rubric judge (`JUDGE_MODEL=atlas-ple-gemma`). The evaluator recorded **0.302885**. Another judge might score the same memo differently.
 
-All 2,109 bytes of the `.docx` file were printable UTF-8 text. A Word document in this format requires an [Open XML package](https://learn.microsoft.com/en-us/office/open-xml/word/structure-of-a-wordprocessingml-document). The exported file and both verifier copies matched byte for byte. None was a ZIP package.
+All 2,109 bytes of the `.docx` were printable UTF-8 text. Word requires an [Open XML package](https://learn.microsoft.com/en-us/office/open-xml/word/structure-of-a-wordprocessingml-document). The export and both verifier copies matched byte for byte. None was a ZIP.
 
 ![Memo diagnostic showing one Intake call, two Drawing calls, five Spreadsheet calls and no verified repair](figures/memo-diagnostic.png)
 
-**Spreadsheet used 5 of 8 calls**, Drawing used two and Intake used one, leaving no turn for the Reviewer to confirm a repair. Failed file checks also blocked review. The final message recorded the ZIP error twice. Both checks requested corrections, but the trace shows no recheck of a changed file. The run took 161 seconds and used 36,940 input and 5,161 output tokens. [Diagnostic evidence](https://github.com/ab-naidu/Atlas/blob/main/research/evidence/729e278-memo.json)
+**Spreadsheet used 5 of 8 calls**, Drawing two and Intake one. The Reviewer had no turn left to confirm a repair. Both checks reported a ZIP error and requested correction, blocking review. No changed file was rechecked. The run took 161 seconds and used 36,940 input and 5,161 output tokens. [Diagnostic evidence](https://github.com/ab-naidu/Atlas/blob/main/research/evidence/729e278-memo.json)
 
 ## What would an engineer need to sign off?
 
 In the earlier [public cooling task](https://arxiv.org/html/2610.30537v2#S1), `heat-rejection-life-cycle-cost`, **the agent delivered eight files and scored 0.000 out of 1.000.** All three workbooks opened. The official verifier found no usable sheet data for either site.
 
-The task asks which combination of cooling equipment, pumps and piping removes the required heat at the permitted flow for the lowest cost over 25 years. A small pump may appear cheaper to run simply because it cannot move enough water. We compared the trace with four checks a licensed mechanical engineer would make.
+Which cooling equipment, pumps and pipes meet the required duty at the lowest 25-year cost? An undersized pump can appear cheap because it moves too little water. We compared the trace with four checks a licensed mechanical engineer would make.
 
-**1. Establish operating conditions.** For each site, record the heat load, allowed flow, entering and leaving water temperatures, units and sources. For an evaporative tower, outdoor wet-bulb temperature captures the effect of air moisture on cooling. Check whether catalogue ratings apply at the site’s conditions. [ASHRAE Handbook, Cooling Towers](https://handbook.ashrae.org/Handbooks/S20/SI/S20_Ch40/S20_ch40_si.aspx)
+**1. Establish operating conditions.** Record each site's heat load, allowed flow, entering and leaving water temperatures, units and sources. Check catalogue ratings against site conditions, including wet-bulb temperature for an evaporative tower. Atlas inspected documents, drawings and workbooks. The trace cannot establish which values and units entered its calculations. [ASHRAE Handbook, Cooling Towers](https://handbook.ashrae.org/Handbooks/S20/SI/S20_Ch40/S20_ch40_si.aspx)
 
-The agent inspected documents, drawings and workbooks. An access log cannot establish which value it selected, in which units, or where it used that value.
+**2. Trace water flow.** At steady state, heat removal equals mass flow rate times specific heat times temperature drop. With load and specific heat fixed, halving the allowed drop doubles the required flow. Check pump capacity through the piping, then carry that operating point into the energy estimate. Atlas used provisional inputs in drawings and workbooks. The operating point remained unverified. [ASHRAE Handbook, Cooling Towers](https://handbook.ashrae.org/Handbooks/S20/SI/S20_Ch40/S20_ch40_si.aspx)
 
-**2. Trace water flow across disciplines.** At steady state, heat removal equals mass flow per second times specific heat times the water temperature drop. Hold load and specific heat fixed and halve the allowed drop. The required mass flow doubles. Check that the selected pump can deliver that flow through the piping, then use the same operating point in the energy estimate. [ASHRAE Handbook, Cooling Towers](https://handbook.ashrae.org/Handbooks/S20/SI/S20_Ch40/S20_ch40_si.aspx)
+**3. Compare feasible options.** Discount purchase and recurring electricity costs to the same date for designs that meet the duty. The verifier stopped at workbook validation, so we cannot attribute the zero to a hydraulic or financial error. [NIST Handbook 135](https://nvlpubs.nist.gov/nistpubs/hb/2025/NIST.HB.135e2025.pdf)
 
-The assembly script used provisional inputs for drawings and workbooks. The trace does not establish that the operating point passed those checks. A missing worksheet requires a package edit. An undersized pump requires revisiting the design.
-
-**3. Compare feasible options.** Keep only designs that meet the duty. Discount purchase and recurring electricity costs to the same date before comparing totals. [NIST Handbook 135](https://nvlpubs.nist.gov/nistpubs/hb/2025/NIST.HB.135e2025.pdf)
-
-The verifier stopped at workbook validation. We cannot attribute the zero to a specific hydraulic or financial error.
-
-**4. Review the issued package.** Step 18 found no file at the declared ZIP path. Step 19 ran the assembly script. Steps 20 through 23 read the same ZIP with no intervening write or command to change it. Atlas recorded two checks and two correction requests, then exhausted its 12 model requests before review finished.
+**4. Review the issued package.** Step 18 found no ZIP at the declared path. Step 19 ran the assembly script. Steps 20–23 reread the same ZIP without changing it. Two checks and two correction requests exhausted the 12-call budget before review finished.
 
 **A repair needs two observations.** The saved output changed, and the previously failing check passed.
 
 ## What we learned by reopening the ZIP
 
-The ZIP held three Excel workbooks, three DXF drawings, one CSV and one Markdown file. All three workbooks showed the same pattern across six sheets. Nine of 18 sheets had just one populated row.
-
-| Sheet position | 1 | 2 | 3 | 4 | 5 | 6 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Populated rows per workbook | 3 | 1 | 2 | 2 | 1 | 1 |
-
-We added a check that counts populated rows and flags a lone row of text labels. On offline replay, six sheets triggered possible header-only warnings.
+The ZIP held three Excel workbooks, three DXF drawings, one CSV and one Markdown file. All three workbooks had the same populated row counts across six sheets — 3, 1, 2, 2, 1, 1. Nine of 18 sheets had one populated row. Our offline check flagged six as possible headers without data.
 
 **A title sheet may legitimately have one row.** A blanket two-row rule would flag valid sheets. Instead, we check whether a required table contains data beneath its named columns.
 
-The official verifier did not identify which sheet or parser behavior caused the failure. Establishing that would require changing the suspect output and rerunning the official grader under controlled conditions. The original score stands. [Pilot measurements and conditions](https://github.com/ab-naidu/Atlas/blob/main/research/cooling-pilot.md)
+The official verifier did not identify a specific sheet or parser behavior. That would require a controlled edit and regrade. The original score stands. [Pilot measurements and conditions](https://github.com/ab-naidu/Atlas/blob/main/research/cooling-pilot.md)
 
 ## How the six roles share evidence
 
@@ -69,9 +59,9 @@ The official verifier did not identify which sheet or parser behavior caused the
 | General engineering | Resolves remaining constraints, compares options and assembles the deliverable. |
 | Reviewer | Examines reopened files and check results in a fresh conversation. Returns a verdict or a specific repair request. |
 
-Workers share a Python record in memory for one task. It holds the brief, requirements, source notes, output paths and recent tool results. Drawing can record a flow limit and its source. Spreadsheet can use it in a pump comparison. General engineering can reject an infeasible option. The Reviewer receives the original brief, selected observations, independent checks and the author’s claims, without the full drafting history. Failed checks go back to the worker. The verifier reopens any repaired file. The next task starts fresh.
+The controller holds the brief, requirements, source notes, paths and recent tool results in memory for one task. Drawing can record a flow limit that Spreadsheet uses to compare pumps. General engineering can then reject an infeasible option. Reviewer sees the brief, selected observations, independent checks and author claims without inheriting the drafting conversation. Failed checks return to the worker. The next task starts fresh.
 
-When the worker proposes completion, Atlas reopens declared files, checks their structure and repeats registered numerical comparisons. In a scripted regression, a CSV lists four 2.5-metre conduit segments. The worker saves 10 centimetres in JSON. The checker converts the expected 10 metres to 1,000 centimetres, flags the mismatch and reads the corrected value after repair. This tests the handoff with known inputs. A drawing transcription error could still pass if every calculation reused it. [Regression test](https://github.com/ab-naidu/Atlas/blob/main/tests/test_harness.py)
+Python reopens declared files, checks structure and repeats registered comparisons. In a [regression test](https://github.com/ab-naidu/Atlas/blob/main/tests/test_harness.py), four 2.5-metre conduit sections in CSV require 1,000 cm. Atlas flags the saved 10 cm in JSON and rereads the correction. A transcription error could still pass if every calculation reused it.
 
 With four calls, Atlas initially holds back two for review and repairs. With eight, it holds back three. If a file fails inspection, the worker can use the remaining calls to fix it. A reserve cannot guarantee a review.
 
@@ -99,21 +89,23 @@ All seven rows cover one cooling task. The top SHA identifies public development
 
 No local cooling run produced a gradable package.
 
-## What the first 15 grades show
+## What failed across the development tasks?
 
-**Fourteen tasks scored 0.000. LES mesh scored 1.000, but its 877-byte `.docx` was plain text and could not open as a Word package.** That is a local judge false positive for file usability. In the verified Gemma run at [`729e278`](https://github.com/ab-naidu/Atlas/commit/729e278351c1439a036cae7480acb125489ef599), seven zero-credit tasks lacked the requested ZIP, and two left the submission stub unchanged. None of 43 preflights passed. The Reviewer never ran. Workers now receive guidance to reopen missing paths. This change is unmeasured.
+The [initial Gemma checkpoint](https://github.com/ab-naidu/Atlas/blob/main/research/evidence/729e278-first-fifteen.json) covered 15 tasks in 118 calls. **Fourteen tasks scored 0.000. LES mesh scored 1.000 with an 877-byte plain text file named `.docx`.** That was a local judge false positive for file usability. Seven tasks lacked the requested ZIP. Two left the submission stub unchanged. None of 43 preflights passed. Reviewer never ran. Later guidance to reopen missing paths is unmeasured.
 
-The [audited checkpoint](https://github.com/ab-naidu/Atlas/blob/main/research/evidence/729e278-first-fifteen.json) has 15 grades from 118 calls. Four judge failures and ten evaluator or unstarted tasks remain unmeasured. This ordered subset cannot support a 29-task mean or a model comparison.
+Four judge failures and ten evaluator or unstarted tasks initially lacked grades. We carried those 15 measurements forward once, regraded the four saved outputs and recovered eight further Gemma measurements. Of 27 grades, 20 were zero. Five of the seven positive results included an invalid Word package. The other two had no Word file to assess.
 
-![Score versus calls for the incomplete 15-task checkpoint](figures/checkpoint-score-vs-calls.png)
+![Failure breakdown across all 29 development tasks for Gemma](figures/local-failure-breakdown.png)
 
-![Failure breakdown for 15 measured and 14 unmeasured tasks](figures/checkpoint-failure-breakdown.png)
+## How did the two local workers compare?
 
-## What the full study will measure
+Both workers used the verified [Atlas revision](https://github.com/ab-naidu/Atlas/commit/729e278351c1439a036cae7480acb125489ef599) with eight calls per task, locally cached images, modified task staging and the same 29 briefs. The memo diagnostic above is excluded. [Experiment design](https://github.com/ab-naidu/Atlas/blob/main/research/README.md) · [Task evidence](https://github.com/ab-naidu/Atlas/blob/main/research/evidence/729e278-local-pair.json)
 
-We are testing four local conditions on the same 29 tasks. Gemma 3 4B runs with and without verification at eight calls and with verification at four. Qwen3 4B Instruct runs with verification at eight. We will compare normalized score against mean calls per task and account for all losses in the verified eight-call Gemma run. The memo diagnostic above is excluded. The full comparison is pending. [Experiment design](https://github.com/ab-naidu/Atlas/blob/main/research/README.md)
+![Score versus worker tokens for paired Gemma and Qwen tasks](figures/local-score-vs-tokens.png)
 
-Gemma 3 4B is the local rubric judge and the worker in three conditions. That overlap may bias the comparison. We will prioritize deterministic checks and manually compare a sample of rubric judgments for both workers with their saved outputs. If ordinary retries still omit or add criterion IDs, we will [constrain the response format](https://github.com/ab-naidu/Atlas/blob/main/research/serving.md#missing-local-rubric-grades) when regrading those files and report the counts separately. All valid grades stand.
+Tokens cover worker input and output, excluding grading and setup. The four-call and baseline runs were deferred. This single budget cannot establish how scores scale or isolate the effect of verification. The first bottleneck is getting a usable file to review. I would test an earlier write followed by one targeted repair before increasing the call cap.
+
+Gemma 3 4B judged both workers' rubric items, which may favor its own outputs. We used deterministic checks where available and independently inspected both spillway files. We [constrained the judge format](https://github.com/ab-naidu/Atlas/blob/main/research/serving.md#missing-local-rubric-grades) to retain required criterion IDs. All valid grades stand.
 
 ## Verified Capabilities
 

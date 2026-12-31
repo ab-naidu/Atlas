@@ -22,13 +22,15 @@ export function buildPreview() {
     renderer: {
       // Preserve each column heading on narrow screens when rows stack.
       table(token) {
-        if (token.header[0].text !== 'Model') return false
+        const first = token.header[0].text
+        if (first !== 'Model' && first !== 'Worker') return false
+        const kind = first === 'Model' ? 'models' : 'paired'
         const labels = token.header.map(cell => this.parser.parseInline(cell.tokens))
         const headers = labels.map(label => `<th scope="col">${label}</th>`).join('')
         const rows = token.rows.map(row => '<tr>' + row.map((cell, index) =>
           `<td><span aria-hidden="true">${labels[index]}</span>${this.parser.parseInline(cell.tokens)}</td>`
         ).join('') + '</tr>').join('')
-        return `<table class="models"><thead><tr>${headers}</tr></thead><tbody>${rows}</tbody></table>`
+        return `<table class="${kind}"><thead><tr>${headers}</tr></thead><tbody>${rows}</tbody></table>`
       },
     },
   })

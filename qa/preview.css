@@ -14,14 +14,14 @@ table { width: 100%; border-collapse: collapse; font-size: .92rem; line-height: 
 tr { background: #f1f7f5 }
 th, td { text-align: left; padding: .75rem .6rem; border-bottom: 1px solid #c8dcd7 }
 th { background: #122f38; color: white }
-.models td span { display: none }
+:is(.models, .paired) td span { display: none }
 @media (max-width: 48rem) {
   body { font-size: 1rem }
   th, td { padding: .55rem .4rem }
-  .models, .models tbody, .models tr { display: block }
-  .models thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
-  .models tr + tr { margin-top: 1rem }
-  .models td { display: grid; grid-template-columns: 45% 1fr; gap: .5rem; padding-inline: .7rem }
-  .models td:first-child { background: #122f38; color: white; font-weight: bold }
-  .models td span { display: block; font-weight: 600 }
+  :is(.models, .paired), :is(.models, .paired) :is(tbody, tr) { display: block }
+  :is(.models, .paired) thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+  :is(.models, .paired) tr + tr { margin-top: 1rem }
+  :is(.models, .paired) td { display: grid; grid-template-columns: 45% 1fr; gap: .5rem; padding-inline: .7rem }
+  :is(.models, .paired) td:first-child { background: #122f38; color: white; font-weight: bold }
+  :is(.models, .paired) td span { display: block; font-weight: 600 }
 }

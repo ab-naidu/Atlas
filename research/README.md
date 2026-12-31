@@ -23,6 +23,14 @@ We initially planned four local conditions for the laptop, then limited the acti
 
 The original evaluator paused after 15 Gemma grades. A separate local continuation reuses audited cached images through the kit's `--tasks-dir` option. Its measurements must be labeled as modified-staging local results; they are not an unmodified official run. A missing judge result or failed environment start is unmeasured, never a zero. Until both 29-task rows have measurements, withhold full-cohort means and a cross-model winner.
 
+### Read the local comparison
+
+Docker Desktop lists the task slug, followed by a short trial ID. An `env-main` container supplies the worker's tools and files. A `verifier` container checks the saved work. LM Studio hosts the model on the laptop. On Qwen tasks it can switch from Qwen to Gemma when the verifier needs rubric grading. Some tasks use deterministic checks only. The desktop window can be closed during a run if the engine keeps running. Check `docker ps` for active tasks. Brief gaps are normal between containers.
+
+The private live view shows the task and the loaded model separately. A loaded model does not prove a completed call. The grade counters advance only after the evaluator saves a consistent result and export. If the task label says the snapshot is delayed, verify the running containers and LM Studio before intervening.
+
+For offline comparison, run `python -m research.paired_figures` with Matplotlib installed. It reads the sanitized task rows from `research/evidence/729e278-local-pair.json` and regenerates both local figures in `research/figures/`. The score plot and descriptive means use task IDs with grades for both workers. Token counts sum input and output for the worker only. Missing token telemetry suppresses a plot point without dropping a valid score from the paired means. With a single eight-call cap the plot describes observed usage, not the effect of increasing the budget. The Gemma breakdown includes every development task and identifies invalid Word packages independently of rubric credit. Neither plot combines separate image-repair or shortened-context diagnostics.
+
 ### Reusing Docker environments
 
 The two active conditions reuse the same task environments. Keep those images and the harness until grading and any retries finish. Check Windows free space separately from `docker system df`. Docker Desktop can reuse space inside its virtual disk while Windows continues to report the same file size.

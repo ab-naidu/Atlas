@@ -49,6 +49,26 @@ def object_reply(text, *, strict=False):
     return value
 
 
+def _gemma_messages(messages):
+    """Gemma requires alternating turns. A brief and its ledger can be adjacent."""
+    def parts(content):
+        return content if isinstance(content, list) else [{"type": "text", "text": content}]
+
+    result = []
+    for message in messages:
+        if (result and message["role"] == result[-1]["role"] == "user"
+                and message.keys() == result[-1].keys() == {"role", "content"}):
+            left, right = result[-1]["content"], message["content"]
+            if isinstance(left, str) and isinstance(right, str):
+                content = left + "\n\n" + right
+            else:
+                content = parts(left) + parts("\n\n") + parts(right)
+            result[-1] = {"role": "user", "content": content}
+        else:
+            result.append(message)
+    return result
+
+
 @dataclass
 class Metrics:
     model: str
@@ -127,6 +147,7 @@ class Model:
         if metrics.token_budget < 1 or self.output_limit < 1:
             raise ValueError("Token limits must be positive.")
         local = os.getenv("MODEL_API", "").startswith("openai-compatible/")
+        self.local_gemma = local and metrics.model == "atlas-ple-gemma"
         self.structured_turns = local and os.getenv("PLE_STRUCTURED_TURNS") == "1"
         self.limit_field = "max_tokens" if claude or text_only or local else "max_completion_tokens"
 
@@ -150,6 +171,8 @@ class Model:
             outgoing = list(messages)
             if not self.vision:
                 outgoing = [self.text_only(m) for m in outgoing]
+            if self.local_gemma:
+                outgoing = _gemma_messages(outgoing)
             if "claude" in self.metrics.model.lower():
                 for i in {0, len(outgoing) - 1}:
                     content = outgoing[i]["content"]

@@ -1,0 +1,89 @@
+{
+  "scope": "Two separate local Gemma retries on repaired solar images. Excluded from paired means and original recovery grades.",
+  "change": "Combined adjacent user content at the local endpoint while preserving the frozen worker checkout.",
+  "source_commit": "729e278351c1439a036cae7480acb125489ef599",
+  "kit_commit": "40357c967e22240509792623c54ffd4a61e044d3",
+  "dataset_revision": "a10b6d1b56534e2b029615b9df903e13d0a20ad7",
+  "condition_commit": "987f215c19000accd4ca89b38d76615bca136363",
+  "judge": "Gemma 3 4B local for rubric items",
+  "paid_calls": 0,
+  "call_limit": 8,
+  "previous_results_sha256": "b82ba2f826782f5c640eb43077bbd84044a1daba5dd07b11ae8f16173d096992",
+  "exit_code": 0,
+  "results_sha256": "8a7de38abdfd67cfe37a8e964682320f83e189aa60eb358bf04968743a1efb19",
+  "export_sha256": "9d733c1e2da580f2a5e02ab67bc2bf701d5c5795ed3116fb4fd018c5af429182",
+  "launch_sha256": "805d92e22f7e65c5f7f870a8965c5c0100b4a49d27647d2635d50b80d226c8af",
+  "adapter_sha256": "86ec35690b3e124d92c4a8ba401ad6f209fd72f31d54640364e3374cb9c406da",
+  "model_client_sha256": "c330ca6fc16a2c2182a01a4582a0addf94e2c5e4c8447276a2dc6edfcdea79e2",
+  "merged_requests": 14,
+  "http_errors": 0,
+  "rows": [
+    {
+      "task": "solar-supplemental-review",
+      "worker": "Gemma 3 4B",
+      "rubric": {
+        "criteria": 22,
+        "passed": 22,
+        "not_rendered": 0,
+        "programmatic": 0,
+        "pass_weight": 77.0,
+        "total_weight": 77.0,
+        "bound_files": [
+          {
+            "extension": ".txt",
+            "bytes": 929
+          },
+          {
+            "extension": ".md",
+            "bytes": 972
+          }
+        ]
+      },
+      "prompt_tokens": 20243,
+      "completion_tokens": 3357,
+      "stop_reason": "budget",
+      "checks": 2,
+      "repairs": 2,
+      "role_calls": {
+        "intake": 1,
+        "spreadsheet": 2,
+        "app": 5
+      },
+      "measured": true,
+      "score": 1.0,
+      "calls": 8,
+      "successful_worker_ending": true,
+      "model_http_error": null,
+      "metrics_log_sha256": "97a1f549c2980adabd52eb6ce71a633e5e9bc024e20078dc5d80427741a21d13"
+    },
+    {
+      "task": "solar-witness-test-package",
+      "worker": "Gemma 3 4B",
+      "rubric": {
+        "criteria": 34,
+        "passed": 0,
+        "not_rendered": 30,
+        "programmatic": 4,
+        "pass_weight": 0,
+        "total_weight": 67.0,
+        "bound_files": []
+      },
+      "prompt_tokens": 26028,
+      "completion_tokens": 2935,
+      "stop_reason": "budget",
+      "checks": 2,
+      "repairs": 2,
+      "role_calls": {
+        "intake": 1,
+        "drawing": 2,
+        "app": 5
+      },
+      "measured": true,
+      "score": 0.0,
+      "calls": 8,
+      "successful_worker_ending": true,
+      "model_http_error": null,
+      "metrics_log_sha256": "45c2873a729a548f7dee2175c4d2404bdf1663c707a085f86bece123ea33d7e3"
+    }
+  ]
+}

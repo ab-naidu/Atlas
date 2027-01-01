@@ -185,6 +185,49 @@ class StructuredTests(unittest.IsolatedAsyncioTestCase):
                 self.assertNotIn("temperature", self.requests[0])
                 self.assertEqual(p.metrics.structured_calls, 0)
 
+    async def test_gemma_keeps_brief_and_observations_in_one_user_turn(self):
+        p = await self.simulate([INTAKE, FINISH], cap=2)
+        second = self.requests[1]["messages"]
+        self.assertEqual([m["role"] for m in second], ["system", "user"])
+        brief, report = second[1]["content"].split("\n\n", 1)
+        self.assertEqual(json.loads(brief)["instruction"], Sample.instruction)
+        self.assertIn("Project record:", report)
+        self.assertIn("2.5,4", report)
+        self.assertEqual((p.metrics.calls, p.metrics.usage_calls), (2, 2))
+
+    async def test_only_local_gemma_combines_adjacent_user_messages_without_mutating_history(self):
+        image = {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}}
+        messages = [{"role": "system", "content": "rules"},
+                    {"role": "user", "content": "brief"},
+                    {"role": "assistant", "content": "read drawing"},
+                    {"role": "user", "content": "observations"},
+                    {"role": "user", "content": [image, {"type": "text", "text": "scale"}]},
+                    {"role": "user", "content": "ledger"}]
+        original = json.loads(json.dumps(messages))
+        gap = {"type": "text", "text": "\n\n"}
+        expected = original[:3] + [{"role": "user", "content": [
+            {"type": "text", "text": "observations"}, gap, image, {"type": "text", "text": "scale"},
+            gap, {"type": "text", "text": "ledger"}]}]
+        sent = []
+
+        def capture(request):
+            sent.append(json.loads(request.content)["messages"])
+            return httpx.Response(200, json={"choices": [{"finish_reason": "stop", "message": {"content": "ok"}}]})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(capture), trust_env=False) as client:
+            for provider, name, want in (("openai-compatible", "atlas-ple-gemma", expected),
+                                         ("openai-compatible", "atlas-ple-qwen", original),
+                                         ("other", "atlas-ple-gemma", original)):
+                with self.subTest(provider=provider, name=name):
+                    env = {"MODEL_API": f"{provider}/{name}", "MODEL_BASE_URL": "https://fixture.invalid/v1"}
+                    with patch.dict("os.environ", env, clear=True):
+                        model = Model(Sample(), Metrics(name, "verified"), 2, client)
+                    await model.ask(messages)
+                    self.assertEqual(sent[-1], want)
+                    self.assertEqual(messages, original)
+                    await model.ask(messages[:4])
+                    self.assertEqual(sent[-1], original[:4])
+
     async def test_single_recovery_retains_original_checks_and_fresh_reviewer(self):
         write = {"actions": [{"tool": "write", "path": OUTPUT, "text": "10 m"}]}
         p = await self.simulate([INTAKE, "not JSON", write, FINISH, {"accept": True, "issues": []}])

@@ -59,6 +59,27 @@ protected application startup script.
 The original verifier base, task briefs, rubrics and frozen eight-call worker
 entries were retained. Each model's evaluator attempted the same two tasks serially on the laptop.
 
+## Why both Gemma solar requests failed
+
+Both original solar environments failed at startup. After the database and service account repair, Gemma could begin each task. Its second model request failed in both cases. The local server recorded a system message followed by two consecutive user messages and an error requiring alternating roles. The two user messages carried the brief and the project record. This was a chat template error before grading.
+
+For the follow-up we kept the frozen entry, repaired application images, eight-call limit, task definitions and local judge. An adapter applied the [Gemma formatting function](../model_client.py) at the endpoint. It joined adjacent user content with a blank line, preserving the original order. No system or assistant turn was added. The judge's already alternating input stayed unchanged. The original HTTP 400 attempts remain in the table above.
+
+### Local Gemma follow-up on January 1, 2027
+
+Gemma used all eight calls on each task. Each first request was already compatible. The adapter joined adjacent user messages on the next seven calls per task, for 14 of 16 worker requests in total. All 16 returned HTTP 200. Supplemental review used one Intake, two Spreadsheet and five App calls. Witness testing used one Intake, two Drawing and five App calls. Each recorded two checks and two repair requests. Neither reached Reviewer. A repair request does not prove a file changed.
+
+| Task | Worker tokens, input + output | Passed criteria | Weighted points | Local score |
+| --- | ---: | ---: | ---: | ---: |
+| Solar supplemental review | 20,243 + 3,357 | 22/22 | 77/77 | 1.000 |
+| Solar witness test package | 26,028 + 2,935 | 0/34 | 0/67 | 0.000 |
+
+For supplemental review the grader used a 972-byte Markdown file and a 929-byte text file. Gemma graded its own work. We checked the two file sizes, unique criterion IDs and weighted pass calculation. No independent engineer has validated the answers.
+
+For witness testing, the verifier bound no files to the 30 criteria that required a rendering. It recorded those as `not_rendered` and failed the four programmatic checks. We do not infer that the entire workspace was empty. This zero followed a completed worker run and differs from the earlier HTTP failure zero.
+
+The evaluator exited 0. Both scores matched the saved grade, results and export. The [sanitized retry record](evidence/729e278-solar-retry.json) includes the adapter and client fingerprints, call counts and original failure reference. Both retries used local inference only. They cover the same two cases under changed conditions, so the original 52 grades, six recovery records and 25-task means remain unchanged.
+
 ## Reading these results
 
 An evaluator-recorded zero after a worker error remains a zero, with that ending

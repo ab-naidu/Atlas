@@ -16,6 +16,12 @@ lms.exe server start --bind 127.0.0.1 --port 1234
 
 Check for `atlas-local` and confirm actual GPU memory usage with `nvidia-smi`. If loading fails, try a smaller context and measure the sum of prompt and completion tokens before increasing the call cap. A short-context run may fail on real engineering documents. Record any changed limits as a separate condition.
 
+### Gemma turn formatting
+
+The two-model PLE study uses the alias `atlas-ple-gemma`. Load that identifier instead of `atlas-local` for this condition and select `openai-compatible/atlas-ple-gemma` in the local entry. Gemma's chat template can reject consecutive user messages with HTTP 400. [The model client](../model_client.py) joins adjacent user content for that alias before sending it to LM Studio. The brief, observations and image parts retain their order. An intervening assistant message keeps the turns separate. Other aliases keep their original formatting.
+
+Run `python -m pytest -q tests/test_structured_turns.py` to exercise the local request shape offline. A successful HTTP response confirms that the server accepted the request. Task completion and the verifier score require separate checks.
+
 ## Missing local rubric grades
 
 Use the [kit's replay procedure](https://github.com/google-research/ple/blob/40357c967e22240509792623c54ffd4a61e044d3/eval/README.md) on the original captured files. An absent or extra criterion ID can invalidate an entire judge response. Keep infrastructure failures separate. A completed grade of zero is final.

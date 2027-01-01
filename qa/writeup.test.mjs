@@ -15,10 +15,31 @@ const viewports = {
 const memo = JSON.parse(readFileSync(new URL('../research/evidence/729e278-memo.json', import.meta.url), 'utf8'))
 const checkpoint = JSON.parse(readFileSync(new URL('../research/evidence/729e278-first-fifteen.json', import.meta.url), 'utf8'))
 const study = JSON.parse(readFileSync(new URL('../research/evidence/729e278-local-pair.json', import.meta.url), 'utf8'))
+const recovery = JSON.parse(readFileSync(new URL('../research/evidence/729e278-recovery.json', import.meta.url), 'utf8'))
+const solar = JSON.parse(readFileSync(new URL('../research/evidence/729e278-solar-retry.json', import.meta.url), 'utf8'))
 const names = ['Gemma 3 4B', 'Qwen3 4B Instruct']
 const shared = study.models[names[0]].rows.filter(row => row.measured &&
   study.models[names[1]].rows.some(other => other.task === row.task && other.measured))
 const paired = new Set(shared.map(row => row.task))
+
+test('Recovery scores stay separate from the frozen comparison', () => {
+  const gaps = names.flatMap(worker => study.models[worker].rows
+    .filter(row => !row.measured).map(row => worker + '/' + row.task))
+  assert.equal(gaps.length, 6)
+  assert.equal(paired.size, 25)
+  assert.equal(recovery.original_grades, 52)
+  assert.deepEqual(recovery.rows.map(row => row.worker + '/' + row.task).sort(), gaps.sort())
+  for (const row of recovery.rows) {
+    assert.equal(row.measured, true)
+    if (row.worker === names[0]) {
+      assert.equal(row.details.model_http_error, 400)
+      assert.equal(row.details.successful_worker_ending, false)
+      assert.equal(row.score, 0)
+    } else {
+      assert.ok(html.includes(row.score.toFixed(6)))
+    }
+  }
+})
 
 function comparisonRow(name) {
   const condition = study.models[name]
@@ -37,6 +58,29 @@ function comparisonRow(name) {
   return [name, observed.length + '/29', String(rows.length), average('score').toFixed(3),
     Math.round(average('tokens')).toLocaleString('en-US')]
 }
+
+test('Gemma solar retries preserve the earlier failures and match weighted scores', () => {
+  const failures = recovery.rows.filter(r => r.worker === names[0])
+  assert.deepEqual(solar.rows.map(r => r.task).sort(), failures.map(r => r.task).sort())
+  assert.ok(failures.every(r => r.evidence_sha256 === solar.previous_results_sha256))
+  assert.notEqual(solar.results_sha256, solar.previous_results_sha256)
+  assert.equal(solar.exit_code, 0)
+  assert.equal(solar.http_errors, 0)
+  assert.equal(solar.merged_requests, 14)
+  for (const r of solar.rows) {
+    assert.equal(r.worker, names[0])
+    assert.ok(r.measured && r.successful_worker_ending && r.model_http_error === null)
+    assert.equal(r.calls, 8)
+    assert.equal(Object.values(r.role_calls).reduce((a, b) => a + b, 0), r.calls)
+    assert.equal(r.score, r.rubric.pass_weight / r.rubric.total_weight)
+  }
+  const review = solar.rows.find(r => r.task === 'solar-supplemental-review')
+  const witness = solar.rows.find(r => r.task === 'solar-witness-test-package')
+  assert.ok(html.includes('awarded itself ' + review.score.toFixed(3) + ' for supplemental review'))
+  assert.ok(html.includes('Witness testing scored ' + witness.score.toFixed(3)))
+  assert.equal(witness.rubric.not_rendered + witness.rubric.programmatic, witness.rubric.criteria)
+  assert.ok(html.includes(witness.rubric.not_rendered + ' criteria lacked rendered evidence'))
+})
 
 test('Writeup word limit and recorded memo evidence', t => {
   t.diagnostic(`${words} words including Markdown syntax`)

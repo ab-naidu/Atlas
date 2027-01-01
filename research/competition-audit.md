@@ -2,7 +2,7 @@
 
 ## Local study update
 
-The [independent memo run](evidence/729e278-memo.json) earned 0.302885 with Gemma 3 4B as the local judge. The two verifier copies matched a 2,109-byte text file with a Word extension. Two preflights failed. This diagnostic does not contribute to the [four-condition local comparison](README.md#local-study-at-729e278). Check the full evidence separately before considering submission.
+The [independent memo run](evidence/729e278-memo.json) earned 0.302885 with Gemma 3 4B as the local judge. The two verifier copies matched a 2,109-byte text file with a Word extension. Two preflights failed. We excluded this diagnostic from the [two-model local comparison](README.md#local-study-at-729e278). Check the full evidence separately before considering submission.
 
 ## Draft status on December 28, 2026
 

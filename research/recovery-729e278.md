@@ -63,7 +63,7 @@ entries were retained. Each model's evaluator attempted the same two tasks seria
 
 Both original solar environments failed at startup. After the database and service account repair, Gemma could begin each task. Its second model request failed in both cases. The local server recorded a system message followed by two consecutive user messages and an error requiring alternating roles. The two user messages carried the brief and the project record. This was a chat template error before grading.
 
-For the follow-up we kept the frozen entry, repaired application images, eight-call limit, task definitions and local judge. An adapter applied the [Gemma formatting function](../model_client.py) at the endpoint. It joined adjacent user content with a blank line, preserving the original order. No system or assistant turn was added. The judge's already alternating input stayed unchanged. The original HTTP 400 attempts remain in the table above.
+For the follow-up we kept the frozen entry, repaired application images, eight-call limit, task definitions and local judge. An adapter applied the [Gemma formatting function](../model_client.py) at the endpoint. It joined adjacent user content with a blank line, preserving the original order. No system or assistant turn was added. The judge's already alternating input stayed unchanged. The original HTTP 400 attempts remain in the table above. We tested the [formatting fix](../tests/test_structured_turns.py) separately offline and did not score it in the frozen 29-task study.
 
 ### Local Gemma follow-up on January 1, 2027
 

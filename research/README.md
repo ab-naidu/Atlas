@@ -12,7 +12,7 @@ The [first fifteen measured results](evidence/729e278-first-fifteen.json) are th
 
 The [memo diagnostic](evidence/729e278-memo.json) used the eight-call Gemma configuration on one task as a separate check of the local judge. Run `python -m research.memo_diagnostic "$PROBE"` from the analysis checkout with PyYAML installed. Supply the original probe condition folder including its private kit export. The reader verifies the public task slug, verifier ID, normalized score, judge and both copies of the memo. A positive ZIP test by itself does not verify a Word document.
 
-We initially planned four local conditions for the laptop, then limited the active study to two 29-task verified runs: Gemma and Qwen, both with an eight-call cap. The four-call and baseline Gemma runs are deferred. All use source `729e278351c1439a036cae7480acb125489ef599`, PLE kit `40357c967e22240509792623c54ffd4a61e044d3`, the WSL networking adjustment and cached dataset `a10b6d1b56534e2b029615b9df903e13d0a20ad7`. The original six sponsored configurations remain a separate plan. The active 58 local trials use a single concurrent task, a 32,768-token context, text-only structured turns and a maximum of 1,200 tokens per reply. The fixed rubric judge is Gemma 3 4B IT, Q4_K_M, alias `atlas-ple-gemma`. It shares weights with the Gemma worker. Scores may differ with another judge. The comparison does not measure a sponsored model.
+We planned four local conditions and ran two. Gemma and Qwen each had an eight-call cap on the same 29 briefs. The four-call and baseline Gemma runs are deferred. We used source `729e278351c1439a036cae7480acb125489ef599`, PLE kit `40357c967e22240509792623c54ffd4a61e044d3`, the WSL networking adjustment and cached dataset `a10b6d1b56534e2b029615b9df903e13d0a20ad7`. The original six sponsored configurations remain a separate plan. We scheduled the 58 task-model cases with one concurrent task, a 32,768-token context, text-only structured turns and a maximum of 1,200 tokens per reply. The fixed rubric judge is Gemma 3 4B IT, Q4_K_M, alias `atlas-ple-gemma`. It shares weights with the Gemma worker. Scores may differ with another judge. The comparison does not measure a sponsored model.
 
 | Folder | Local worker alias | Policy | Maximum calls | Status |
 | --- | --- | --- | ---: | --- |
@@ -21,7 +21,7 @@ We initially planned four local conditions for the laptop, then limited the acti
 | gemma-v4 | atlas-ple-gemma | Verified | 4 | Deferred |
 | gemma-b8 | atlas-ple-gemma | Baseline | 8 | Deferred |
 
-The original evaluator paused after 15 Gemma grades. A separate local continuation reuses audited cached images through the kit's `--tasks-dir` option. Its measurements must be labeled as modified-staging local results; they are not an unmodified official run. A missing judge result or failed environment start is unmeasured, never a zero. Until both 29-task rows have measurements, withhold full-cohort means and a cross-model winner.
+We paused the original evaluator after 15 Gemma grades. We continued locally using audited cached images through the kit’s `--tasks-dir` option. These measurements used modified staging. A missing judge result or failed environment start remains unmeasured. We withhold full-cohort means and a cross-model ranking.
 
 ### Read the local comparison
 
@@ -29,7 +29,7 @@ The saved comparison has 52 grades across the 58 task-model cases. On the same 2
 
 All six [recovery checks](recovery-729e278.md) have recorded diagnostic grades. The two initial Gemma solar grades are failure zeros after HTTP 400 errors and unsuccessful worker endings. Qwen completed both repaired solar tasks with grades of 0.220779 and 0.940299. Its two saved-output judge diagnostics scored 0.032787 and 0.307692. The [sanitized recovery record](evidence/729e278-recovery.json) preserves changed conditions and exit codes.
 
-On January 1, a [separate Gemma retry](evidence/729e278-solar-retry.json) joined adjacent user messages for the two solar tasks. All 16 worker calls succeeded. Supplemental review scored 1.000 with Gemma judging its own work. Witness testing scored 0.000 with no rendered evidence for 30 criteria and four failed programmatic checks. Keep both retries and the six earlier diagnostics outside the original paired figures and means.
+On January 1, a [separate Gemma retry](evidence/729e278-solar-retry.json) joined adjacent user messages for the two solar tasks. All 16 worker calls succeeded. Supplemental review scored 1.000 with Gemma judging its own work. Witness testing scored 0.000 with no rendered evidence for 30 criteria and four failed programmatic checks. Keep both retries and the six earlier diagnostics outside the original paired figures and means. We tested the [Gemma formatting change](../tests/test_structured_turns.py) separately offline. We did not score it in the frozen 29-task study.
 
 Docker Desktop lists the task slug, followed by a short trial ID. An `env-main` container supplies the worker's tools and files. A `verifier` container checks the saved work. LM Studio hosts the model on the laptop. On Qwen tasks it can switch from Qwen to Gemma when the verifier needs rubric grading. Some tasks use deterministic checks only. The desktop window can be closed during a run if the engine keeps running. Check `docker ps` for active tasks. Brief gaps are normal between containers.
 
@@ -185,11 +185,14 @@ The selected clone has a detached HEAD. Ensure the exact checked commit is publi
 
 ## Check the draft offline
 
-Run from the Atlas repository containing the candidate and measured commits. Use an environment with PyYAML and Pillow. The default draft is `research/writeup.md` and the default SHA is local HEAD. Omit `--study` to list missing evidence before a full report exists.
+We keep the release SHA separate from the measured revision. From a clean Git checkout, run the export below with the [QA dependencies](../qa/README.md) installed. It expands the first-line `git rev-parse HEAD` marker, pins the four figure URLs and writes the review files under `local-runs/writeup-qa/`. The body keeps the measured revision `729e278`. Use the exported Markdown for Kaggle. The Project Links description is “Python harness, cooling pilot measurements, verification tests, and the 25-task paired two-model study.”
+
+Run the evidence checker with PyYAML and Pillow. Omit `--study` to list missing evidence before a full report exists.
 
 ```bash
-python research/check_release.py --sha "$(git -C "$ENTRY" rev-parse HEAD)" \
-  --study "$STUDY/report" --writeup research/writeup.md
+node qa/preview.mjs
+python research/check_release.py --sha "$(git rev-parse HEAD)" \
+  --study "$STUDY/report" --writeup local-runs/writeup-qa/writeup.md
 ```
 
 The [checker](check_release.py) compares the first-line SHA, word count, model table and judge disclosure with the local report. It checks paired task coverage, scaling, failure annotations and four PNGs. Exit 1 lists gaps. Exit 0 covers local consistency only. Inspect the original traces, figure contents, published commit, official kit results and Kaggle gallery and Project Links separately. This command never submits a writeup.

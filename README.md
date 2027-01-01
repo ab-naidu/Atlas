@@ -18,7 +18,7 @@ File structure is only one test. In an [earlier cooling study](research/cooling-
 
 We used the same 29 development briefs and an eight-call cap per task. The [frozen study](research/README.md#local-study-at-729e278) recorded 52 of 58 possible grades. Both means below use only the **25 tasks graded for both models**.
 
-| Worker | Graded tasks | Mean score | Mean worker tokens |
+| Worker | Graded tasks | Paired mean (n=25) | Mean worker tokens (n=25) |
 | --- | ---: | ---: | ---: |
 | Gemma 3 4B | 27/29 | 0.203 | 37,853 |
 | Qwen3 4B Instruct | 25/29 | 0.213 | 43,896 |
@@ -39,7 +39,7 @@ From the repository root, use [uv](https://docs.astral.sh/uv/) to regenerate bot
 uv run --python 3.11 --with matplotlib python -m research.paired_figures --out local-runs/paired-figures
 ```
 
-The [study protocol](research/README.md#running-the-local-comparison) covers new trials. The measured harness revision was [`729e278`](https://github.com/ab-naidu/Atlas/commit/729e278351c1439a036cae7480acb125489ef599). Later changes, including the [Word writer](docx_output.py), have separate tests.
+We measured [`729e278`](https://github.com/ab-naidu/Atlas/commit/729e278351c1439a036cae7480acb125489ef599) in the frozen 29-task study. We later added a [guarded Word writer](docx_output.py) and corrected [local Gemma message formatting](model_client.py). We tested [Word output](tests/test_docx_output.py) and [message formatting](tests/test_structured_turns.py) separately offline. Neither change was scored in the frozen study. See the [study protocol](research/README.md#running-the-local-comparison) for new trials.
 
 ## Run tests
 

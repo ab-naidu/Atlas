@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 import { chromium, firefox, webkit } from 'playwright'
-import { buildPreview, output } from './preview.mjs'
+import { buildPreview, draftFields, output } from './preview.mjs'
 
-const { path, words } = buildPreview()
+const { path, words, sha, source } = buildPreview()
 const html = readFileSync(path, 'utf8')
 const viewports = {
   phone: { width: 360, height: 800 },
@@ -21,6 +21,24 @@ const names = ['Gemma 3 4B', 'Qwen3 4B Instruct']
 const shared = study.models[names[0]].rows.filter(row => row.measured &&
   study.models[names[1]].rows.some(other => other.task === row.task && other.measured))
 const paired = new Set(shared.map(row => row.task))
+
+test('Export binds the header and figures to the release and preserves the measured revision', () => {
+  const release = 'a'.repeat(40)
+  const fields = draftFields(source, release)
+  const body = fields['description.md']
+  assert.ok(body.startsWith('Development SHA · `' + release + '` · '))
+  assert.ok(body.includes('/commit/' + study.source_commit + ')'))
+  assert.equal(body.split('/' + release + '/research/figures/').length - 1, 4)
+  assert.ok(!body.includes(fields['title.txt']) && !body.includes(fields['subtitle.txt']))
+  assert.ok(fields['project-caption.txt'].includes('the ' + paired.size + '-task paired two-model study.'))
+  assert.throws(() => draftFields(source, release.slice(1)))
+  assert.throws(() => draftFields(fields['writeup.md'], release))
+  const positive = names.flatMap(name => study.models[name].rows.filter(r => r.measured && r.score > 0))
+  const invalid = positive.filter(r => r.category === 'Positive rubric grade; invalid DOCX')
+  assert.ok(body.includes(invalid.length + ' of ' + positive.length + ' positive local grades'))
+  assert.ok(body.includes('Neither was scored in the frozen 29-task study.'))
+  assert.ok(body.includes('We would test an earlier write'))
+})
 
 test('Recovery scores stay separate from the frozen comparison', () => {
   const gaps = names.flatMap(worker => study.models[worker].rows
@@ -131,7 +149,7 @@ async function checkEvidence(page) {
   const article = page.getByRole('article')
   assert.match(await article.getByRole('heading', { level: 1 }).innerText(), /^Atlas Caliper/)
   const text = await article.innerText()
-  assert.match(text, /^Development SHA · [a-f0-9]{40} ·/)
+  assert.ok(text.startsWith('Development SHA · ' + (sha ?? 'git rev-parse HEAD') + ' ·'))
   assert.ok(text.includes(memo.score.toFixed(6)))
   assert.ok(text.includes(memo.memo.bytes.toLocaleString('en-US') + ' bytes'))
   assert.match(text, /With four calls, Atlas initially holds back two.*With eight, it holds back three/)

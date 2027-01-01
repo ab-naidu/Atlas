@@ -2,6 +2,26 @@
 
 These are development commands. The competition entry keeps its sponsored model, CPU-only runtime and evaluator-provided key. No local model server, judge credentials, SSH configuration or model weights belong in that entry. The examples use the [PLE local-model guide](https://github.com/google-research/ple/blob/5cf736f8b6e6f28eea71cae52de0c3bedaa88fa2/docs/local-models.md) and [evaluator](https://github.com/google-research/ple/blob/5cf736f8b6e6f28eea71cae52de0c3bedaa88fa2/eval/README.md).
 
+## Configure private credentials
+
+[atlas.env.example](../atlas.env.example) is an empty template. For a Linux or WSL evaluation, run this Bash command from the repository root to create a private copy outside the checkout. It preserves an existing file.
+
+```bash
+( set -C; umask 077; cat atlas.env.example > "$HOME/atlas.env" )
+```
+
+Uncomment and fill only required variables in that private file. Pass it as `--env-file "$HOME/atlas.env"` to the evaluator. Do not put credentials in the manifest, source, logs or writeup.
+
+| Use | Required access |
+| --- | --- |
+| Offline verification and QA | No API keys. The optional customer advisor has separate [gateway settings](../deploy/README.md#optional-ai-assistance). |
+| Public development tasks | Approved [Hugging Face dataset](https://huggingface.co/datasets/google/physical-engineerings-last-exam) access plus a [read token](https://huggingface.co/settings/tokens) as `HF_TOKEN` or an authenticated local Hugging Face session. |
+| Direct OpenAI experiment | `OPENAI_API_KEY` for `openai/<model>`. The harness only falls back to this variable for `https://api.openai.com/v1`. |
+| Local or custom model | Set the model base URL and use a separate `MODEL_API_KEY` for that server if required. Local Gemma and Qwen runs do not need an OpenAI key. |
+| Local sponsored-model experiment | `MODEL_PROXY_URL` and `MODEL_PROXY_KEY` for a configured gateway. The official Vertex AI option also needs Google Cloud application default credentials, project access and billing on the proxy host. |
+| Judged development tasks | For an explicit OpenAI-compatible judge set `JUDGE_BASE_URL`, `JUDGE_API_KEY` and `JUDGE_MODEL`. Record the exact judge across conditions. Check the [fallback rules](https://github.com/google-research/ple/blob/main/eval/README.md). |
+| Hosted competition | The organizer injects model settings. Keep the entry free of personal keys. |
+
 ## Laptop pilot
 
 This Windows laptop has an RTX 5060 Laptop GPU with about 8 GiB of VRAM and a local Gemma 3 4B model. In PowerShell check for an existing server first. Start the following only on free ports. These commands use [LM Studio model loading](https://lmstudio.ai/docs/cli/local-models/load) and [loopback serving](https://lmstudio.ai/docs/cli/serve/server-start).

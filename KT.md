@@ -4,6 +4,8 @@ Use this guide to run the first example, follow a task through the code and unde
 
 ## First ten minutes
 
+**Reading the research** — Start with the [research summary](README.md) for the question, method and local results. [Reproduce the paired means and figures](README.md#reproduce-the-analysis) from the saved records without starting a model. Follow the [study protocol](research/README.md) for new trials, the [verification guide](research/verification.md) for worked examples and the [private configuration guide](research/serving.md#configure-private-credentials) for evaluator access.
+
 **Testing on another laptop** — Share the complete source ZIP and the [short setup guide](START-HERE.md). Install uv once, then use **Start Atlas.cmd** on Windows. Option 1 runs a Python-only sample. Option 2 opens the assisted workspace. Option 3 runs a three-case consistency check with local Gemma. Options 2 and 3 require the local model and LM Studio. The guide includes equivalent terminal commands. The original laptop's GPU, model weights, credentials and saved history are outside the ZIP. A standalone HTML agent map shows a fixed synthetic example without running inference.
 
 **Open the engineering workspace** by running `python Atlas.py` in the repository root or extracted source archive. [Atlas.py](Atlas.py) tries the current interpreter and falls back to the project's `.venv` when core imports are missing. Add `--no-browser` to print the private loopback URL. The first example needs no keys. For a fresh checkout without dependencies, use uv.
@@ -181,6 +183,8 @@ For an interrupted local comparison, wait until the original evaluator and any g
 
 ## Maintenance and verification
 
+For Windows, use the [Python 3.11 test command](README.md#run-tests). On this machine Python 3.12.13 reported different `st_ctime_ns` values through `lstat` and `fstat` for the same file. The batch approval check rejected the snapshot. Preserve the input checks and investigate any mismatch before acting on a report.
+
 Keep [AGENTS.md](AGENTS.md) with the repository. For every change set, refresh the affected sections above and prepend one dated activity entry below. Preserve older entries. Document roles, actions, context passed, retention and validation, even when the answer is unchanged. Run the staged check before each commit. The pull request workflow also checks the committed diff once available on the remote. The check validates structure and retained history. A reviewer must verify accuracy.
 
 ```sh
@@ -201,6 +205,14 @@ For the separate local comparison, a validated completed Gemma attempt can hand 
 **Reading the two-model results** — On the evaluation laptop, open `prebuilt-index.html` under the private study directory. The original 15-grade checkpoint stays frozen. The active page shows separate task rows for Gemma and Qwen. Both pages display the current Docker task and loaded LM Studio model. The local status reader replaces one timestamped snapshot every ten seconds while the model session is open. A loaded model does not imply a grade. A measured zero counts, and a failed judge or environment leaves a gap. The private closeout waits for the worker to exit, audits captured files and reconciles 58 statuses with the trial exports before preparing a review copy. It does not publish results. For offline figure tests, use an environment with Matplotlib and Pillow installed. The [study guide](research/README.md#read-the-local-comparison) explains how to reproduce the plots without running a model. Both descriptive means use exactly the tasks graded for both workers.
 
 ## Activity log
+
+### 2027-01-01 Lead the repository with the study and reproducible results
+
+- **Agents** One agent still uses six roles. Intake records requirements, Drawing locates source evidence, Spreadsheet checks quantities, App interacts with project tools, General coordinates calculations and Reviewer inspects the saved result. Runtime behavior is unchanged.
+- **Activities** Reorganized the root README around the research question, method, local comparison, limitations and reproduction commands. Moved worked examples to the verification guide and private configuration instructions to the serving guide. Existing setup and deployment guides remain linked.
+- **Shared context** The task brief, source references, units, paths and observed results still pass through the same task record. Reviewer still receives selected evidence in a fresh conversation. Context boundaries are unchanged.
+- **Storage and retention** Storage and retention are unchanged. The task record lives in memory for one task. Sanitized evidence remains in Git. Reproduced charts stay under the ignored local output directory until the operator removes them.
+- **Checks** Recomputed the paired means on 25 tasks and confirmed the 10 invalid Word packages across 14 positive grades. Both regenerated plots matched the committed files byte for byte. Checked 112 local documentation links. On Windows, 17 batch approval tests failed under Python 3.12.13. The documented Python 3.11 command passed 1,463 tests and 143 subtests with five platform skips. All 11 Word tests passed under Ubuntu, including those five. All 48 Playwright tests passed. No model evaluation or competition submission ran.
 
 ### 2027-01-01 Repair the local Gemma turn format and isolate solar retries
 

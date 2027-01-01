@@ -4,7 +4,7 @@ Atlas runs one PLE agent with six roles. Intake records the brief. The controlle
 
 The study asks whether reopening a saved deliverable and reviewing its evidence recovers more credit than spending the same call allowance on drafting. `baseline` and `verified` share the model, intake, specialist prompts and task tools. The verified condition reserves calls for checks, review and repairs. A paired score change measures this bundle. Attributing the change to any one component requires a separate ablation.
 
-For local workers and rubric judges, see [Private model serving](serving.md).
+For the current implementation, see [verification rules and worked examples](verification.md). For new trials, see [private model serving](serving.md) and [credential setup](serving.md#configure-private-credentials).
 
 ## Local study at `729e278`
 

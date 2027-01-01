@@ -1,5 +1,7 @@
 # Atlas Caliper experiments
 
+For your first trial, start with [PLE setup on a new machine](ple-setup.md). For a sample without dataset access or model keys, follow the [laptop guide](../START-HERE.md).
+
 Atlas runs one PLE agent with six roles. Intake records the brief. The controller routes work among General engineering, Spreadsheet, Drawing and App. Reviewer receives a fresh view of the evidence. Python checks the actual files.
 
 The study asks whether reopening a saved deliverable and reviewing its evidence recovers more credit than spending the same call allowance on drafting. `baseline` and `verified` share the model, intake, specialist prompts and task tools. The verified condition reserves calls for checks, review and repairs. A paired score change measures this bundle. Attributing the change to any one component requires a separate ablation.
@@ -102,7 +104,7 @@ Run the following in Bash from the committed entry. Set `KIT`, `RUNS`, and `LOCA
 ```bash
 KIT="$HOME/ple"
 RUNS="$HOME/atlas-runs"
-LOCAL_ENV="$HOME/atlas.env"
+LOCAL_ENV="$HOME/atlas-ple.env"
 MODEL_A=google-cloud/gemini-4-neon
 MODEL_B=google-cloud/gpt-oss-120b
 
@@ -170,10 +172,10 @@ For a local development model, import the original export first. In `submission.
 
 Review artifact warnings, missing tasks, secrets and file limits before staging. The sponsored smoke test uses `MODEL_PROXY_URL` and `MODEL_PROXY_KEY` from the external settings file and may consume credits.
 
-Plan the release note before measurement. Include a dated `KT.md` entry describing the configuration and checks already performed in the source commit used by the study. For publication, use a separate fresh worktree on that source commit's parent, replay the source change with `git cherry-pick --no-commit`, then copy the selected condition's reviewed manifest and exported artifacts into it. Set `ENTRY` to this worktree. This keeps the measured source, including the guide, intact while staging the guide in the release commit. Preserve the original study clone. If the staged guide fails validation or the release differs outside the permitted files, stop and reconcile the candidate before release.
+Plan the release note before measurement. Include a dated `DEVELOPMENT.md` entry describing the configuration and checks already performed in the source commit used by the study. For publication, use a separate fresh worktree on that source commit's parent, replay the source change with `git cherry-pick --no-commit`, then copy the selected condition's reviewed manifest and exported artifacts into it. Set `ENTRY` to this worktree. This keeps the measured source, including the guide, intact while staging the guide in the release commit. Preserve the original study clone. If the staged guide fails validation or the release differs outside the permitted files, stop and reconcile the candidate before release.
 
 ```bash
-git -C "$ENTRY" add -- artifacts submission.yaml KT.md
+git -C "$ENTRY" add -- artifacts submission.yaml DEVELOPMENT.md
 (cd "$ENTRY" && python scripts/check_kt.py --staged) || exit 1
 git -C "$ENTRY" commit -m "Record measured PLE development artifacts"
 uv run python -m kit artifacts "$ENTRY"

@@ -1,4 +1,4 @@
-# Atlas Caliper knowledge transfer
+# Atlas Caliper developer guide
 
 Use this guide to run the first example, follow a task through the code and understand what the next operator can recover. Atlas is a Python project. It uses model inference, Python tools and file checks. There is no model training step for onboarding.
 
@@ -6,7 +6,9 @@ Use this guide to run the first example, follow a task through the code and unde
 
 **Reading the research** — Start with the [research summary](README.md) for the question, method and local results. [Reproduce the paired means and figures](README.md#reproduce-the-analysis) from the saved records without starting a model. Follow the [study protocol](research/README.md) for new trials, the [verification guide](research/verification.md) for worked examples and the [private configuration guide](research/serving.md#configure-private-credentials) for evaluator access.
 
-**Testing on another laptop** — Share the complete source ZIP and the [short setup guide](START-HERE.md). Install uv once, then use **Start Atlas.cmd** on Windows. Option 1 runs a Python-only sample. Option 2 opens the assisted workspace. Option 3 runs a three-case consistency check with local Gemma. Options 2 and 3 require the local model and LM Studio. The guide includes equivalent terminal commands. The original laptop's GPU, model weights, credentials and saved history are outside the ZIP. A standalone HTML agent map shows a fixed synthetic example without running inference.
+**Testing on another laptop** — Follow [Start here](START-HERE.md) to clone the default branch or use a full source ZIP. Option 1 in **Start Atlas.cmd** runs the Python checks. Options 2 and 3 use LM Studio and a local Gemma model. None of these options needs the PLE dataset or cloud keys. Equivalent terminal commands are in the guide. Use a separate checkout for the scripted tests on the submitted commit.
+
+**Running actual PLE tasks** — Follow [the PLE setup guide](research/ple-setup.md) to request individual access, check a private read token and prepare an isolated trial. The sample browser session, a research experiment and the submitted competition harness have separate settings and results. A prepared experiment has no measurements until the evaluator runs.
 
 **Open the engineering workspace** by running `python Atlas.py` in the repository root or extracted source archive. [Atlas.py](Atlas.py) tries the current interpreter and falls back to the project's `.venv` when core imports are missing. Add `--no-browser` to print the private loopback URL. The first example needs no keys. For a fresh checkout without dependencies, use uv.
 
@@ -153,9 +155,9 @@ The interactive JSON is an example record. Only the CLI's full v1 reports can be
 | Static sample, offline Docker demo, local review and comparison | No credentials. For customer jobs use a read-only snapshot, separate approved policy, isolated process with quotas and a fresh output directory. The CLI has no listener. |
 | Optional customer advisor | Administrator enables `ATLAS_ADVISOR_ENABLED=1` and sets `ATLAS_MODEL_BASE_URL`, `ATLAS_MODEL_NAME`, `ATLAS_MODEL_KEY` with approved egress, then requests `--advise`. The model sees structured counts and verdicts and chooses predefined checklist items. It cannot override the verdict. Requested advice that fails puts the review on hold. |
 | PLE public development tasks | Accepted Hugging Face access and a read-only `HF_TOKEN` for gated downloads. The kit uses Linux or WSL, Docker and uv. |
-| PLE model and grading | Use `MODEL_PROXY_URL` and `MODEL_PROXY_KEY` for the configured sponsored model. A separate OpenAI experiment uses `OPENAI_API_KEY`. A compatible private endpoint uses its explicit base URL and `MODEL_API_KEY` as needed. Pin `JUDGE_BASE_URL`, `JUDGE_API_KEY` and `JUDGE_MODEL` for comparable judged runs. |
+| PLE model and grading | Use `MODEL_PROXY_URL` and `MODEL_PROXY_KEY` for the configured sponsored model. A separate OpenAI experiment uses `OPENAI_API_KEY`. The pinned kit requires a base URL and a nonempty `MODEL_API_KEY` for an OpenAI-compatible local worker. Pin `JUDGE_BASE_URL`, `JUDGE_API_KEY` and `JUDGE_MODEL` for comparable judged runs. |
 
-Use [atlas.env.example](atlas.env.example) as a template for an external private file such as `~/atlas.env` on Linux. Set its permissions to 600. Select it explicitly in the study runner. Avoid overwriting existing credentials. The customer package needs none of the competition keys. Never put tokens in the repository, reports or chat.
+Use [atlas.env.example](atlas.env.example) as a template for an external private file such as `~/atlas-ple.env` on Linux. Set its permissions to 600. Select it explicitly in the study runner. Avoid overwriting existing credentials. The customer package needs none of the competition keys. Never put tokens in the repository, reports or chat.
 
 **Troubleshooting.** For a demo error, verify the ZIP digest, extract all files, check the local Docker context and use a writable output parent. For a check on hold, inspect the failed stage, unit and source location. Correct the snapshot or obtain a newly approved plan, then run in a fresh directory. Keep the old evidence. When a permit ID is already locked, use the reserved ID returned by the tool, such as `permit-cited`. Both checks remain active. A pending asset spelling may be corrected for case only. A full registry conflict requires human review. A missing model connection or provider limit must be resolved before interpreting any evaluation result.
 
@@ -204,6 +206,14 @@ For a release, follow the [offline draft check](research/README.md#check-the-dra
 The activity log below preserves dated observations and earlier decisions. Use the evidence summary above for current counts.
 
 ## Activity log
+
+### 2027-01-01 Separate laptop tests from benchmark setup and rename the developer guide
+
+- **Agents** One agent still uses six roles. Intake records requirements, Drawing locates source evidence, Spreadsheet prepares quantities, App interacts with project tools, General assembles outputs and Reviewer checks selected evidence.
+- **Activities** We documented Git and ZIP setup, local Gemma, scripted tests on the submitted commit and separate PLE evaluation paths. The history check follows the guide across the rename to `DEVELOPMENT.md`.
+- **Shared context** Handoffs are unchanged. Requirements, units, file paths and observations stay in the task record. Reviewer receives a fresh view. Dataset access settings belong to the evaluator and never enter the role instructions.
+- **Storage and retention** Storage is unchanged. Task context ends with each task. The local workspace retains up to 12 recent reports in memory until eviction or shutdown. Saved exports, credentials, task caches and evaluator results remain on the operator's machine until removed. Only public instructions and synthetic tests are included here.
+- **Checks** A fresh public checkout completed the no-key sample, six-role display, corrected copy and ZIP download. The frozen release passed 17 scripted harness tests plus kit validation and artifact inventory. The inventory still reports 10 usable tasks. These are setup checks and add no competition scores.
 
 ### 2027-01-01 Audit the study claims and export the Kaggle draft from Git
 

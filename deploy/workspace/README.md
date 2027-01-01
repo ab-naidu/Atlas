@@ -35,7 +35,7 @@ Select **Roles 6** at the top of the workspace or **How the 6 roles work togethe
 
 Each step shows its state. For example, **No drawings** means the role found no drawing files to inspect. Select any role to see its inputs, what it did, what it passed on and which Python file handled it. **6 of 6 complete** describes workflow progress. The report can still be on hold. **0 model calls** means the local Python workflow handled this review.
 
-The **PLE competition** view shows one agent with six roles. Python selects the role for each turn, using one model and a shared task record. The diagram explains the architecture without running an evaluation. Read [the handoff and context guide](../../KT.md#how-many-agents-run) for the full comparison.
+The **PLE competition** view shows one agent with six roles. Python selects the role for each turn, using one model and a shared task record. The diagram explains the architecture without running an evaluation. Read [the handoff and context guide](../../DEVELOPMENT.md#how-many-agents-run) for the full comparison.
 
 To share a portable demonstration, generate one HTML file from the built-in pipe example. The script refuses to replace an existing file. The recipient can open the HTML directly in a browser. It contains synthetic evidence only and has no live connection to your reviews.
 
@@ -71,7 +71,7 @@ A source and an issued table can also be separate, for example `id,length_m,coun
 
 ## Context and history
 
-The six roles use one job record. Intake registers the brief and hashes. Drawing and spreadsheet roles extract evidence. General engineering recomputes rows and supported limits. App prepares a change register and reads back safe CSV proposals. Reviewer checks whether the results can be reported without a hold. No role can approve a design. See [KT.md](../../KT.md) for the data flow and the separate PLE workflow.
+The six roles use one job record. Intake registers the brief and hashes. Drawing and spreadsheet roles extract evidence. General engineering recomputes rows and supported limits. App prepares a change register and reads back safe CSV proposals. Reviewer checks whether the results can be reported without a hold. No role can approve a design. See [DEVELOPMENT.md](../../DEVELOPMENT.md) for the data flow and the separate PLE workflow.
 
 The server holds the last 12 jobs and their proposed files in process memory. Temporary uploads normally disappear at job completion. A crash can leave files in the OS temporary directory. Files chosen in the browser remain selected until replaced, removed or the page closes. Closing the tab leaves the server running.
 

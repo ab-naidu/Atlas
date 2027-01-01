@@ -4,6 +4,8 @@ Atlas Caliper is a Python agent harness for [Physical-Engineering’s Last Exam 
 
 **10 of 14 positive local grades involved an invalid Word document.** On the spillway task, Gemma scored 0.919 and Qwen scored 1.000. Both saved plain text with a `.docx` extension. Each file matched the copy received by the evaluator. The [task records](research/evidence/729e278-local-pair.json) report file checks separately from scores. We did not assess the file format for the other four positive grades.
 
+[Start on a laptop](START-HERE.md) | [Developer guide](DEVELOPMENT.md) | [Run PLE tasks](research/ple-setup.md)
+
 ## Method
 
 One agent uses **six roles** and a shared model-call budget. Intake records the requested outputs and constraints. The controller routes work among Drawing, Spreadsheet, Project app and General engineering. These roles pass source references, units, file paths and observations through a task record.
@@ -47,4 +49,4 @@ We measured [`729e278`](https://github.com/ab-naidu/Atlas/commit/729e278351c1439
 uv run --python 3.11 --with-requirements requirements.txt --with pytest --with pyyaml --with matplotlib python -m pytest -q tests research/test_study.py research/test_paired_figures.py
 ```
 
-[Role handoffs](KT.md#how-context-moves-within-one-ple-task) · [Local demo](START-HERE.md) · [Deployment](deploy/README.md) · [Browser tests](qa/README.md) · [Apache 2.0 license](LICENSE)
+[Role handoffs](DEVELOPMENT.md#how-context-moves-within-one-ple-task) · [Local demo](START-HERE.md) · [Deployment](deploy/README.md) · [Browser tests](qa/README.md) · [Apache 2.0 license](LICENSE)

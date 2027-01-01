@@ -7,17 +7,17 @@ These are development commands. The competition entry keeps its sponsored model,
 [atlas.env.example](../atlas.env.example) is an empty template. For a Linux or WSL evaluation, run this Bash command from the repository root to create a private copy outside the checkout. It preserves an existing file.
 
 ```bash
-( set -C; umask 077; cat atlas.env.example > "$HOME/atlas.env" )
+( set -C; umask 077; cat atlas.env.example > "$HOME/atlas-ple.env" )
 ```
 
-Uncomment and fill only required variables in that private file. Pass it as `--env-file "$HOME/atlas.env"` to the evaluator. Do not put credentials in the manifest, source, logs or writeup.
+Uncomment and fill only required variables in that private file. Pass it as `--env-file "$HOME/atlas-ple.env"` to the evaluator. Do not put credentials in the manifest, source, logs or writeup.
 
 | Use | Required access |
 | --- | --- |
 | Offline verification and QA | No API keys. The optional customer advisor has separate [gateway settings](../deploy/README.md#optional-ai-assistance). |
 | Public development tasks | Approved [Hugging Face dataset](https://huggingface.co/datasets/google/physical-engineerings-last-exam) access plus a [read token](https://huggingface.co/settings/tokens) as `HF_TOKEN` or an authenticated local Hugging Face session. |
 | Direct OpenAI experiment | `OPENAI_API_KEY` for `openai/<model>`. The harness only falls back to this variable for `https://api.openai.com/v1`. |
-| Local or custom model | Set the model base URL and use a separate `MODEL_API_KEY` for that server if required. Local Gemma and Qwen runs do not need an OpenAI key. |
+| Local or custom model | For the pinned PLE kit, supply the local model base URL and a nonempty `MODEL_API_KEY` for the worker. See [local Gemma configuration](ple-setup.md#a-local-gemma-on-the-research-branch). The standalone Atlas workspace needs neither setting. |
 | Local sponsored-model experiment | `MODEL_PROXY_URL` and `MODEL_PROXY_KEY` for a configured gateway. The official Vertex AI option also needs Google Cloud application default credentials, project access and billing on the proxy host. |
 | Judged development tasks | For an explicit OpenAI-compatible judge set `JUDGE_BASE_URL`, `JUDGE_API_KEY` and `JUDGE_MODEL`. Record the exact judge across conditions. Check the [fallback rules](https://github.com/google-research/ple/blob/main/eval/README.md). |
 | Hosted competition | The organizer injects model settings. Keep the entry free of personal keys. |

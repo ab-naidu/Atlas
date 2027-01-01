@@ -1,0 +1,4 @@
+The task budget ended before completion.
+Outstanding checks: ["{\"path\": \"/filesystem/dc_structural__eor_revision__blind/output/submission.zip\", \"error\": \"could not read /filesystem/dc_structural__eor_revision__blind/output/submission.zip: no such file or directory\", \"detail\": \"{\\\"path\\\": \\\"/filesystem/dc_structural__eor_revision__blind/output/submission.zip\\\", \\\"ok\\\": false, \\\"error\\\": \\\"could not read /filesystem/dc_structural__eor_revision__blind/output/submission.zip: no such file or directory\\\"}\"}"]
+Most recent provisional conclusion: Budget exhausted. Check the saved files for gaps.
+Declared deliverables: ["/filesystem/dc_structural__eor_revision__blind/output/submission.zip"]

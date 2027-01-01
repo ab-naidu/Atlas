@@ -1,6 +1,11 @@
 name: atlas-caliper
 model_api: google-cloud/gemini-4-neon
-install: >-
-  uv venv --python 3.12 /opt/harness/venv
-  && uv pip install --python /opt/harness/venv/bin/python -r {src}/requirements.txt
+install: uv venv --python 3.12 /opt/harness/venv && uv pip install --python /opt/harness/venv/bin/python
+  -r {src}/requirements.txt
 serve: /opt/harness/venv/bin/python {src}/serve.py
+env:
+  PLE_VARIANT: verified
+  PLE_MAX_CALLS: '8'
+  PLE_STRUCTURED_TURNS: '1'
+  PLE_MAX_OUTPUT_TOKENS: '1200'
+  PLE_TEXT_ONLY: '1'

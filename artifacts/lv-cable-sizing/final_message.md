@@ -1,0 +1,4 @@
+Stopped after three invalid turns. Human review required.
+Outstanding checks: ["{\"path\": \"/filesystem/electrical__lv_cable_sizing__blind/output/submission.zip\", \"error\": \"could not read /filesystem/electrical__lv_cable_sizing__blind/output/submission.zip: no such file or directory\", \"detail\": \"{\\\"path\\\": \\\"/filesystem/electrical__lv_cable_sizing__blind/output/submission.zip\\\", \\\"ok\\\": false, \\\"error\\\": \\\"could not read /filesystem/electrical__lv_cable_sizing__blind/output/submission.zip: no such file or directory\\\"}\"}"]
+Most recent provisional conclusion: Review checkpoint reached without a worker conclusion. Declared files: ["/filesystem/electrical__lv_cable_sizing__blind/output/submission.zip"]
+Declared deliverables: ["/filesystem/electrical__lv_cable_sizing__blind/output/submission.zip"]

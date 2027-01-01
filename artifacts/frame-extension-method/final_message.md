@@ -1,0 +1,4 @@
+The task budget ended before completion.
+Outstanding checks: ["{\"path\": \"/filesystem/field_eng__constructability_4d__blind/output/submission.zip\", \"error\": \"could not read /filesystem/field_eng__constructability_4d__blind/output/submission.zip: no such file or directory\", \"detail\": \"{\\\"path\\\": \\\"/filesystem/field_eng__constructability_4d__blind/output/submission.zip\\\", \\\"ok\\\": false, \\\"error\\\": \\\"could not read /filesystem/field_eng__constructability_4d__blind/output/submission.zip: no such file or directory\\\"}\"}"]
+Most recent provisional conclusion: Budget exhausted. Check the saved files for gaps.
+Declared deliverables: ["/filesystem/field_eng__constructability_4d__blind/output/submission.zip"]

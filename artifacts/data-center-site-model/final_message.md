@@ -1,0 +1,5 @@
+The task budget ended before completion.
+Outstanding checks: ["The bytes and inspection are unchanged. Do not read this again. Calculate the missing quantity, edit the deliverable or hand off a specific unresolved issue.", "{\"path\": \"submission/model.ifc\", \"error\": \"Error: Unable to parse IFC SPF header\", \"detail\": \"{\\\"path\\\": \\\"submission/model.ifc\\\", \\\"bytes\\\": 6, \\\"ok\\\": false, \\\"error\\\": \\\"Error: Unable to parse IFC SPF header\\\", \\\"checks\\\": [], \\\"warnings\\\": [], \\\"version\\\": {\\\"path\\\": \\\"submission/model.ifc\\\", \\\"sha256\\\": \\\"14925f657b7cefec6b2d6161c6b61f0b2aba93e3bc146b11616b78c86e897212\\\", \\\"mtime\\\": \\\"2026-12-29 06:40:19.392699890 +0000\\\"}, \\\"blocked\\\": true, \\\"reuse\\\": \\\"The bytes and inspection are unchanged. Do not read this again. Calculate the missing quantity, edit the deliverable or hand off a specific unresolved issue.\\\"}\"}"]
+Most recent provisional conclusion: Review checkpoint reached without a worker conclusion. Declared files: ["submission/model.ifc"]
+Files observed written: ["submission/model.ifc"]
+Declared deliverables: ["submission/model.ifc"]

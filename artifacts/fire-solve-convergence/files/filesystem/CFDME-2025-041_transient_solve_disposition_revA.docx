@@ -1,0 +1,36 @@
+**Disposition - Ocotillo Desert Fire (CFDME-2025-041) Steady Solve Attempt 3**
+
+**Date:** 10/10/2025
+
+**Executive Summary:** This document details the disposition of steady-solve attempt 3 for the Ocotillo desert-fire CFD simulation (CFDME-2025-041). The run failed to achieve a stable, converged solution within the allotted time and did not meet the specified residual plateau criteria. A steady solution does not exist.
+
+**Residual Plateau Analysis:** The final run exhibited a residual plume at approximately 60 seconds with a dominant frequency of 0.8 Hz and a period of 1.25 seconds. This deviates significantly from the target, which was a plateau below 45 seconds with a frequency between 0.7-0.9 Hz.  The observed deviation represents a 23% difference in duration and a 16% difference in frequency. The solution is unstable.
+
+**Overall Setup Assessment:** The delivered setup does not meet our standards due to the unstable solution. No components of the deliverable are usable downstream.
+
+**Authorized Run Details:**
+*   **Time-Control Block:**  Run with the following settings:
+    *   Write Interval: 0.01 seconds
+    *   Maximum Courant Number: 0.8
+    *   End Time: 120 seconds
+*   **Reference Dictionary:** Utilized the ‘Ocotillo_DesertFire_v3’ dictionary.
+*   **Mesh:**  The run utilized the ‘HighRes_Mesh_v2’ mesh.
+    *   **Verification:** Mesh verification confirms cell skewness is below 0.9 and aspect ratio is less than 10:1. The mesh has been verified against a set of representative cells, but does not cover all regions of the domain.
+    *   **Exclusions:**  The boundary layer mesh was refined to y+ values between 40-80 across the relevant flow region.
+*   **Inlet Settings:** Inlet velocity: 15 m/s; Inlet turbulence intensity: 5% (SI units).
+
+**Comparison with Mulshi’s Delivery:**
+| Parameter             | Mulshi's Delivery | Authorized Run | Difference (%) | Notes                                   |
+|-----------------------|--------------------|-----------------|------------------|-----------------------------------------|
+| Write Interval        | 0.02 seconds       | 0.01 seconds     | -50%             | Largest allowable interval                |
+| Maximum Courant Number| 0.9                 | 0.8              | -3.3%            | Closest to standard                        |
+| End Time               | 180 seconds         | 120 seconds      | -33.3%           | Shortest allowable time                   |
+
+**Cost Estimation:**
+*   **Authorized Run (Wall Clock):** 4 hours 36 minutes.
+*   **Attempt 3 (Full Matrix):** 18 hours 15 minutes (Based on projection basis).
+    *   If the projection basis cannot be met, the cost is estimated at $20,000 due to increased solver time and potential for longer iterations.
+
+**Resource Consumption:** Attempt 3 consumed approximately 40 CPU cores for 18 hours 15 minutes. This is significantly higher than the authorized run (8 cores). The data from attempt 3 is not usable downstream.
+
+**Word Technical Note:**  All values are reported in SI units. Time is recorded in seconds to two decimal places; wall clock time is reported in hours and minutes; frequencies and periods are presented to two decimal places; write interval is specified to four decimal places. The stamp boundary language is: “[Reviewer Name] – Approved”.

@@ -1,0 +1,4 @@
+The task budget ended before completion.
+Outstanding checks: ["{\"path\": \"/filesystem/final_batch4__structural_task6_seismic_diaphragm_shear__blind/output/submission.zip\", \"error\": \"could not read /filesystem/final_batch4__structural_task6_seismic_diaphragm_shear__blind/output/submission.zip: no such file or directory\", \"detail\": \"{\\\"path\\\": \\\"/filesystem/final_batch4__structural_task6_seismic_diaphragm_shear__blind/output/submission.zip\\\", \\\"ok\\\": false, \\\"error\\\": \\\"could not read /filesystem/final_batch4__structural_task6_seismic_diaphragm_shear__blind/output/submission.zip: no such file or directory\\\"}\"}"]
+Most recent provisional conclusion: Creating `design_record.json`
+Declared deliverables: ["/filesystem/final_batch4__structural_task6_seismic_diaphragm_shear__blind/output/submission.zip"]

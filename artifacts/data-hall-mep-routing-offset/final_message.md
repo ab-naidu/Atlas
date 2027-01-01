@@ -1,0 +1,4 @@
+The task budget ended before completion.
+Outstanding checks: ["{\"path\": \"output/model.ifc\", \"error\": \"could not read /app/files/dc_model__hall_seed005_d100__mep_routing/output/model.ifc: no such file or directory\", \"detail\": \"{\\\"path\\\": \\\"output/model.ifc\\\", \\\"ok\\\": false, \\\"error\\\": \\\"could not read /app/files/dc_model__hall_seed005_d100__mep_routing/output/model.ifc: no such file or directory\\\"}\"}"]
+Most recent provisional conclusion: Review checkpoint reached without a worker conclusion. Declared files: ["output/solution.py", "output/model.ifc"]
+Declared deliverables: ["output/solution.py", "output/model.ifc"]

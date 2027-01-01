@@ -1,5 +1,13 @@
 # Atlas Caliper
 
+## PLE competition candidate
+
+We froze the Python harness at [729e278](https://github.com/ab-naidu/Atlas/commit/729e278351c1439a036cae7480acb125489ef599). In [submission.yaml](submission.yaml) we select Gemini 4 Neon for evaluation. We keep the local study's verified mode, eight calls per task, structured text turns and 1,200 output tokens per call. The sponsored model has no measured score here.
+
+We generated [the retained outputs](artifacts/manifest.json) with local Gemma 3 4B. Gemma also judged rubric items. We used cached Docker images with a modified staging procedure for the continuation. The official kit recognizes 10 usable tasks. Fourteen folders lack a gradable output and five tasks are absent. Both groups count as zero in artifact grading. We left out two unmeasured solar tasks, three tasks whose captures included application data and all optional conversation traces. The kit generated the manifest. We preserved every retained graded file byte for byte.
+
+Our [research report](https://github.com/ab-naidu/Atlas/blob/0fa69debc441c8bc391905b2df677b21c3da309b/README.md) compares 25 tasks graded for both local workers. We kept recovery diagnostics separate. The report and post-study fixes on the research branch have a different revision from this candidate. The study measures local rubric credit. It cannot establish production readiness or sponsored performance.
+
 Atlas Caliper checks engineering deliverables against a project brief and the numbers in source files. The local engineering workspace, batch verifier and PLE competition harness have different permissions.
 
 | I want to | Start here |
@@ -10,7 +18,7 @@ Atlas Caliper checks engineering deliverables against a project brief and the nu
 | See all six roles and how they connect | [Agent map](qa/agent-map.png) · [Roles and handoffs](KT.md#how-many-agents-run) · [Storage](KT.md#what-survives-over-time) |
 | Try the self-hosted review tool on a sample project | [Customer onboarding](deploy/README.md) · [Deployment and risk review](research/production.md) |
 | Validate a batch deployment | [Run the Docker acceptance checks](deploy/README.md#verify-a-frozen-batch-image) · [Verify the approved input fingerprint](deploy/README.md#bind-a-batch-job-to-an-approved-snapshot) |
-| Reproduce the PLE research or evaluate the agent | [Study guide](research/README.md) · [Competition audit](research/competition-audit.md) · [Draft writeup](research/writeup.md) |
+| Reproduce the PLE research or evaluate the agent | [Study guide](research/README.md) · [Competition audit](research/competition-audit.md) · [Research writeup](https://github.com/ab-naidu/Atlas/blob/0fa69debc441c8bc391905b2df677b21c3da309b/research/writeup.md) |
 | Run browser QA or inspect a local preview | [Playwright guide](qa/README.md) |
 
 ## Try the interface
@@ -73,13 +81,13 @@ The customer image includes a table and quantity verifier and an optional, tight
 
 Open **Benchmarks** to compare [local authoring runs](research/evidence/gemma-authoring.json) on one cooling task and the [offline ZIP controls](research/evidence/747b74d-audit.json) on 29 cached briefs. A temporary file write, a successful script and a verified deliverable are three separate milestones. The [study guide](research/README.md) explains how to reproduce the comparison.
 
-The [original cooling pilot](research/cooling-pilot.md) received **0.000 on one public task**. The ZIP had eight files and three workbooks. The verifier found no gradable sheet data. The revised policy has no measured gain yet. This repository is a development checkpoint and lacks the full official development artifacts.
+The [original cooling pilot](research/cooling-pilot.md) received **0.000 on one public task**. The ZIP had eight files and three workbooks. The verifier found no gradable sheet data. The revised policy has no measured gain yet. See the partial development artifact coverage above.
 
 ![Atlas Caliper architecture](research/figures/architecture.png)
 
 **Atlas Caliper is one agent with six roles.** Python routes one model through the roles a task needs. Intake records the brief and requested paths. Spreadsheet, drawing, app and general workers can hand off to one another. A reviewer receives a fresh conversation with source notes, observed evidence and the candidate conclusion. A deterministic Python verifier checks the declared files before review. It can reject missing columns inside a ZIP, flag stale caches in supported formulas, or compare a saved value with a separate calculation using Pint. PDF regions, text DXF inventories and IFC bounding boxes provide drawing evidence. Bounding boxes screen for possible overlaps. Detailed geometric and regulatory interpretation still requires additional work.
 
-The default competition cap is 64 requests. Verified mode reserves three at caps of six or more and two at caps of four or five. Provider-reported usage above the token threshold stops subsequent requests. A provider or gateway must enforce any monetary ceiling. The reviewer uses the same model and can share its mistakes.
+This competition configuration caps the agent at eight requests. The fallback without an explicit cap is 64 requests. Verified mode reserves three at caps of six or more and two at caps of four or five. Provider-reported usage above the token threshold stops subsequent requests. A provider or gateway must enforce any monetary ceiling. The reviewer uses the same model and can share its mistakes.
 
 ### Check quantities from the brief
 

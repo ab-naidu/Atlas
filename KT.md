@@ -171,6 +171,14 @@ The offline test command assumes dependencies have been cached. For first-time s
 
 ## Activity log
 
+### 2027-01-01 Prepare the local Gemma exports
+
+- **Agents** We kept one agent and six roles unchanged. Intake records the brief, Drawing locates evidence, Spreadsheet checks quantities, App operates project tools, General coordinates work and Reviewer inspects the saved evidence in a fresh conversation.
+- **Activities** We used the PLE kit to export original Gemma 3 4B captures from verified eight-call runs at source 729e278. The local rubric judge was Gemma 3 4B. We retained 24 task folders. We excluded three tasks containing application state, two unmeasured solar tasks and optional traces. We kept the six recovery checks out of the original comparison. For the competition we selected google-cloud/gemini-4-neon and removed the local URL. We kept all five measured environment settings, including the eight-call cap. The sponsor model has no measured result here.
+- **Shared context** Task paths, units, requirements, tool observations and check findings pass through the same in-memory Project for one task. Role prompts and review handoffs are unchanged. The release process uses saved captures and shares no new context with the agent.
+- **Storage and retention** Runtime storage is unchanged. Task memory ends with the task. Original runs and traces stay in private local storage until the operator removes them. The retained task outputs and kit manifest persist in Git history. We excluded project databases, emails and conversations.
+- **Checks** We matched all 27 measured Gemma rewards to the published study, checked retained task records and files against the source exports and ran the official artifact review. The kit found ten usable tasks, fourteen empty tasks and five missing tasks. These counts describe local export coverage. They are not competition scores.
+
 ### 2026-12-28 Local trial comparison and recovery from missing imports
 
 - **Agents** Atlas is one agent with six roles. Intake records requirements. Drawing extracts measurements and Spreadsheet maps data to tables. App operates available tools. General coordinates calculations and files. Reviewer checks the evidence in a fresh conversation on the same model. The new recovery instructions apply to structured package work when no task app is available.
